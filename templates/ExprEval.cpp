@@ -111,6 +111,62 @@ bool ExprEval::isFullySpecified(const typespec *tps) {
 // built on it (Caliptra's CALIPTRA_SLAVE_ADDR_WIDTH) fell back to a default.
 // Shifts the binary string and keeps operand 0's width; nullptr when the
 // operand is not a wide constant or carries x/z.
+// Signed 64-bit division and modulus with two's-complement wrap-around
+// instead of undefined behaviour: INT64_MIN / -1 overflows, and on x86 it
+// (and INT64_MIN % -1) raises SIGFPE -- `localparam signed [63:0] q =
+// 64'h8000_0000_0000_0000 / 64'hFFFF_FFFF_FFFF_FFFF` killed the whole
+// compiler (ivtest br_gh199b).  The divisor must be non-zero.
+static int64_t wrapSDiv(int64_t n, int64_t d) {
+  if (d == -1) return (int64_t)(0 - (uint64_t)n);
+  return n / d;
+}
+static int64_t wrapSMod(int64_t n, int64_t d) {
+  if (d == -1) return 0;
+  return n % d;
+}
+
+// The declared unpacked bounds [lo, hi] of a constant function's LOCAL
+// unpacked array (`reg [31:0] a[1:-1];`), from its own ranges or its
+// array_typespec's.  The evaluator stores such an array's elements in an
+// array_expr indexed by the raw index; an array with a NEGATIVE low bound has
+// no slot for `a[-1]` there (the uint64_t index wrapped and the select was
+// left unreduced, so `localparam x = f(-1)` never folded -- ivtest
+// br_gh674).  unpackedSlot() shifts such an array by its low bound; an array
+// whose low bound is >= 0 keeps the raw index, so nothing that already folded
+// moves.
+static bool unpackedArrayBounds(ExprEval &eval, const any *decl,
+                                const any *inst, const any *pexpr,
+                                bool muteError, int64_t &lo, int64_t &hi) {
+  const VectorOfrange *rgs = nullptr;
+  if (const array_var *av = any_cast<const array_var *>(decl)) {
+    rgs = av->Ranges();
+    if (rgs == nullptr || rgs->empty()) {
+      if (const ref_typespec *rt = av->Typespec())
+        if (const array_typespec *at = rt->Actual_typespec<array_typespec>())
+          rgs = at->Ranges();
+    }
+  } else if (const array_typespec *at = any_cast<const array_typespec *>(decl)) {
+    rgs = at->Ranges();
+  }
+  if (rgs == nullptr || rgs->empty()) return false;
+  const range *r = rgs->at(0);
+  bool inv = false;
+  int64_t l = eval.get_value(
+      inv, eval.reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError));
+  int64_t rr = eval.get_value(
+      inv, eval.reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError));
+  if (inv) return false;
+  lo = std::min(l, rr);
+  hi = std::max(l, rr);
+  return true;
+}
+
+// Storage slot of element `idx`, or -1 when idx is outside [lo, hi].
+static int64_t unpackedSlot(int64_t idx, int64_t lo, int64_t hi) {
+  if (idx < lo || idx > hi) return -1;
+  return lo < 0 ? idx - lo : idx;
+}
+
 static constant *wideShift(Serializer &s, ExprEval &eval, int32_t opType,
                            const expr *e0, uint64_t amount) {
   const constant *c0 = any_cast<const constant *>(e0);
@@ -5025,7 +5081,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               int64_t val1 = get_value(invalidValueI, expr1);
               int64_t val = 0;
               if (val1 && (invalidValue == false) && (invalidValueI == false)) {
-                val = val0 % val1;
+                val = wrapSMod(val0, val1);
                 constant *c = s.MakeConstant();
                 c->VpiValue("INT:" + std::to_string(val));
                 c->VpiDecompile(std::to_string(val));
@@ -5121,7 +5177,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (divisor && (invalidValue == false) &&
                   (invalidValueI == false)) {
                 divideByZero = false;
-                int64_t val = num / divisor;
+                int64_t val = wrapSDiv(num, divisor);
                 constant *c = s.MakeConstant();
                 c->VpiValue("INT:" + std::to_string(val));
                 c->VpiDecompile(std::to_string(val));
@@ -6753,6 +6809,13 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
         if (any *tsobj = getTypespecFunctor(name, inst, pexpr))
           bsel_param_ts = any_cast<const typespec *>(tsobj);
       }
+      // The declaration of a constant function's local unpacked array, kept
+      // before `object` is replaced by its staged value (see
+      // unpackedArrayBounds).
+      const any *arrayDecl =
+          (object && object->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_var)
+              ? object
+              : nullptr;
       if (object) {
         if (param_assign *passign = any_cast<param_assign *>(object)) {
           object = (any *)passign->Rhs();
@@ -6795,7 +6858,37 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
         } else if (otype == UHDM_OBJECT_TYPE::uhdmarray_expr) {
           array_expr *array = (array_expr *)object;
           VectorOfexpr *elems = array->Exprs();
-          if (index_val < elems->size()) {
+          int64_t alo = 0, ahi = 0;
+          if (arrayDecl && unpackedArrayBounds(*this, arrayDecl, inst, pexpr,
+                                               muteError, alo, ahi)) {
+            int64_t sl = unpackedSlot((int64_t)index_val, alo, ahi);
+            if (sl >= 0) {
+              if ((uint64_t)sl < elems->size() && elems->at(sl))
+                result = elems->at(sl);
+            } else {
+              // LRM 7.4.6: reading an out-of-range element of a 4-state
+              // array returns X (the element type's default uninitialized
+              // value).
+              const typespec *ets = nullptr;
+              if (const ref_typespec *rt = ((array_var *)arrayDecl)->Typespec())
+                if (const array_typespec *at =
+                        rt->Actual_typespec<array_typespec>())
+                  if (const ref_typespec *ert = at->Elem_typespec())
+                    ets = ert->Actual_typespec();
+              bool sinv = false;
+              uint64_t w =
+                  ets ? size(ets, sinv, inst, pexpr, true, muteError) : 0;
+              if (!sinv && w > 0 && w <= 4096) {
+                std::string xs(w, 'x');
+                constant *c = s.MakeConstant();
+                c->VpiValue("BIN:" + xs);
+                c->VpiDecompile(std::to_string(w) + "'b" + xs);
+                c->VpiSize(static_cast<int32_t>(w));
+                c->VpiConstType(vpiBinaryConst);
+                result = c;
+              }
+            }
+          } else if (index_val < elems->size()) {
             result = elems->at(index_val);
           }
         } else if (otype == UHDM_OBJECT_TYPE::uhdmoperation) {
@@ -7674,8 +7767,22 @@ bool ExprEval::setValueInInstance(
               param_assigns->push_back(pa);
             }
             VectorOfexpr *values = ((array_expr *)pa->Rhs())->Exprs();
-            if (values->size() <= index) values->resize(index + 1);
-            (*values)[index] = rhsexp;
+            uint64_t slot = index;
+            int64_t alo = 0, ahi = 0;
+            if (unpackedArrayBounds(*this, object, inst, lhsexp, muteError, alo,
+                                    ahi)) {
+              bool sinv = false;
+              int64_t sidx = get_value(
+                  sinv, reduceExpr(sel->VpiIndex(), sinv, inst, lhsexp,
+                                   muteError));
+              if (sinv) return false;
+              int64_t sl = unpackedSlot(sidx, alo, ahi);
+              // LRM 7.4.6: a write to an out-of-range element is ignored.
+              if (sl < 0) return false;
+              slot = (uint64_t)sl;
+            }
+            if (values->size() <= slot) values->resize(slot + 1);
+            (*values)[slot] = rhsexp;
             return false;
           }
 
@@ -7861,7 +7968,7 @@ bool ExprEval::setValueInInstance(
         c->VpiConstType(vpiIntConst);
       } else if (opType == vpiDivOp) {
         int64_t prevVal = get_value(invalidValue, (expr *)prevRhs);
-        int64_t newVal = prevVal / valI;
+        int64_t newVal = valI ? wrapSDiv(prevVal, valI) : 0;
         c->VpiValue("INT:" + std::to_string(newVal));
         c->VpiDecompile(std::to_string(newVal));
         c->VpiConstType(vpiIntConst);
