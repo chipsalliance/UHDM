@@ -8505,9 +8505,9 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
       // else stays unevaluable.
       const std::string_view n = stmt->VpiName();
       static constexpr std::string_view kIgnored[] = {
-          "$display", "$displayb", "$displayo", "$displayh", "$write",
-          "$writeb",  "$writeo",   "$writeh",   "$strobe",  "$monitor",
-          "$info",    "$warning"};
+          "$display", "$displayb", "$displayo", "$displayh",
+          "$write",   "$writeb",   "$writeo",   "$writeh",
+          "$strobe",  "$monitor",  "$info",     "$warning"};
       bool ignored = false;
       for (std::string_view k : kIgnored) ignored = ignored || (n == k);
       if (!ignored) invalidValue = true;
