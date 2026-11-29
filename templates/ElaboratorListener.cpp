@@ -1502,6 +1502,24 @@ void ElaboratorListener::leaveMethod_func_call(const method_func_call* object,
 void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
   const any* actual = (any_cast<ref_obj*>(object))->Actual_group();
   const any* parent = object->VpiParent();
+  // A reference inside a UDP definition (its `initial q = 1'b0;`) names the
+  // UDP's own port: the instance stack below is the INSTANTIATING module's,
+  // so bindAny attached `q` to that module's net of the same name -- a wire,
+  // which UhdmLint then rejected as "Illegal lhs of type wire" (ivtest
+  // pr298, br_ml20190806a).  Resolve it in the UDP's io_decls instead.
+  for (const any* p = parent; p != nullptr; p = p->VpiParent()) {
+    if (p->UhdmType() != uhdmudp_defn) continue;
+    const udp_defn* defn = any_cast<const udp_defn*>(p);
+    if (defn->Io_decls()) {
+      for (const io_decl* io : *defn->Io_decls()) {
+        if (io->VpiName() == object->VpiName() && io->Expr()) {
+          ((ref_obj*)object)->Actual_group((any*)io->Expr());
+          return;
+        }
+      }
+    }
+    return;
+  }
   // Last call binding happens here.
   // Logic net are the default binding (When no proper binding was found).
   // Hier path binding leaf node is more accurately done in the clone_tree operation
