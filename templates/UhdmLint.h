@@ -45,6 +45,7 @@ class UhdmLint final : public VpiListener {
   void leaveBit_select(const bit_select* object, vpiHandle handle) override;
 
   void leaveFunction(const function* object, vpiHandle handle) override;
+  void leaveFork_stmt(const fork_stmt* object, vpiHandle handle) override;
   void leaveTask(const task* object, vpiHandle handle) override;
   void checkTfArgTypes(const task_func* tf);
 
@@ -117,6 +118,8 @@ class UhdmLint final : public VpiListener {
   // LRM 26.3: a name a module imports is not reachable as `inst.name`.
   void checkImportedHierRef(const hier_path* path);
   bool reportOnce(const any* where, const char* tag);
+  void checkReturnInFork(const return_stmt* object);
+  void checkRealSelects(const module_inst* inst);
 
   void leaveVar_select(const var_select* object, vpiHandle handle) override;
 
