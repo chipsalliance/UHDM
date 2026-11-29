@@ -73,6 +73,11 @@ class ElaboratorListener final : public VpiListener {
 
   // Bind to a net or parameter in the current instance
   any* bindAny(std::string_view name) const;
+  // The instance being elaborated (top of the instance stack), or null.
+  const any* currentInstance() const {
+    return instStack_.empty() ? nullptr
+                              : (const any*)std::get<0>(instStack_.back());
+  }
 
   // Bind to a param in the current instance
   any* bindParam(std::string_view name) const;
