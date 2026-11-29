@@ -31,6 +31,7 @@
 #include <uhdm/vpi_visitor.h>
 
 #include <algorithm>
+#include <cctype>
 #include <bitset>
 #include <cmath>
 #include <cstring>
@@ -1000,6 +1001,15 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
           ttp = rt->Actual_typespec();
         }
         const std::string_view tname = ttp->VpiName();
+        // An INDEX key (`'{10: ..., 20: ...}` on an associative or unpacked
+        // array of this struct) names an element, not a member: no member
+        // name starts with a digit.  This is not a struct pattern -- leave it
+        // unflattened.  It was reported as "Undefined pattern key" against the
+        // element's members (hdlconvertor std2017 p633).
+        if (const std::string_view key = tp->VpiName();
+            !key.empty() && std::isdigit(static_cast<unsigned char>(key[0]))) {
+          return result;
+        }
         bool found = false;
         if (tname == "default") {
           defaultOp = oper;
