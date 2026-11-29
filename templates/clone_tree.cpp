@@ -890,6 +890,84 @@ cont_assign* cont_assign::DeepClone(BaseClass* parent,
   return clone;
 }
 
+// The named block (`begin : b` / `fork : c`) called `name` in a statement
+// tree, through nested begin / fork blocks: the scope a hierarchical path
+// `a.b.x` / `sub.i` steps into to reach a variable declared there (ivtest
+// block_only_with_var_def, sv_var_init2).
+static any* findNamedBlock(const any* stmt, std::string_view name,
+                           int depth = 0) {
+  if (stmt == nullptr || depth > 32) return nullptr;
+  const VectorOfany* stmts = nullptr;
+  switch (stmt->UhdmType()) {
+    case UHDM_OBJECT_TYPE::uhdmnamed_begin:
+      if (stmt->VpiName() == name) return (any*)stmt;
+      stmts = ((const named_begin*)stmt)->Stmts();
+      break;
+    case UHDM_OBJECT_TYPE::uhdmnamed_fork:
+      if (stmt->VpiName() == name) return (any*)stmt;
+      stmts = ((const named_fork*)stmt)->Stmts();
+      break;
+    case UHDM_OBJECT_TYPE::uhdmbegin:
+      stmts = ((const begin*)stmt)->Stmts();
+      break;
+    case UHDM_OBJECT_TYPE::uhdmfork_stmt:
+      stmts = ((const fork_stmt*)stmt)->Stmts();
+      break;
+    default:
+      return nullptr;
+  }
+  if (stmts) {
+    for (const any* s : *stmts)
+      if (any* r = findNamedBlock(s, name, depth + 1)) return r;
+  }
+  return nullptr;
+}
+
+// Members of a scope the resolver's main lookups do not cover: a named
+// event (`top.toplevel_event`, ivtest pr572b), an array of variables or of
+// nets (`tstr.data_in_array[3]`, ivtest pr1903324), a task or function
+// (`gen.foo_task.x`, ivtest pr1988310).
+static any* findScopeMember(const any* scp, std::string_view name,
+                            std::string_view nameIndexed) {
+  auto match = [&](const any* o) {
+    return o->VpiName() == name || o->VpiName() == nameIndexed;
+  };
+  if (const scope* sc = any_cast<const scope*>(scp)) {
+    if (sc->Named_events())
+      for (any* e : *sc->Named_events())
+        if (match(e)) return e;
+    if (sc->Array_vars())
+      for (any* v : *sc->Array_vars())
+        if (match(v)) return v;
+  }
+  const VectorOfarray_net* arrNets = nullptr;
+  const VectorOftask_func* tfs = nullptr;
+  if (const instance* in = any_cast<const instance*>(scp)) {
+    arrNets = in->Array_nets();
+    tfs = in->Task_funcs();
+  } else if (const gen_scope* gs = any_cast<const gen_scope*>(scp)) {
+    arrNets = gs->Array_nets();
+    tfs = gs->Task_funcs();
+  }
+  if (arrNets)
+    for (any* n : *arrNets)
+      if (match(n)) return n;
+  if (tfs)
+    for (any* t : *tfs)
+      if (match(t)) return t;
+  return nullptr;
+}
+
+// The named block `name` at the TOP of one of an instance's processes
+// (`initial begin : sub ... end`), or nested in it.
+static any* findNamedBlockInProcesses(const module_inst* mod,
+                                      std::string_view name) {
+  if (mod == nullptr || mod->Process() == nullptr) return nullptr;
+  for (const process_stmt* ps : *mod->Process())
+    if (any* r = findNamedBlock(ps->Stmt(), name)) return r;
+  return nullptr;
+}
+
 any* bindClassTypespec(class_typespec* ctps, any* current,
                        std::string_view name, bool& found) {
   any* previous = nullptr;
@@ -1064,7 +1142,66 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                   }
                 }
               }
+              // ... or a NAMED BLOCK of one of its processes (`sub.i`).
+              if (actual == nullptr &&
+                  pt == UHDM_OBJECT_TYPE::uhdmmodule_inst) {
+                if (any* blk = findNamedBlockInProcesses((const module_inst*)p,
+                                                         previous->VpiName())) {
+                  pro->Actual_group(blk);
+                  actual = blk;
+                }
+              }
               break;
+            }
+            // A path inside a process being cloned has no parent chain up to
+            // its instance yet (`always @(sub.i) sub.j = sub.i;`), and the
+            // block may sit in a LATER process the clone has not reached:
+            // walk the ORIGINAL path's parents to the definition instead.
+            if (actual == nullptr) {
+              for (const any* p = VpiParent(); p != nullptr;
+                   p = p->VpiParent()) {
+                if (p->UhdmType() != UHDM_OBJECT_TYPE::uhdmmodule_inst)
+                  continue;
+                if (any* blk = findNamedBlockInProcesses((const module_inst*)p,
+                                                         previous->VpiName())) {
+                  pro->Actual_group(blk);
+                  actual = blk;
+                }
+                break;
+              }
+            }
+            // `a.i` from another top module (`module d; initial a.i = 1;`,
+            // hdlconvertor std2017 p728): the head names a TOP-LEVEL
+            // instance of the design.
+            if (actual == nullptr) {
+              if (design* d = elaboratorContext->m_elaborator.currentDesign()) {
+                if (d->TopModules()) {
+                  for (module_inst* top : *d->TopModules()) {
+                    // A top instance is named after its library-qualified
+                    // definition (`work@a`).
+                    std::string_view tn = top->VpiName();
+                    if (size_t at = tn.find('@'); at != std::string_view::npos)
+                      tn.remove_prefix(at + 1);
+                    if (tn == previous->VpiName()) {
+                      pro->Actual_group(top);
+                      actual = top;
+                      break;
+                    }
+                  }
+                }
+              }
+            }
+            if (actual == nullptr) {
+              if (const any* ci =
+                      elaboratorContext->m_elaborator.currentInstance()) {
+                if (ci->UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst) {
+                  if (any* blk = findNamedBlockInProcesses(
+                          (const module_inst*)ci, previous->VpiName())) {
+                    pro->Actual_group(blk);
+                    actual = blk;
+                  }
+                }
+              }
             }
           }
           if (actual) {
@@ -1207,6 +1344,15 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                         }
                       }
                     }
+                  }
+                }
+                if (!found) {
+                  if (any* mbr = findScopeMember(scope, name, nameIndexed)) {
+                    if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                      cro->Actual_group(mbr);
+                    }
+                    previous = mbr;
+                    found = true;
                   }
                 }
                 break;
@@ -1417,6 +1563,19 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     }
                   }
                 }
+                // A NESTED named block (`a.a_b1.b_c1.i`).
+                if (!found && begin->Stmts()) {
+                  for (any* st : *begin->Stmts()) {
+                    if (any* blk = findNamedBlock(st, name)) {
+                      if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                        cro->Actual_group(blk);
+                      }
+                      previous = blk;
+                      found = true;
+                      break;
+                    }
+                  }
+                }
                 break;
               }
               case UHDM_OBJECT_TYPE::uhdmtask:
@@ -1472,6 +1631,19 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                       if (ref_obj* cro = any_cast<ref_obj*>(current)) {
                         cro->Actual_group(m);
                       }
+                      break;
+                    }
+                  }
+                }
+                // A NESTED named block (`a.a_b1.b_c1.i`).
+                if (!found && begin->Stmts()) {
+                  for (any* st : *begin->Stmts()) {
+                    if (any* blk = findNamedBlock(st, name)) {
+                      if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                        cro->Actual_group(blk);
+                      }
+                      previous = blk;
+                      found = true;
                       break;
                     }
                   }
@@ -1543,6 +1715,16 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     }
                   }
                 }
+                // `a.b.x`: a named block of one of the module's processes.
+                if (!found) {
+                  if (any* blk = findNamedBlockInProcesses(mod, name)) {
+                    if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                      cro->Actual_group(blk);
+                    }
+                    previous = blk;
+                    found = true;
+                  }
+                }
                 if (!found && mod->Gen_scope_arrays()) {
                   for (auto gsa : *mod->Gen_scope_arrays()) {
                     if (gsa->VpiName() == name ||
@@ -1585,6 +1767,15 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                       found = true;
                       break;
                     }
+                  }
+                }
+                if (!found) {
+                  if (any* mbr = findScopeMember(mod, name, nameIndexed)) {
+                    if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                      cro->Actual_group(mbr);
+                    }
+                    previous = mbr;
+                    found = true;
                   }
                 }
                 break;
@@ -2277,6 +2468,42 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               }
             }
           }
+        } else if (previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmnamed_begin ||
+                   previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmnamed_fork) {
+          // A NAMED BLOCK reached directly (`top.b.x`, `top.o.n.k`): a
+          // variable declared in it, or a block nested in it.
+          scope* blk = (scope*)previous;
+          if (blk->Variables()) {
+            for (variables* var : *blk->Variables()) {
+              if (var->VpiName() == name) {
+                if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                  cro->Actual_group(var);
+                }
+                previous = var;
+                found = true;
+                break;
+              }
+            }
+          }
+          if (!found) {
+            const VectorOfany* stmts =
+                previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmnamed_begin
+                    ? ((named_begin*)previous)->Stmts()
+                    : ((named_fork*)previous)->Stmts();
+            if (stmts) {
+              for (const any* st : *stmts) {
+                if (any* nb = findNamedBlock(st, name)) {
+                  if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                    cro->Actual_group(nb);
+                  }
+                  previous = nb;
+                  found = true;
+                  break;
+                }
+              }
+            }
+          }
+          break;
         } else if (previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst) {
           module_inst* mod = (module_inst*)previous;
           if (mod->Variables()) {
@@ -2311,6 +2538,15 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 previous = m;
                 break;
               }
+            }
+          }
+          if (!found) {
+            if (any* mbr = findScopeMember(mod, name, nameIndexed)) {
+              if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                cro->Actual_group(mbr);
+              }
+              previous = mbr;
+              found = true;
             }
           }
           break;
@@ -2388,6 +2624,15 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                   }
                   break;
                 }
+              }
+            }
+            if (!found) {
+              if (any* mbr = findScopeMember(scope, name, nameIndexed)) {
+                if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                  cro->Actual_group(mbr);
+                }
+                previous = mbr;
+                found = true;
               }
             }
           }
