@@ -37,6 +37,18 @@ namespace UHDM {
 
 void UhdmLint::leaveBit_select(const bit_select* object, vpiHandle handle) {
   noteImplicitNetRef(object);
+  // A real has no bits to select (LRM 6.12).  An UNBOUND select is checked
+  // against the elaborated instance in checkRealSelects().
+  if (const real_var* base = object->Actual_group<real_var>()) {
+    const any* bp = base->VpiParent();
+    if (bp == nullptr || (bp->UhdmType() != UHDM_OBJECT_TYPE::uhdmarray_var &&
+                          bp->UhdmType() != UHDM_OBJECT_TYPE::uhdmarray_net)) {
+      serializer_->GetErrorHandler()(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
+                                     std::string(base->VpiName()), object,
+                                     nullptr);
+      return;
+    }
+  }
   if (const ref_obj* index = object->VpiIndex<ref_obj>()) {
     if (const real_var* actual = index->Actual_group<real_var>()) {
       // A foreach loop variable is an integer index (LRM 12.7.3), whatever
@@ -122,6 +134,57 @@ void UhdmLint::leaveFunction(const function* object, vpiHandle handle) {
         serializer_->GetErrorHandler()(
             ErrorType::UHDM_RETURN_VALUE_VOID_FUNCTION, errMsg, ret, nullptr);
       }
+    }
+  }
+}
+
+// LRM 13.4: a function may spawn processes with fork-join_none only; any
+// other fork would let the function consume time (sv-tests
+// function_fork_invalid).  A fork nested inside a join_none branch belongs
+// to the spawned process, not to the function.
+void UhdmLint::leaveFork_stmt(const fork_stmt* object, vpiHandle handle) {
+  if (object->VpiJoinType() == vpiJoinNone) return;
+  for (const any* p = object->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    switch (p->UhdmType()) {
+      case UHDM_OBJECT_TYPE::uhdmfork_stmt:
+        if (((const fork_stmt*)p)->VpiJoinType() == vpiJoinNone) return;
+        break;
+      case UHDM_OBJECT_TYPE::uhdmfunction:
+        if (reportOnce(object, "fork-in-function"))
+          serializer_->GetErrorHandler()(ErrorType::UHDM_FORK_IN_FUNCTION,
+                                         std::string(p->VpiName()), object,
+                                         nullptr);
+        return;
+      case UHDM_OBJECT_TYPE::uhdmtask:
+      case UHDM_OBJECT_TYPE::uhdmmodule_inst:
+      case UHDM_OBJECT_TYPE::uhdmclass_defn:
+      case UHDM_OBJECT_TYPE::uhdminterface_inst:
+      case UHDM_OBJECT_TYPE::uhdmprogram:
+      case UHDM_OBJECT_TYPE::uhdmpackage:
+        return;
+      default:
+        break;
+    }
+  }
+}
+
+// LRM 9.6.1: a return inside a fork would leave the enclosing task or
+// function from a spawned process (sv-tests fork_return).
+void UhdmLint::checkReturnInFork(const return_stmt* object) {
+  for (const any* p = object->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    switch (p->UhdmType()) {
+      case UHDM_OBJECT_TYPE::uhdmfork_stmt:
+        if (reportOnce(object, "return-in-fork"))
+          serializer_->GetErrorHandler()(ErrorType::UHDM_RETURN_IN_FORK, "",
+                                         object, nullptr);
+        return;
+      case UHDM_OBJECT_TYPE::uhdmfunction:
+      case UHDM_OBJECT_TYPE::uhdmtask:
+      case UHDM_OBJECT_TYPE::uhdmmodule_inst:
+      case UHDM_OBJECT_TYPE::uhdmclass_defn:
+        return;
+      default:
+        break;
     }
   }
 }
@@ -232,10 +295,56 @@ void UhdmLint::leaveUnion_typespec(const union_typespec* object,
   checkAggregateTypespec(object, object->VpiPacked());
 }
 
+// Continuous-assignment selects reach the lint UNBOUND (`assign b = a[2]`
+// with `real a`), and the definition's copy of `a` is a logic_net that looks
+// the same for `real a` and `real a[4]`.  The ELABORATED instance tells them
+// apart: a scalar real is a real_var, an array of reals an array_var.
+static void collectUnboundSelects(const any* e,
+                                  std::vector<const bit_select*>& out) {
+  if (e == nullptr) return;
+  if (e->UhdmType() == UHDM_OBJECT_TYPE::uhdmbit_select) {
+    const bit_select* bs = (const bit_select*)e;
+    if (bs->Actual_group() == nullptr) out.push_back(bs);
+    return;
+  }
+  if (const operation* op = any_cast<const operation*>(e))
+    if (op->Operands())
+      for (const any* o : *op->Operands()) collectUnboundSelects(o, out);
+}
+
+void UhdmLint::checkRealSelects(const module_inst* inst) {
+  if (inst->Variables() == nullptr) return;
+  std::vector<const bit_select*> sels;
+  if (inst->Cont_assigns())
+  for (const cont_assign* ca : *inst->Cont_assigns())
+    collectUnboundSelects(ca->Rhs(), sels);
+  // Elaboration may fold the select away (`a[2]` of a constant-initialised
+  // real became 1'b0), so read the DEFINITION's assignments as well.
+  if (design_ != nullptr && design_->AllModules() != nullptr)
+    for (const module_inst* def : *design_->AllModules())
+      if (def != inst && def->VpiDefName() == inst->VpiDefName()) {
+        if (def->Cont_assigns())
+          for (const cont_assign* ca : *def->Cont_assigns())
+            collectUnboundSelects(ca->Rhs(), sels);
+        break;
+      }
+  for (const bit_select* bs : sels)
+    for (const variables* v : *inst->Variables())
+      if (v->VpiName() == bs->VpiName()) {
+        if (v->UhdmType() == UHDM_OBJECT_TYPE::uhdmreal_var &&
+            reportOnce(bs, "real-select"))
+          serializer_->GetErrorHandler()(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
+                                         std::string(v->VpiName()), bs,
+                                         nullptr);
+        break;
+      }
+}
+
 void UhdmLint::leaveModule_inst(const module_inst* object, vpiHandle handle) {
   if (auto assigns = object->Cont_assigns()) {
     checkMultiContAssign(assigns);
   }
+  if (!isInUhdmAllIterator()) checkRealSelects(object);
   checkScopeNameClashes(object);
 }
 
@@ -1430,6 +1539,18 @@ void UhdmLint::leaveSys_func_call(const sys_func_call* object,
 }
 
 
+// A concatenation, possibly nested, with a constant among its operands.
+static bool concatHasConstant(const operation* op) {
+  if (op->Operands() == nullptr) return false;
+  for (const any* o : *op->Operands()) {
+    if (o->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) return true;
+    if (const operation* sub = any_cast<const operation*>(o))
+      if (sub->VpiOpType() == vpiConcatOp && concatHasConstant(sub))
+        return true;
+  }
+  return false;
+}
+
 void UhdmLint::leavePort(const port* object, vpiHandle handle) {
   if (isInUhdmAllIterator()) return;
   if (object->VpiDirection() == vpiInout) {
@@ -1445,6 +1566,21 @@ void UhdmLint::leavePort(const port* object, vpiHandle handle) {
     if (const operation* op = object->High_conn<operation>()) {
       const int t = op->VpiOpType();
       if (t != vpiConcatOp && t != vpiNullOp &&
+          reportOnce(op, "not-assignable")) {
+        serializer_->GetErrorHandler()(ErrorType::UHDM_NOT_ASSIGNABLE,
+                                       std::string(object->VpiName()), op,
+                                       nullptr);
+      }
+    }
+  }
+  // An output actual is driven back, so a concatenation of them must hold
+  // net lvalues only: `m1 foo({4'hx, y})` has no target for its upper bits
+  // (LRM 23.3.3; ivtest pr3190941).  NOT applied to inout ports: pad rings
+  // routinely fill unused inout bits with `1'bz` (OpenTitan
+  // top_earlgrey_nexysvideo), which every major tool accepts.
+  if (object->VpiDirection() == vpiOutput) {
+    if (const operation* op = object->High_conn<operation>()) {
+      if (op->VpiOpType() == vpiConcatOp && concatHasConstant(op) &&
           reportOnce(op, "not-assignable")) {
         serializer_->GetErrorHandler()(ErrorType::UHDM_NOT_ASSIGNABLE,
                                        std::string(object->VpiName()), op,
@@ -1895,8 +2031,25 @@ void UhdmLint::checkOperandTypes(const operation* op) {
     case vpiBitXnorOp:
     case vpiConcatOp:
     case vpiMultiConcatOp:
+    // LRM 9.4.2: an edge event is detected on the LSB of an integral
+    // expression; a real has none (sv-tests real_edge, ivtest real_edges).
+    case vpiPosedgeOp:
+    case vpiNegedgeOp:
       integralOnly = true;
       break;
+    case vpiAnyEdge: {
+      // `edge` shares 63 with vpiPreIncOp, and `++r` IS legal on a real:
+      // it is an edge only under an event control (possibly via `or`/`,`).
+      const any* p = op->VpiParent();
+      while (p != nullptr && p->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation &&
+             (((const operation*)p)->VpiOpType() == vpiEventOrOp ||
+              ((const operation*)p)->VpiOpType() == vpiListOp))
+        p = p->VpiParent();
+      if (p == nullptr || p->UhdmType() != UHDM_OBJECT_TYPE::uhdmevent_control)
+        break;
+      integralOnly = true;
+      break;
+    }
     case vpiWildEqOp:
     case vpiWildNeqOp:
       integralOnly = true;
@@ -3052,6 +3205,7 @@ void UhdmLint::checkEnumCallArgs(const tf_call* call, const task_func* tf) {
 }
 
 void UhdmLint::leaveReturn_stmt(const return_stmt* object, vpiHandle handle) {
+  checkReturnInFork(object);
   const any* p = object->VpiParent();
   while (p && p->UhdmType() != UHDM_OBJECT_TYPE::uhdmfunction)
     p = p->VpiParent();
