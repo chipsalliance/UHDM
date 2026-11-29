@@ -8079,7 +8079,9 @@ void ExprEval::evalBlock_(std::string_view funcName, Scopes &scopes,
     for (auto bst : *stmts) {
       evalStmt(funcName, scopes, invalidValue, continue_flag, break_flag,
                return_flag, scopes.back(), bst, local_vars, muteError);
-      if (continue_flag || break_flag || return_flag) break;
+      if (continue_flag || break_flag || return_flag ||
+          !m_disableTarget.empty())
+        break;
     }
   }
 
@@ -8277,6 +8279,10 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
       evalBlock_(funcName, scopes, invalidValue, continue_flag, break_flag,
                  return_flag, st->Variables(), st->Stmts(), local_vars,
                  muteError);
+      // `disable <this block>` ends here: execution resumes after the block
+      // (for a loop's body block that is the next iteration).
+      if (!m_disableTarget.empty() && m_disableTarget == st->VpiName())
+        m_disableTarget.clear();
       break;
     }
     case UHDM_OBJECT_TYPE::uhdmassignment: {
@@ -8315,6 +8321,7 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
           evalStmt(funcName, scopes, invalidValue, continue_flag, break_flag,
                    return_flag, scopes.back(), st->VpiStmt(), local_vars,
                    muteError);
+          if (invalidValue || return_flag || !m_disableTarget.empty()) break;
         }
       }
       break;
@@ -8368,7 +8375,7 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
           break_flag = false;
           break;
         }
-        if (return_flag) {
+        if (return_flag || !m_disableTarget.empty()) {
           break;
         }
         if (st->VpiForIncStmt()) {
@@ -8424,7 +8431,7 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
             break_flag = false;
             break;
           }
-          if (return_flag) {
+          if (return_flag || !m_disableTarget.empty()) {
             break;
           }
         }
@@ -8447,7 +8454,7 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
             break_flag = false;
             break;
           }
-          if (return_flag) {
+          if (return_flag || !m_disableTarget.empty()) {
             break;
           }
           int64_t val = get_value(invalidValue,
@@ -8461,12 +8468,76 @@ void ExprEval::evalStmt(std::string_view funcName, Scopes &scopes,
       }
       break;
     }
+    case UHDM_OBJECT_TYPE::uhdmforever_stmt: {
+      // `forever` in a constant function: left by `disable`, `break` or
+      // `return` (ivtest constfunc10).  A body that never leaves it would
+      // hang elaboration, so it is bounded like any runaway loop.
+      forever_stmt *st = (forever_stmt *)stmt;
+      const any *body = st->VpiStmt();
+      if (body == nullptr) {
+        invalidValue = true;
+        break;
+      }
+      for (uint64_t iter = 0;; ++iter) {
+        if (iter >= (1u << 20)) {
+          invalidValue = true;
+          break;
+        }
+        evalStmt(funcName, scopes, invalidValue, continue_flag, break_flag,
+                 return_flag, scopes.back(), body, local_vars, muteError);
+        if (invalidValue) break;
+        if (continue_flag) {
+          continue_flag = false;
+          continue;
+        }
+        if (break_flag) {
+          break_flag = false;
+          break;
+        }
+        if (return_flag || !m_disableTarget.empty()) break;
+      }
+      break;
+    }
+    case UHDM_OBJECT_TYPE::uhdmsys_func_call: {
+      // A display / message system task in a constant function has no
+      // effect on its value and is ignored at elaboration (LRM 13.4.3;
+      // ivtest constfunc13's `$display("case = %d", lookup1)`).  Anything
+      // else stays unevaluable.
+      const std::string_view n = stmt->VpiName();
+      static constexpr std::string_view kIgnored[] = {
+          "$display", "$displayb", "$displayo", "$displayh",
+          "$write",   "$writeb",   "$writeo",   "$writeh",
+          "$strobe",  "$monitor",  "$info",     "$warning"};
+      bool ignored = false;
+      for (std::string_view k : kIgnored) ignored = ignored || (n == k);
+      if (!ignored) invalidValue = true;
+      break;
+    }
     case UHDM_OBJECT_TYPE::uhdmcontinue_stmt: {
       continue_flag = true;
       break;
     }
     case UHDM_OBJECT_TYPE::uhdmbreak_stmt: {
       break_flag = true;
+      break;
+    }
+    case UHDM_OBJECT_TYPE::uhdmdisable: {
+      // `disable <block>` (LRM 9.6.2) in a constant function: unwind to the
+      // end of the named block -- or out of the function, for
+      // `disable <function>` (ivtest constfunc9 / constfunc10 / constfunc13).
+      // Every block and loop stops while m_disableTarget is set.
+      const disable *d = (const disable *)stmt;
+      std::string_view target;
+      if (const any *e = d->VpiExpr()) target = e->VpiName();
+      if (target.empty()) {
+        invalidValue = true;
+        break;
+      }
+      if (target == funcName) {
+        return_flag = true;
+      } else {
+        m_disableTarget = std::string(target);
+      }
       break;
     }
     case UHDM_OBJECT_TYPE::uhdmoperation: {
@@ -8687,7 +8758,7 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         for (auto stmt : *st->Stmts()) {
           evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
                    return_flag, modinst, stmt, vars, muteError);
-          if (return_flag) break;
+          if (return_flag || !m_disableTarget.empty()) break;
           if (continue_flag || break_flag) {
             if (muteError == false && m_muteError == false) {
               const std::string errMsg(inst->VpiName());
@@ -8706,6 +8777,12 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
           evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
                    return_flag, modinst, stmt, vars, muteError);
           if (return_flag) break;
+          // `disable <the function's outer block>` (constfunc9's `begin:body
+          // ... disable body;`) ends the body.
+          if (!m_disableTarget.empty()) {
+            if (m_disableTarget == st->VpiName()) m_disableTarget.clear();
+            break;
+          }
           if (continue_flag || break_flag) {
             if (muteError == false && m_muteError == false) {
               const std::string errMsg(inst->VpiName());
@@ -8731,6 +8808,13 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         break;
       }
     }
+  }
+  // A `disable` that no enclosing block of the function matched targets a
+  // scope outside it: not a constant-evaluable control transfer.
+  if (!m_disableTarget.empty()) {
+    m_disableTarget.clear();
+    invalidValue = true;
+    return nullptr;
   }
   // return value
   if (modinst->Param_assigns()) {
