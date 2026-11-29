@@ -206,6 +206,9 @@ class ExprEval {
   GetTaskFuncFunctor getTaskFuncFunctor = nullptr;
   const UHDM::design* m_design = nullptr;
   bool m_muteError = false;
+  // Name of the block (or function) a `disable` statement inside a constant
+  // function being evaluated targets; non-empty while it unwinds to it.
+  std::string m_disableTarget;
   std::vector<int32_t> m_skipOperationTypes;
 };
 
