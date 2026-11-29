@@ -31,8 +31,8 @@
 #include <uhdm/vpi_visitor.h>
 
 #include <algorithm>
-#include <cctype>
 #include <bitset>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 #include <functional>
