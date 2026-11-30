@@ -794,6 +794,25 @@ void UhdmLint::checkQueueBound(const VectorOfrange* ranges) {
 // unpacked array of the same shape, or an assignment pattern / unpacked
 // array concatenation.  `assign x = y;` with y a vector, an element, an
 // expression or an array of another element width or count was accepted.
+// A dynamic array, queue or associative array: flagged on the array_var, or
+// (through a typedef) only as the `[0:unsized]` / `[0:$]` range of its
+// array_typespec.
+static bool isDynamicArray(const array_var* av) {
+  const int t = av->VpiArrayType();
+  if (t == vpiDynamicArray || t == vpiQueueArray || t == vpiAssocArray)
+    return true;
+  const ref_typespec* rt = av->Typespec();
+  const array_typespec* at = rt ? rt->Actual_typespec<array_typespec>() : nullptr;
+  if (at == nullptr) return false;
+  const int tt = at->VpiArrayType();
+  if (tt == vpiDynamicArray || tt == vpiQueueArray || tt == vpiAssocArray)
+    return true;
+  if (at->Ranges() == nullptr || at->Ranges()->size() != 1) return false;
+  const constant* c = any_cast<const constant*>(at->Ranges()->front()->Right_expr());
+  if (c == nullptr) return false;
+  return c->VpiValue() == "STRING:unsized" || c->VpiValue() == "STRING:$";
+}
+
 void UhdmLint::checkUnpackedArrayAssign(const any* lhs, const any* rhs,
                                         const any* where) {
   if (lhs == nullptr || rhs == nullptr) return;
@@ -862,6 +881,32 @@ void UhdmLint::checkUnpackedArrayAssign(const any* lhs, const any* rhs,
         uint64_t rcount = 0, rwidth = 0;
         if (unpackedShape(rarr, serializer_, design_, rcount, rwidth))
           bad = (rcount != lcount) || (rwidth != lwidth);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  // A DYNAMIC array or queue has no static shape to compare, but a single
+  // value still cannot build one (`typedef bit [3:0] t[]; t a; a = 8'd1 <<
+  // 4;`, ivtest br_gh265).  Its dimension is either flagged on the array_var
+  // or, through a typedef, only visible as the `[0:unsized]` / `[0:$]` range
+  // of its array_typespec.
+  if (!bad && lany->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_var &&
+      isDynamicArray((const array_var*)lany)) {
+    switch (rhs->UhdmType()) {
+      case UHDM_OBJECT_TYPE::uhdmconstant:
+        bad = true;
+        break;
+      case UHDM_OBJECT_TYPE::uhdmoperation: {
+        const int op = ((const operation*)rhs)->VpiOpType();
+        // A streaming concatenation unpacks into the array (LRM 11.4.14.4;
+        // sv-tests dynamic_array_unpack_stream*).
+        if (op != vpiAssignmentPatternOp && op != vpiMultiAssignmentPatternOp &&
+            op != vpiConcatOp && op != vpiMultiConcatOp &&
+            op != vpiConditionOp && op != vpiCastOp && op != vpiNullOp &&
+            op != vpiStreamLROp && op != vpiStreamRLOp)
+          bad = true;
         break;
       }
       default:
