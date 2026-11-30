@@ -1017,6 +1017,34 @@ any* bindClassTypespec(class_typespec* ctps, any* current,
         }
       }
     }
+    // A class parameter / localparam and an enum constant of a type declared
+    // in the class are reachable through a handle too (`c.A`, `obj.P`; ivtest
+    // enum_in_class, sv_class_localparam, sv-tests 8.5--parameters).
+    if (!found && defn->Parameters()) {
+      for (any* prm : *defn->Parameters()) {
+        if (prm->VpiName() == name) {
+          if (ref_obj* ro = any_cast<ref_obj*>(current)) ro->Actual_group(prm);
+          previous = prm;
+          found = true;
+          break;
+        }
+      }
+    }
+    if (!found && defn->Typespecs()) {
+      for (typespec* ts : *defn->Typespecs()) {
+        const enum_typespec* ets = any_cast<const enum_typespec*>(ts);
+        if (ets == nullptr || ets->Enum_consts() == nullptr) continue;
+        for (enum_const* ec : *ets->Enum_consts()) {
+          if (ec->VpiName() == name) {
+            if (ref_obj* ro = any_cast<ref_obj*>(current)) ro->Actual_group(ec);
+            previous = ec;
+            found = true;
+            break;
+          }
+        }
+        if (found) break;
+      }
+    }
     if (found) break;
 
     const class_defn* base_defn = nullptr;
@@ -1812,9 +1840,30 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 }
                 break;
               }
+              // A typedef'd all-logic packed struct can also arrive as a
+              // logic_net / logic_var typed by the struct (a package-level
+              // `st s;`; ivtest sv_wildcard_import1): its members resolve the
+              // same way.
+              case UHDM_OBJECT_TYPE::uhdmlogic_net:
+              case UHDM_OBJECT_TYPE::uhdmlogic_var:
               case UHDM_OBJECT_TYPE::uhdmstruct_net:
               case UHDM_OBJECT_TYPE::uhdmstruct_var: {
                 VectorOftypespec_member* members = nullptr;
+                if (actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmlogic_net ||
+                    actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmlogic_var) {
+                  // As in the default case: a method call is accepted.
+                  if (current->UhdmType() ==
+                      UHDM_OBJECT_TYPE::uhdmmethod_func_call)
+                    found = true;
+                  if (ref_typespec* rt = ((expr*)actual)->Typespec()) {
+                    if (struct_typespec* sts =
+                            rt->Actual_typespec<struct_typespec>())
+                      members = sts->Members();
+                    else if (union_typespec* uts =
+                                 rt->Actual_typespec<union_typespec>())
+                      members = uts->Members();
+                  }
+                }
                 if (actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmstruct_net) {
                   if (ref_typespec* rt = ((struct_net*)actual)->Typespec()) {
                     if (struct_typespec* sts =
@@ -2284,6 +2333,21 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 (!elaboratorContext->m_elaborator.isInUhdmAllIterator())) {
               if (previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmbit_select) {
                 break;
+              }
+              // `item.index` inside an array method's `with` clause: the
+              // iterator is implicit (it has no declaration to bind) and
+              // `index` is its built-in method (LRM 7.12.4; sv-tests
+              // unpacked-array-iterator-index-querying).
+              if (name == "index" &&
+                  previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmref_obj) {
+                bool inWith = false;
+                for (const any* p = parent; p != nullptr; p = p->VpiParent())
+                  if (const method_func_call* m =
+                          any_cast<const method_func_call*>(p)) {
+                    inWith = m->With() != nullptr;
+                    break;
+                  }
+                if (inWith) break;
               }
               const std::string errMsg(VpiName());
               context->m_serializer->GetErrorHandler()(

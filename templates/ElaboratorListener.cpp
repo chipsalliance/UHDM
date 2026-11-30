@@ -487,6 +487,14 @@ void ElaboratorListener::enterPackage(const package* object, vpiHandle handle) {
       }
     }
   }
+  // A package declares variables only, but Surelog models an all-logic packed
+  // struct variable (`st s;`) as a NET, so collect those too: a package task
+  // writing `s.v` left `s` unbound (ivtest sv_wildcard_import1/6).
+  if (object->Nets()) {
+    for (nets* n : *object->Nets()) {
+      if (!n->VpiName().empty()) netMap.emplace(n->VpiName(), n);
+    }
+  }
 
   // Collect instance parameters, defparams
   ComponentMap paramMap;
