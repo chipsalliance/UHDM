@@ -119,6 +119,7 @@ class UhdmLint final : public VpiListener {
   void checkImportedHierRef(const hier_path* path);
   bool reportOnce(const any* where, const char* tag);
   void checkReturnInFork(const return_stmt* object);
+  void checkMemberVisibility(const ref_obj* object);
   void checkRealSelects(const module_inst* inst);
 
   void leaveVar_select(const var_select* object, vpiHandle handle) override;

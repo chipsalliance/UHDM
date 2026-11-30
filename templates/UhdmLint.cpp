@@ -2381,6 +2381,65 @@ void UhdmLint::noteImplicitNetRef(const ref_obj* ref) {
 void UhdmLint::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
   noteImplicitNetRef(object);
   checkPackageScopedRef(object);
+  checkMemberVisibility(object);
+}
+
+// The class a class_defn extends, or nullptr.
+static const class_defn* baseClassOf(const class_defn* c) {
+  if (const extends* ext = c->Extends())
+    if (const ref_typespec* rt = ext->Class_typespec())
+      if (const class_typespec* tp = rt->Actual_typespec<class_typespec>())
+        return tp->Class_defn();
+  return nullptr;
+}
+
+// LRM 8.18: a `local` member is visible only inside its own class, a
+// `protected` one inside its class and the classes derived from it -- never
+// through a handle from outside (sv-tests 8.18 encapsulation: b_obj.b_loc,
+// b_obj.a_prot, a_loc from a subclass method).  Classes are compared by full
+// name: elaboration clones them.
+void UhdmLint::checkMemberVisibility(const ref_obj* object) {
+  const variables* var = any_cast<const variables*>(object->Actual_group());
+  if (var == nullptr) return;
+  const int vis = var->VpiVisibility();
+  if (vis != vpiLocalVis && vis != vpiProtectedVis) return;
+  const class_defn* decl = any_cast<const class_defn*>(var->VpiParent());
+  if (decl == nullptr) return;
+  // The class the access is made from.  A method body defined out of its
+  // class (`function void uvm_reg_map::add_reg(...)`, all over UVM) need not
+  // sit under the class_defn, but its full name still carries the class.
+  const class_defn* from = nullptr;
+  std::string fromName;
+  for (const any* p = object->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    // Inline constraints (`obj.randomize() with {...}`) resolve their names
+    // in the object's scope.
+    if (const method_func_call* m = any_cast<const method_func_call*>(p))
+      if (m->With() != nullptr) return;
+    if ((from = any_cast<const class_defn*>(p)) != nullptr) {
+      fromName = from->VpiFullName();
+      break;
+    }
+    if (const task_func* tf = any_cast<const task_func*>(p)) {
+      if (any_cast<const class_defn*>(tf->VpiParent()) != nullptr) continue;
+      const std::string_view fn = tf->VpiFullName();
+      const size_t pos = fn.rfind("::");
+      if (pos == std::string_view::npos) break;
+      fromName = std::string(fn.substr(0, pos));
+      break;
+    }
+  }
+  bool visible = fromName == decl->VpiFullName();
+  if (!visible && vis == vpiProtectedVis) {
+    // Without the class object a derived class cannot be checked: say nothing.
+    if (from == nullptr && !fromName.empty()) return;
+    for (const class_defn* c = from ? baseClassOf(from) : nullptr;
+         c != nullptr && !visible; c = baseClassOf(c))
+      visible = c->VpiFullName() == decl->VpiFullName();
+  }
+  if (!visible && reportOnce(object, "member-visibility"))
+    serializer_->GetErrorHandler()(ErrorType::UHDM_ILLEGAL_MEMBER_ACCESS,
+                                   std::string(var->VpiName()), object,
+                                   nullptr);
 }
 
 void UhdmLint::leaveHier_path(const hier_path* object, vpiHandle handle) {
