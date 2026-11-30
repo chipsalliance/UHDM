@@ -46,6 +46,7 @@ class UhdmLint final : public VpiListener {
 
   void leaveFunction(const function* object, vpiHandle handle) override;
   void leaveFork_stmt(const fork_stmt* object, vpiHandle handle) override;
+  void leaveGate_array(const gate_array* object, vpiHandle handle) override;
   void leaveTask(const task* object, vpiHandle handle) override;
   void checkTfArgTypes(const task_func* tf);
 

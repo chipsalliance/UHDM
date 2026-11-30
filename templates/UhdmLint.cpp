@@ -138,6 +138,55 @@ void UhdmLint::leaveFunction(const function* object, vpiHandle handle) {
   }
 }
 
+// LRM 28.3.6: in an array of N gate instances every terminal is either one
+// bit (shared by all instances) or exactly N bits (one per instance) --
+// `buf b[0:0](out[1], 2'b01)` is neither (ivtest gate_connect2).  An unsized
+// integer literal (`1`) and a width the evaluator cannot decide are let
+// through.
+void UhdmLint::leaveGate_array(const gate_array* object, vpiHandle handle) {
+  if (isInUhdmAllIterator()) return;
+  const VectorOfrange* ranges = object->Ranges();
+  if (ranges == nullptr || ranges->size() != 1 || object->Primitives() == nullptr)
+    return;
+  ExprEval eval;
+  eval.setDesign(design_);
+  bool invalid = false;
+  const range* r = ranges->front();
+  if (!r->Left_expr() || !r->Right_expr()) return;
+  const int64_t l = eval.get_value(invalid, (const expr*)r->Left_expr());
+  const int64_t rr = eval.get_value(invalid, (const expr*)r->Right_expr());
+  if (invalid) return;
+  const uint64_t n = (l > rr ? l - rr : rr - l) + 1;
+  for (const any* prim : *object->Primitives()) {
+    const primitive* p = any_cast<const primitive*>(prim);
+    if (p == nullptr || p->Prim_terms() == nullptr) continue;
+    for (const prim_term* t : *p->Prim_terms()) {
+      const any* e = t->Expr();
+      if (e == nullptr) continue;
+      uint64_t w = 0;
+      if (const constant* c = any_cast<const constant*>(e)) {
+        if (c->VpiDecompile().find('\'') == std::string_view::npos) continue;
+        if (c->VpiSize() <= 0) continue;
+        w = c->VpiSize();
+      } else if (e->UhdmType() == UHDM_OBJECT_TYPE::uhdmbit_select) {
+        w = 1;
+      } else {
+        bool bad = false;
+        w = eval.size(e, bad, nullptr, nullptr, true, true);
+        if (bad || w == 0) continue;
+      }
+      if (w != 1 && w != n && reportOnce(t, "gate-array-width")) {
+        serializer_->GetErrorHandler()(
+            ErrorType::UHDM_GATE_ARRAY_TERMINAL_WIDTH,
+            std::to_string(w) + " bits for " + std::to_string(n) +
+                " instance" + (n == 1 ? "" : "s"),
+            t, nullptr);
+      }
+    }
+    break;  // every instance shares the same terminal expressions
+  }
+}
+
 // LRM 13.4: a function may spawn processes with fork-join_none only; any
 // other fork would let the function consume time (sv-tests
 // function_fork_invalid).  A fork nested inside a join_none branch belongs
