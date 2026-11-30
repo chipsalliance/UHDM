@@ -517,6 +517,116 @@ gen_scope_array* gen_scope_array::DeepClone(BaseClass* parent,
   return clone;
 }
 
+// Members of a struct/union typespec, looking through PACKED array
+// dimensions: `struct packed {...} [N-1:0] tags_q;` is a struct_net whose
+// typespec is a packed_array_typespec of the struct, and `tags_q[i].valid`
+// selects a member of one element (CVA6 cva6_tlb).
+static VectorOftypespec_member* packedAggregateMembers(const ref_typespec* rt) {
+  const typespec* ts = rt ? rt->Actual_typespec() : nullptr;
+  for (int depth = 0; ts != nullptr && depth < 16; ++depth) {
+    if (const struct_typespec* sts = any_cast<const struct_typespec*>(ts))
+      return sts->Members();
+    if (const union_typespec* uts = any_cast<const union_typespec*>(ts))
+      return uts->Members();
+    const ref_typespec* ert = nullptr;
+    if (const packed_array_typespec* pts =
+            any_cast<const packed_array_typespec*>(ts))
+      ert = pts->Elem_typespec();
+    else if (const logic_typespec* lts = any_cast<const logic_typespec*>(ts))
+      ert = lts->Elem_typespec();
+    if (ert == nullptr) return nullptr;
+    ts = ert->Actual_typespec();
+  }
+  return nullptr;
+}
+
+// The instance's binding of a type parameter whose DEFAULT type is `ts`.
+// Surelog compiles a declaration typed by a `parameter type` (a struct
+// member `entry_t sbe;`, a function argument) in the DEFINITION, against a
+// COPY of the parameter's default typespec carrying the default's source
+// location.  Find the definition declaring that type parameter -- the
+// instance's own or, for a typedef relayed down the hierarchy
+// (`iro #(.fwd_t(fwd_t))`), an ancestor's -- and return that instance's
+// binding, or null.
+static const instance* enclosingInstance(const any* p) {
+  for (; p != nullptr; p = p->VpiParent())
+    if (const instance* in = any_cast<const instance*>(p)) return in;
+  return nullptr;
+}
+
+static const instance* findDefinition(const design* d,
+                                      std::string_view defName) {
+  if (d == nullptr) return nullptr;
+  if (d->AllModules())
+    for (const module_inst* m : *d->AllModules())
+      if (m->VpiDefName() == defName) return m;
+  if (d->AllInterfaces())
+    for (const interface_inst* m : *d->AllInterfaces())
+      if (m->VpiDefName() == defName) return m;
+  return nullptr;
+}
+
+static bool sameSourceRange(const any* a, const any* b) {
+  return a->VpiLineNo() != 0 && a->VpiLineNo() == b->VpiLineNo() &&
+         a->VpiColumnNo() == b->VpiColumnNo() &&
+         a->VpiEndLineNo() == b->VpiEndLineNo() &&
+         a->VpiEndColumnNo() == b->VpiEndColumnNo() &&
+         a->VpiFile() == b->VpiFile();
+}
+
+static const typespec* boundTypeParamTypespec(const typespec* ts,
+                                              const any* ctx,
+                                              ElaboratorContext* ec) {
+  if (ts == nullptr || ts->UhdmType() != UHDM_OBJECT_TYPE::uhdmlogic_typespec)
+    return nullptr;
+  const instance* inst = enclosingInstance(ctx);
+  if (inst == nullptr && ec != nullptr)
+    inst = any_cast<const instance*>(ec->m_elaborator.currentInstance());
+  if (inst == nullptr) return nullptr;
+  const design* d = nullptr;
+  for (const any* p = inst; p != nullptr && d == nullptr; p = p->VpiParent())
+    d = any_cast<const design*>(p);
+  if (d == nullptr && ec != nullptr) d = ec->m_elaborator.currentDesign();
+  for (; inst != nullptr; inst = enclosingInstance(inst->VpiParent())) {
+    if (inst->Parameters() == nullptr) continue;
+    const instance* def = findDefinition(d, inst->VpiDefName());
+    if (def == nullptr || def == inst || def->Parameters() == nullptr)
+      continue;
+    for (const any* p : *def->Parameters()) {
+      const type_parameter* tp = any_cast<const type_parameter*>(p);
+      if (tp == nullptr || tp->Typespec() == nullptr) continue;
+      const typespec* dts = tp->Typespec()->Actual_typespec();
+      if (dts == nullptr || (dts != ts && !sameSourceRange(dts, ts)))
+        continue;
+      for (const any* ip : *inst->Parameters()) {
+        const type_parameter* itp = any_cast<const type_parameter*>(ip);
+        if (itp == nullptr || itp->VpiName() != tp->VpiName()) continue;
+        if (itp->Typespec() == nullptr) return nullptr;
+        const typespec* bound = itp->Typespec()->Actual_typespec();
+        return (bound != ts && bound != dts) ? bound : nullptr;
+      }
+      return nullptr;
+    }
+  }
+  return nullptr;
+}
+
+// A task/function argument or local typed by a `parameter type` keeps the
+// parameter's DEFAULT type in the definition; re-point the instance's clone
+// to the binding, so `s.op` on `entry_t s` resolves.
+static void rebindTypeParamDecls(task_func* clone, ElaboratorContext* ec) {
+  auto rebind = [&](ref_typespec* rt) {
+    if (rt == nullptr) return;
+    if (const typespec* bound =
+            boundTypeParamTypespec(rt->Actual_typespec(), clone, ec))
+      rt->Actual_typespec(const_cast<typespec*>(bound));
+  };
+  if (auto vec = clone->Io_decls())
+    for (io_decl* d : *vec) rebind(d->Typespec());
+  if (auto vec = clone->Variables())
+    for (variables* v : *vec) rebind(v->Typespec());
+}
+
 function* function::DeepClone(BaseClass* parent, CloneContext* context) const {
   ElaboratorContext* const elaboratorContext =
       clonecontext_cast<ElaboratorContext*>(context);
@@ -573,6 +683,7 @@ function* function::DeepClone(BaseClass* parent, CloneContext* context) const {
       }
     }
   }
+  rebindTypeParamDecls(clone, elaboratorContext);
   elaboratorContext->m_elaborator.enterTask_func(clone, nullptr);
   if (auto vec = Concurrent_assertions()) {
     auto clone_vec = context->m_serializer->MakeConcurrent_assertionsVec();
@@ -719,6 +830,7 @@ task* task::DeepClone(BaseClass* parent, CloneContext* context) const {
       }
     }
   }
+  rebindTypeParamDecls(clone, elaboratorContext);
   elaboratorContext->m_elaborator.enterTask_func(clone, nullptr);
   if (auto vec = Concurrent_assertions()) {
     auto clone_vec = context->m_serializer->MakeConcurrent_assertionsVec();
@@ -1232,7 +1344,34 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               }
             }
           }
+          // A path inside a cloned task/function body keeps the DEFINITION's
+          // binding for an argument (`*clone = *this` copies Actual_group):
+          // re-point it to the clone's own io_decl, whose type an instance
+          // may have re-bound (`entry_t s`, `entry_t` a type parameter).
+          if (actual != nullptr &&
+              actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmio_decl &&
+              previous == clone_vec->front()) {
+            for (const any* p = parent; p != nullptr; p = p->VpiParent()) {
+              const task_func* tf = any_cast<const task_func*>(p);
+              if (tf == nullptr) continue;
+              if (tf != actual->VpiParent() && tf->Io_decls()) {
+                for (io_decl* d : *tf->Io_decls()) {
+                  if (d->VpiName() == actual->VpiName()) {
+                    pro->Actual_group(d);
+                    actual = d;
+                    break;
+                  }
+                }
+              }
+              break;
+            }
+          }
           if (actual) {
+            // Set when an unpacked array head is replaced by its ELEMENT
+            // below (so `arr[i].field` resolves): a method call
+            // (`q.pop_front()` on `entry_t q[$]`, `entry_t` a type parameter
+            // bound to a struct) still applies to the array itself.
+            bool viaUnpackedArray = false;
             UHDM_OBJECT_TYPE actual_type = actual->UhdmType();
             // `e.first`, `arr.sum`, `q.pop_back`: a built-in method called
             // without parentheses.  Give it the shape of the `e.first()`
@@ -1458,6 +1597,7 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     if (!vars->empty()) {
                       actual = vars->front();
                       actual_type = actual->UhdmType();
+                      viaUnpackedArray = true;
                     }
                   }
                   if (const ref_typespec* rt = avar->Typespec()) {
@@ -1883,6 +2023,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     }
                   }
                 }
+                if (members == nullptr)
+                  members = packedAggregateMembers(((expr*)actual)->Typespec());
                 if (members) {
                   for (typespec_member* member : *members) {
                     if (member->VpiName() == name) {
@@ -1967,6 +2109,30 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                       previous = any_cast<function*>(tf);
                       found = true;
                       break;
+                    }
+                  }
+                }
+                // `sender_if.get_ack()` through an interface PORT: the
+                // instance reached there may not carry its task/functions
+                // yet; they are declared on the interface definition.
+                if (!found && current->UhdmType() ==
+                                  UHDM_OBJECT_TYPE::uhdmmethod_func_call) {
+                  const design* d = nullptr;
+                  for (const any* p = interf; p != nullptr && d == nullptr;
+                       p = p->VpiParent())
+                    d = any_cast<const design*>(p);
+                  if (d == nullptr)
+                    d = elaboratorContext->m_elaborator.currentDesign();
+                  if (const instance* def =
+                          findDefinition(d, interf->VpiDefName())) {
+                    if (def->Task_funcs()) {
+                      for (task_func* tf : *def->Task_funcs()) {
+                        if (tf->VpiName() == name) {
+                          previous = tf;
+                          found = true;
+                          break;
+                        }
+                      }
                     }
                   }
                 }
@@ -2160,6 +2326,35 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 if (const ref_typespec* rt = param->Typespec()) {
                   tps = rt->Actual_typespec();
                 }
+                // `parameter it INT` with `it` a type parameter keeps the
+                // type parameter's DEFAULT type on the instance; the
+                // overriding param_assign's Rhs carries the bound type
+                // (`dec #(.it(irq_s), .INT(I))`, CVA6 decoder INTERRUPTS).
+                if (tps == nullptr ||
+                    tps->UhdmType() == UHDM_OBJECT_TYPE::uhdmlogic_typespec) {
+                  for (const any* p = param->VpiParent(); p != nullptr;
+                       p = p->VpiParent()) {
+                    const instance* inst = any_cast<const instance*>(p);
+                    if (inst == nullptr) continue;
+                    if (inst->Param_assigns()) {
+                      for (const param_assign* pa : *inst->Param_assigns()) {
+                        if (pa->Lhs() != param) continue;
+                        if (const expr* rhs = any_cast<const expr*>(pa->Rhs())) {
+                          if (const ref_typespec* rrt = rhs->Typespec()) {
+                            if (const typespec* rts = rrt->Actual_typespec()) {
+                              const UHDM_OBJECT_TYPE rt_type = rts->UhdmType();
+                              if (rt_type == UHDM_OBJECT_TYPE::uhdmstruct_typespec ||
+                                  rt_type == UHDM_OBJECT_TYPE::uhdmunion_typespec)
+                                tps = rts;
+                            }
+                          }
+                        }
+                        break;
+                      }
+                    }
+                    break;
+                  }
+                }
                 if (tps == nullptr) break;
                 UHDM_OBJECT_TYPE ttype = tps->UhdmType();
                 if (ttype == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec) {
@@ -2319,6 +2514,9 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                   found = true;
                 break;
             }
+            if (!found && viaUnpackedArray &&
+                current->UhdmType() == UHDM_OBJECT_TYPE::uhdmmethod_func_call)
+              found = true;
             if (!found) {
               if ((!elaboratorContext->m_elaborator.muteErrors()) &&
                   (!elaboratorContext->m_elaborator.isInUhdmAllIterator())) {
@@ -2362,6 +2560,9 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
             tps = rt->Actual_typespec();
           }
           if (tps == nullptr) break;
+          if (const typespec* bound =
+                  boundTypeParamTypespec(tps, clone, elaboratorContext))
+            tps = bound;
           UHDM_OBJECT_TYPE ttype = tps->UhdmType();
           if (ttype == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec) {
             packed_array_typespec* ptps = (packed_array_typespec*)tps;
@@ -2375,6 +2576,21 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               tps = rt->Actual_typespec();
               ttype = tps->UhdmType();
             }
+          } else if (ttype == UHDM_OBJECT_TYPE::uhdmlogic_typespec) {
+            // `entry_t [N-1:0] sbe`: packed dimensions over a named type.
+            if (const ref_typespec* rt =
+                    ((const logic_typespec*)tps)->Elem_typespec()) {
+              if (const typespec* ets = rt->Actual_typespec()) {
+                tps = ets;
+                ttype = tps->UhdmType();
+              }
+            }
+          }
+          // ... whose element may itself be a type parameter's default.
+          if (const typespec* bound =
+                  boundTypeParamTypespec(tps, clone, elaboratorContext)) {
+            tps = bound;
+            ttype = tps->UhdmType();
           }
           if (ttype == UHDM_OBJECT_TYPE::uhdmstruct_typespec) {
             struct_typespec* stpt = (struct_typespec*)tps;

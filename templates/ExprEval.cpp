@@ -1056,7 +1056,12 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
       index++;
     }
     index = 0;
-    ElaboratorContext elaboratorContext(&s, false, m_muteError);
+    // Re-cloning already-elaborated operands with a FRESH elaborator (no
+    // instance, no parent chain) cannot bind any name: every member path in
+    // the pattern (`'{wdata: req_i.data, ...}`) would be reported as an
+    // unresolved hierarchical reference (CVA6 cva6_hpdcache_if_adapter).
+    // The operands were resolved when they were first cloned; mute this one.
+    ElaboratorContext elaboratorContext(&s, false, /*muteErrors=*/true);
     for (auto opi : tmp) {
       if (defaultOp && (opi == nullptr)) {
         opi = clone_tree((any *)defaultOp, &elaboratorContext);
