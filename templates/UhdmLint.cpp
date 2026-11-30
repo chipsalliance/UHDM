@@ -1131,7 +1131,30 @@ void UhdmLint::leaveAssignment(const assignment* object, vpiHandle handle) {
       }
     }
     if (n != nullptr) {
-      if (n->VpiNetType() == vpiWire) {
+      // An ANSI port with no type (`output b`) is an implicit wire: its net
+      // carries no net type at all.  A typed one (`output logic b`,
+      // `output my_t b`) is a variable and has vpiLogic (sv-tests
+      // clocking_block_signals_fail: `b <= a` in always_ff).
+      bool implicitPortWire = false;
+      // Only an untyped (logic) port: `output integer d` / `output time e`
+      // / `output bit e` are variables with no net type either (ivtest
+      // module_output_port_var1, module_output_port_sv_var1).
+      const typespec* nts = n->Typespec() ? n->Typespec()->Actual_typespec()
+                                          : nullptr;
+      if (n->VpiNetType() == 0 &&
+          (nts == nullptr ||
+           nts->UhdmType() == UHDM_OBJECT_TYPE::uhdmlogic_typespec)) {
+        if (const module_inst* mi = any_cast<const module_inst*>(n->VpiParent()))
+          if (mi->Ports() != nullptr)
+            for (const port* p : *mi->Ports())
+              if (p->VpiName() == n->VpiName() &&
+                  (p->VpiDirection() == vpiOutput ||
+                   p->VpiDirection() == vpiInout)) {
+                implicitPortWire = true;
+                break;
+              }
+      }
+      if (n->VpiNetType() == vpiWire || implicitPortWire) {
         bool inProcess = false;
         const any* tmp = object;
         while (tmp) {
