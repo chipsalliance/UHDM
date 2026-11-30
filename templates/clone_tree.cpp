@@ -1946,6 +1946,33 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     found = true;
                   }
                 }
+                // A NESTED module without ports that is never instantiated
+                // is implicitly instantiated once under its own name (LRM
+                // 23.4): `check_tup_nest.nested` (ivtest
+                // sv_timeunit_prec3b/4b).  Its definition is
+                // `<parent def>::<name>`.
+                if (!found) {
+                  const design* d = nullptr;
+                  for (const any* p = mod; p != nullptr && d == nullptr;
+                       p = p->VpiParent())
+                    d = any_cast<const design*>(p);
+                  if (d == nullptr)
+                    d = elaboratorContext->m_elaborator.currentDesign();
+                  const std::string nestedName =
+                      std::string(mod->VpiDefName()) + "::" +
+                      std::string(name);
+                  if (const instance* nested = findDefinition(d, nestedName)) {
+                    const module_inst* nm = any_cast<const module_inst*>(nested);
+                    if (nm != nullptr &&
+                        (nm->Ports() == nullptr || nm->Ports()->empty())) {
+                      if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                        cro->Actual_group(const_cast<module_inst*>(nm));
+                      }
+                      previous = const_cast<module_inst*>(nm);
+                      found = true;
+                    }
+                  }
+                }
                 break;
               }
               case UHDM_OBJECT_TYPE::uhdmclass_var: {
