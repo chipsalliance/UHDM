@@ -1946,6 +1946,39 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     found = true;
                   }
                 }
+                // `top.A`: a constant of an enum typedef'd in the module
+                // (ivtest enum_in_class), on the instance or its definition.
+                if (!found) {
+                  auto enumConst = [&](const instance* in) -> any* {
+                    if (in == nullptr || in->Typespecs() == nullptr)
+                      return nullptr;
+                    for (typespec* ts : *in->Typespecs()) {
+                      const enum_typespec* et = any_cast<enum_typespec*>(ts);
+                      if (et == nullptr || et->Enum_consts() == nullptr)
+                        continue;
+                      for (enum_const* ec : *et->Enum_consts())
+                        if (ec->VpiName() == name) return ec;
+                    }
+                    return nullptr;
+                  };
+                  any* ec = enumConst(mod);
+                  if (ec == nullptr) {
+                    const design* d = nullptr;
+                    for (const any* p = mod; p != nullptr && d == nullptr;
+                         p = p->VpiParent())
+                      d = any_cast<const design*>(p);
+                    if (d == nullptr)
+                      d = elaboratorContext->m_elaborator.currentDesign();
+                    ec = enumConst(findDefinition(d, mod->VpiDefName()));
+                  }
+                  if (ec != nullptr) {
+                    if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                      cro->Actual_group(ec);
+                    }
+                    previous = ec;
+                    found = true;
+                  }
+                }
                 // A NESTED module without ports that is never instantiated
                 // is implicitly instantiated once under its own name (LRM
                 // 23.4): `check_tup_nest.nested` (ivtest

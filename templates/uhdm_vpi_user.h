@@ -79,4 +79,5 @@
 #define vpiGenFor           5015 // Handle to for-generate for folded (Non-elaborated) model
 #define vpiGenCase          5016 // Handle to case-generate for folded (Non-elaborated) model
 #define vpiGenRegion        5017 // Handle to generate region for folded (Non-elaborated) model
+#define vpiImplements       5018 // Handles to the interface classes a class implements (or an interface class extends)
 #endif  // UHDM_VPI_USER_H
