@@ -2406,10 +2406,9 @@ void UhdmLint::noteImplicitNetRef(const ref_obj* ref) {
       if (name.empty() || name.find('.') != std::string_view::npos ||
           name.find(':') != std::string_view::npos)
         return;
-      // A name in a function or task body Surelog left unbound -- no net is
-      // fabricated there (a $unit function, a randsequence production):
-      // undeclared when the design declares it nowhere (sv-tests
-      // if_else_production_statements_0/2_fail).
+      // A name in a $unit function or task body Surelog left unbound -- no
+      // net is fabricated there: undeclared when the design declares it
+      // nowhere.
       if (!inClass(ref)) {
         for (const any* p = ref->VpiParent(); p != nullptr;
              p = p->VpiParent()) {
@@ -2423,6 +2422,12 @@ void UhdmLint::noteImplicitNetRef(const ref_obj* ref) {
           if (t != UHDM_OBJECT_TYPE::uhdmfunction &&
               t != UHDM_OBJECT_TYPE::uhdmtask)
             continue;
+          // Only a $unit (file-level) function or task: in a module or
+          // package one Surelog leaves too many legal names unbound (loop
+          // variables, out-of-block class members, imported enum items).
+          if (p->VpiParent() == nullptr ||
+              p->VpiParent()->UhdmType() != UHDM_OBJECT_TYPE::uhdmdesign)
+            return;
           if (reportedOnce_
                   .emplace(std::string(ref->VpiFile()) + "#unbound-tf-ref",
                            ref->VpiLineNo(), ref->VpiColumnNo())
