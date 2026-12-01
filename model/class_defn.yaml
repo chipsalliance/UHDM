@@ -31,6 +31,11 @@
     vpi: vpiExtends
     type: extends
     card: 1
+  - obj_ref: implements
+    name: implements
+    vpi: vpiImplements
+    type: extends
+    card: any
   - class_ref: task_func
     name: task func
     vpi: vpiMethod

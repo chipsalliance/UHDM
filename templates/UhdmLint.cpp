@@ -1066,15 +1066,23 @@ static bool sameClass(const class_defn* a, const class_defn* b) {
 
 // True if `c` is `base` or derives from it, or if the chain cannot be
 // followed to its end (an unresolved base is never reported).
-static bool derivesFrom(const class_defn* c, const class_defn* base) {
-  for (int depth = 0; c != nullptr && depth < 64; ++depth) {
-    if (sameClass(c, base)) return true;
-    const extends* e = c->Extends();
+// `base` is `c`, one of its superclasses, or an interface class one of them
+// implements (LRM 8.26.5 -- an interface class extends any number of others).
+// An edge Surelog could not bind is no verdict.
+static bool derivesFrom(const class_defn* c, const class_defn* base,
+                        int depth = 0) {
+  if (c == nullptr || depth > 64) return true;
+  if (sameClass(c, base)) return true;
+  auto follows = [&](const extends* e) {
     if (e == nullptr) return false;
     if (e->Class_typespec() == nullptr) return true;
-    c = classOfTypespec(e->Class_typespec()->Actual_typespec());
-  }
-  return true;
+    const class_defn* p = classOfTypespec(e->Class_typespec()->Actual_typespec());
+    return p == nullptr || derivesFrom(p, base, depth + 1);
+  };
+  if (c->Implements())
+    for (const extends* e : *c->Implements())
+      if (follows(e)) return true;
+  return follows(c->Extends());
 }
 
 // The class or type a `T::new` prefix names: the nearest enclosing scope
@@ -2398,6 +2406,34 @@ void UhdmLint::noteImplicitNetRef(const ref_obj* ref) {
       if (name.empty() || name.find('.') != std::string_view::npos ||
           name.find(':') != std::string_view::npos)
         return;
+      // A name in a function or task body Surelog left unbound -- no net is
+      // fabricated there (a $unit function, a randsequence production):
+      // undeclared when the design declares it nowhere (sv-tests
+      // if_else_production_statements_0/2_fail).
+      if (!inClass(ref)) {
+        for (const any* p = ref->VpiParent(); p != nullptr;
+             p = p->VpiParent()) {
+          const UHDM_OBJECT_TYPE t = p->UhdmType();
+          if (t == UHDM_OBJECT_TYPE::uhdmhier_path ||
+              t == UHDM_OBJECT_TYPE::uhdmmethod_func_call ||
+              t == UHDM_OBJECT_TYPE::uhdmmethod_task_call ||
+              t == UHDM_OBJECT_TYPE::uhdmsys_func_call ||
+              t == UHDM_OBJECT_TYPE::uhdmsys_task_call)
+            break;
+          if (t != UHDM_OBJECT_TYPE::uhdmfunction &&
+              t != UHDM_OBJECT_TYPE::uhdmtask)
+            continue;
+          if (reportedOnce_
+                  .emplace(std::string(ref->VpiFile()) + "#unbound-tf-ref",
+                           ref->VpiLineNo(), ref->VpiColumnNo())
+                  .second) {
+            std::string owner = ownerDefName(ref);
+            unboundSelects_.emplace_back(ref,
+                                         owner.empty() ? "$unit" : owner);
+          }
+          return;
+        }
+      }
       const any* prev = ref;
       for (const any* p = ref->VpiParent(); p != nullptr;
            prev = p, p = p->VpiParent()) {
