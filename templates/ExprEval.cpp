@@ -8622,6 +8622,29 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
       vars.emplace(std::string(p->Lhs()->VpiName()), tps);
     }
   }
+  // Omitted trailing arguments take their DEFAULT value (IEEE 1800-2023
+  // 13.5.3): `function int g(int p, int q = 3)` called as `g(1)`.  Without
+  // this `q` stayed unbound and a constant call folded to the body's
+  // expression over the formals (`p + q`), which no reader can evaluate.  A
+  // default is evaluated in the scope that CONTAINS the subroutine, so it is
+  // reduced in `inst`, where a name it shares with an earlier formal still
+  // means the outer declaration.
+  std::vector<any *> argsWithDefaults;
+  if (func->Io_decls() &&
+      (args == nullptr || args->size() < func->Io_decls()->size())) {
+    if (args) argsWithDefaults = *args;
+    for (size_t k = argsWithDefaults.size(); k < func->Io_decls()->size();
+         k++) {
+      io_decl *io = func->Io_decls()->at(k);
+      if (io->Expr() == nullptr) break;
+      bool defInvalid = false;
+      expr *def = reduceExpr((any *)io->Expr(), defInvalid, inst, pexpr,
+                             true);
+      argsWithDefaults.push_back((def && !defInvalid) ? (any *)def
+                                                      : (any *)io->Expr());
+    }
+    args = &argsWithDefaults;
+  }
   // set args
   if (func->Io_decls()) {
     uint32_t index = 0;
