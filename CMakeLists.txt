@@ -39,6 +39,13 @@ if(UHDM_WITH_PYTHON)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
+# On macOS FindPython3 searches the Python FRAMEWORKS before PATH by default,
+# so a pyenv / Homebrew python3 on PATH lost to /Library/Frameworks/Python
+# (chipsalliance/Surelog#4036).  Prefer PATH; -DPython3_EXECUTABLE=... still
+# overrides everything.
+if(NOT DEFINED Python3_FIND_FRAMEWORK)
+  set(Python3_FIND_FRAMEWORK LAST)
+endif()
 set(Python3_FIND_VIRTUALENV FIRST)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 message(STATUS "Python3_EXECUTABLE = ${Python3_EXECUTABLE}")
@@ -49,8 +56,10 @@ execute_process(
   OUTPUT_QUIET)
 if (NOT ${EXIT_CODE} EQUAL 0)
   message(FATAL_ERROR
-    "The \"orderedmultidict\" Python3 package is not installed. "
-    "To install use following command: \"pip3 install orderedmultidict\".")
+    "The \"orderedmultidict\" Python3 package is not installed for "
+    "${Python3_EXECUTABLE}. "
+    "To install use following command: \"${Python3_EXECUTABLE} -m pip install orderedmultidict\". "
+    "If that is not the python you meant, pass -DPython3_EXECUTABLE=<path to python3>.")
 endif()
 
 if (WIN32)
@@ -85,8 +94,15 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   ${PROJECT_SOURCE_DIR}/model/models.lst
 )
 
+# -stdlib=libc++ is a clang option: g++ rejects it ("unrecognized
+# command-line option '-stdlib=libc++'", chipsalliance/Surelog#4064), so a
+# WITH_LIBCXX left on in a cache or passed with g++ is ignored with a warning.
 if(WITH_LIBCXX)
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -stdlib=libc++")
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -stdlib=libc++")
+  else()
+    message(WARNING "WITH_LIBCXX ignored: -stdlib=libc++ needs clang, the C++ compiler is ${CMAKE_CXX_COMPILER_ID}")
+  endif()
 endif()
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${MY_CXX_WARNING_FLAGS}")
