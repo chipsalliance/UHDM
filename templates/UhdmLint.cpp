@@ -1898,10 +1898,55 @@ void UhdmLint::checkConstantExpr(const any* expr, bool netsOnly) {
 
 static bool inClass(const any* obj);
 
+// For a select whose base is unresolved (a module DEFINITION, an out-of-class
+// method body): whether the base may be an unpacked array / queue
+// (`int q[$];`), whose slice bounds may vary (LRM 7.10.1).  The innermost
+// declaration of the name decides.  In a definition a module-level VARIABLE
+// appears as a net without a net type and without its unpacked dimensions,
+// so it cannot be told from a queue; an out-of-class method is parented to
+// the design, and its class members are exempt like an inline method's.
+static bool mayBeUnpackedArray(const any* obj, std::string_view name) {
+  // 1: may be an unpacked array / queue, 0: is not, -1: not declared here.
+  auto inScope = [name](const scope* sc) -> int {
+    if (sc->Array_vars())
+      for (const array_var* v : *sc->Array_vars())
+        if (v->VpiName() == name) return 1;
+    if (sc->Variables())
+      for (const variables* v : *sc->Variables())
+        if (v->VpiName() == name)
+          return v->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_var ? 1 : 0;
+    if (const instance* in = any_cast<const instance*>(sc)) {
+      if (in->Array_nets())
+        for (const array_net* n : *in->Array_nets())
+          if (n->VpiName() == name) return 1;
+      if (in->Nets())
+        for (const net* n : *in->Nets())
+          if (n->VpiName() == name) return n->VpiNetType() == 0 ? 1 : 0;
+    }
+    return -1;
+  };
+  for (const any* p = obj ? obj->VpiParent() : nullptr; p; p = p->VpiParent()) {
+    if (const scope* sc = any_cast<const scope*>(p)) {
+      if (int r = inScope(sc); r >= 0) return r == 1;
+    }
+    if (const task_func* tf = any_cast<const task_func*>(p)) {
+      if (tf->VpiName().find("::") != std::string_view::npos) return true;
+    }
+  }
+  return false;
+}
+
 void UhdmLint::leavePart_select(const part_select* object, vpiHandle handle) {
   noteImplicitNetRef(object);
   const any* l = object->Left_range();
   const any* r = object->Right_range();
+  // A queue's slice bounds may vary (`q[0:n-1]`, LRM 7.10.1).  When the base
+  // is unresolved (a module DEFINITION, an out-of-class method body) its
+  // declaration is looked up by name; in a definition a module-level
+  // `int n` even appears as a net, so the nets-only check below would fire.
+  const any* base = object->Actual_group();
+  if (base == nullptr && mayBeUnpackedArray(object, object->VpiName()))
+    return;
   if (nonConstantRef(l, true) || nonConstantRef(r, true)) {
     checkConstantExpr(l, true);
     checkConstantExpr(r, true);
@@ -1915,7 +1960,7 @@ void UhdmLint::leavePart_select(const part_select* object, vpiHandle handle) {
   // only a packed base is checked, and never in a class.
   if (l == nullptr || r == nullptr) return;
   if (inClass(object)) return;
-  if (const any* base = object->Actual_group()) {
+  if (base != nullptr) {
     switch (base->UhdmType()) {
       case UHDM_OBJECT_TYPE::uhdmarray_var:
       case UHDM_OBJECT_TYPE::uhdmarray_net:
