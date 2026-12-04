@@ -1400,6 +1400,38 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
             // (unsupported_expr: no case below matches it.)
             switch (builtinCall ? UHDM_OBJECT_TYPE::uhdmunsupported_expr
                                 : actual_type) {
+              // `this.a` / `super.a` (LRM 8.11, 8.15): the element names a
+              // PROPERTY of the class, inherited ones included -- never the
+              // local or formal of the same name that the ref_obj's own
+              // clone bound it to (`function void set(int a); this.a = a;`).
+              case UHDM_OBJECT_TYPE::uhdmclass_defn: {
+                const class_defn* cls = (const class_defn*)actual;
+                while (cls != nullptr && !found) {
+                  if (const VectorOfvariables* vars = cls->Variables()) {
+                    for (variables* v : *vars) {
+                      if (v->VpiName() == name) {
+                        if (ref_obj* cro = any_cast<ref_obj*>(current)) {
+                          cro->Actual_group(v);
+                          previous = v;
+                          found = true;
+                        }
+                        break;
+                      }
+                    }
+                  }
+                  const class_defn* base = nullptr;
+                  if (const extends* ext = cls->Extends()) {
+                    if (const ref_typespec* rt = ext->Class_typespec()) {
+                      if (const class_typespec* ctps =
+                              rt->Actual_typespec<class_typespec>()) {
+                        base = ctps->Class_defn();
+                      }
+                    }
+                  }
+                  cls = base;
+                }
+                break;
+              }
               case UHDM_OBJECT_TYPE::uhdmdesign: {
                 design* scope = (design*)actual;
                 if (scope->TopModules()) {
@@ -2992,7 +3024,10 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
           }
         }
       }
-      if (!found) previous = current;
+      // `this` / `super` bind above with `previous` still unset; the next
+      // element must still see them, or `this.a` keeps whatever the ref_obj's
+      // own clone bound `a` to (a formal of the same name).
+      if (!found || previous == nullptr) previous = current;
     }
   }
   if (auto vec = VpiUses()) {
