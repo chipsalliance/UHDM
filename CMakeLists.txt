@@ -384,7 +384,7 @@ if(NOT UHDM_USE_HOST_CAPNP)
     EXPORT uhdmTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_PREFIX}/include/uhdm)
+    PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/uhdm)
 endif()
 
 # Installation target
@@ -393,11 +393,15 @@ install(
   EXPORT uhdmTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-  PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_PREFIX}/include/uhdm)
+  PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/uhdm)
+# Relative destinations: an absolute ${CMAKE_INSTALL_PREFIX}/... is frozen at
+# configure time, so `cmake --install --prefix` (packagers relocating a
+# build) put these files under the CONFIGURED prefix, apart from everything
+# else (chipsalliance/Surelog#3963).
 install(DIRECTORY ${GENDIR}/uhdm/
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/include/uhdm/)
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/uhdm/)
 install(FILES ${GENDIR}/src/UHDM.capnp
-        DESTINATION ${CMAKE_INSTALL_PREFIX}/share/uhdm)
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/uhdm)
 
 # Generate cmake config files for reuse by downstream packages
 include(CMakePackageConfigHelpers)
