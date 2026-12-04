@@ -2320,6 +2320,20 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 }
                 if (tps == nullptr) break;
                 UHDM_OBJECT_TYPE ttype = tps->UhdmType();
+                // An array formal (`input op_t [3:0] ops`): `ops[i].valid`
+                // selects a member of the ELEMENT type, as for a parameter.
+                while (ttype == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec ||
+                       ttype == UHDM_OBJECT_TYPE::uhdmarray_typespec) {
+                  const ref_typespec* ert =
+                      (ttype == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec)
+                          ? ((packed_array_typespec*)tps)->Elem_typespec()
+                          : ((array_typespec*)tps)->Elem_typespec();
+                  typespec* ets = ert ? (typespec*)ert->Actual_typespec()
+                                      : nullptr;
+                  if (ets == nullptr) break;
+                  tps = ets;
+                  ttype = ets->UhdmType();
+                }
                 if (ttype == UHDM_OBJECT_TYPE::uhdmstring_typespec) {
                   found = true;
                 } else if (ttype == UHDM_OBJECT_TYPE::uhdmclass_typespec) {
