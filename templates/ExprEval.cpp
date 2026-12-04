@@ -42,8 +42,75 @@
 #include <regex>
 #include <sstream>
 #include <string_view>
+#include <unordered_map>
+#include <utility>
 
 namespace UHDM {
+
+namespace {
+// getValue() resolves a name by scanning the param_assigns / parameters of
+// every enclosing scope up to the design.  A scope that imports packages
+// carries every imported parameter, so a name that is NOT a parameter (a loop
+// index `i`, cloned with each bit_select of every instance) costs a full scan
+// of a few hundred entries per scope level.  RSD spent ~59 minutes in that
+// scan during -elabuhdm.
+//
+// NameIndex maps a name to the position of the FIRST element of a vector that
+// carries it and is eligible (nameOf returns {eligible, name}), i.e. exactly what the
+// linear scan returns.  Vectors grow while the design elaborates, so an index
+// is rebuilt whenever the vector's size, storage, or end elements change, and
+// every hit is re-checked against the element itself.  Short vectors keep the
+// plain scan.
+constexpr size_t kNameIndexMinSize = 32;
+
+struct NameIndex {
+  size_t size = 0;
+  const void *data = nullptr;
+  const void *front = nullptr;
+  const void *back = nullptr;
+  std::unordered_map<std::string_view, size_t> first;
+};
+
+template <typename T, typename NameOf>
+int64_t findFirstByName(const std::vector<T *> &vec, std::string_view name,
+                        NameOf nameOf) {
+  if (vec.size() < kNameIndexMinSize) {
+    for (size_t i = 0; i < vec.size(); ++i) {
+      const auto [ok, n] = nameOf(vec[i]);
+      if (ok && n == name) return (int64_t)i;
+    }
+    return -1;
+  }
+  static thread_local std::unordered_map<const void *, NameIndex> s_indexes;
+  NameIndex &idx = s_indexes[&vec];
+  for (int attempt = 0; attempt < 2; ++attempt) {
+    if (attempt == 1 || idx.size != vec.size() || idx.data != vec.data() ||
+        idx.front != vec.front() || idx.back != vec.back()) {
+      idx.first.clear();
+      for (size_t i = 0; i < vec.size(); ++i) {
+        const auto [ok, n] = nameOf(vec[i]);
+        if (ok) idx.first.emplace(n, i);
+      }
+      idx.size = vec.size();
+      idx.data = vec.data();
+      idx.front = vec.front();
+      idx.back = vec.back();
+    }
+    auto it = idx.first.find(name);
+    if (it == idx.first.end()) return -1;
+    if (it->second < vec.size()) {
+      const auto [ok, n] = nameOf(vec[it->second]);
+      if (ok && n == name) return (int64_t)it->second;
+    }
+    // An element changed in place: rebuild once.
+  }
+  for (size_t i = 0; i < vec.size(); ++i) {
+    const auto [ok, n] = nameOf(vec[i]);
+    if (ok && n == name) return (int64_t)i;
+  }
+  return -1;
+}
+}  // namespace
 [[nodiscard]] static std::string_view ltrim(std::string_view str, char c) {
   auto pos = str.find(c);
   if (pos != std::string_view::npos) str = str.substr(pos + 1);
@@ -434,41 +501,42 @@ any *ExprEval::getValue(std::string_view name, const any *inst,
       parameters = spe->Parameters();
     }
     if (param_assigns) {
-      for (auto p : *param_assigns) {
-        if (p->Lhs() && (p->Lhs()->VpiName() == the_name)) {
-          result = (any *)p->Rhs();
-          // A >64-bit parameter resolves via its complex-value pattern
-          // operation, which carries no typespec of its own; propagate the
-          // declaring parameter's typespec so downstream member/element
-          // selection knows the struct geometry.
-          if (result && (result->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation)) {
-            operation *rop = (operation *)result;
-            if (rop->Typespec() == nullptr) {
-              if (const parameter *lp =
-                      any_cast<const parameter *>(p->Lhs())) {
-                if (lp->Typespec() && lp->Typespec()->Actual_typespec()) {
-                  ref_typespec *rt = s.MakeRef_typespec();
-                  rt->Actual_typespec(
-                      (typespec *)lp->Typespec()->Actual_typespec());
-                  rt->VpiParent(rop);
-                  rop->Typespec(rt);
-                }
+      const int64_t pos = findFirstByName(
+          *param_assigns, the_name, [](const param_assign *pa) {
+            return pa->Lhs() ? std::make_pair(true, pa->Lhs()->VpiName())
+                             : std::make_pair(false, std::string_view());
+          });
+      if (pos >= 0) {
+        param_assign *p = (*param_assigns)[pos];
+        result = (any *)p->Rhs();
+        // A >64-bit parameter resolves via its complex-value pattern
+        // operation, which carries no typespec of its own; propagate the
+        // declaring parameter's typespec so downstream member/element
+        // selection knows the struct geometry.
+        if (result && (result->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation)) {
+          operation *rop = (operation *)result;
+          if (rop->Typespec() == nullptr) {
+            if (const parameter *lp =
+                    any_cast<const parameter *>(p->Lhs())) {
+              if (lp->Typespec() && lp->Typespec()->Actual_typespec()) {
+                ref_typespec *rt = s.MakeRef_typespec();
+                rt->Actual_typespec(
+                    (typespec *)lp->Typespec()->Actual_typespec());
+                rt->VpiParent(rop);
+                rop->Typespec(rt);
               }
             }
           }
-          break;
         }
       }
     }
     if ((result == nullptr) && parameters) {
-      for (auto p : *parameters) {
-        if (p->VpiName() == the_name) {
-          if (p->UhdmType() == uhdmparameter) {
-            result = (any*) p;
-            break;
-          }
-        }
-      }
+      const int64_t pos =
+          findFirstByName(*parameters, the_name, [](const any *p) {
+            return std::make_pair(p->UhdmType() == uhdmparameter,
+                                  p->VpiName());
+          });
+      if (pos >= 0) result = (*parameters)[pos];
     }
     if ((result == nullptr) && (typespecs != nullptr)) {
       for (auto p : *typespecs) {
