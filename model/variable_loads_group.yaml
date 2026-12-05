@@ -19,4 +19,11 @@
   - obj_ref: cont_assign
   - obj_ref: cont_assign_bit
   - obj_ref: assign_stmt
+  # Procedural statements (chipsalliance/UHDM#1102): an `assignment`
+  # (`x = y;`, `x <= y;`), and any other statement that writes or reads a
+  # variable (`if (x)`, `case (x)`, `while (x)`, a task call with `x` as an
+  # argument, ...) can be recorded as its driver / load.
+  - class_ref: atomic_stmt
+  - obj_ref: for_stmt
+  - obj_ref: foreach_stmt
 
