@@ -87,7 +87,46 @@ void Serializer::Save(const std::filesystem::path& filepath) {
     Save(filepath.string());
 }
 
+namespace {
+// kj sink over a std::ostream, for Save(std::ostream&).
+class StdOutputStream final : public kj::OutputStream {
+ public:
+  explicit StdOutputStream(std::ostream& strm) : m_strm(strm) {}
+  void write(const void* buffer, size_t size) override {
+    m_strm.write(static_cast<const char*>(buffer),
+                 static_cast<std::streamsize>(size));
+  }
+
+ private:
+  std::ostream& m_strm;
+};
+}  // namespace
+
 void Serializer::Save(const std::string& filepath) {
+  const std::string file = filepath;
+  // Grow the message in fixed 128 MB segments.  The default strategy makes
+  // each new segment as large as everything allocated so far, so a large
+  // design can hold up to twice the message size in memory at the end of
+  // the build.  128 MB segments keep the overshoot to one segment, and a
+  // multi-GB model stays far below the 512 segments a reader accepts.
+  ::capnp::MallocMessageBuilder message(
+      16u * 1024u * 1024u, ::capnp::AllocationStrategy::FIXED_SIZE);
+  BuildMessage(message);
+  const int32_t fileid = open(file.c_str(), O_CREAT | O_WRONLY | O_BINARY, S_IRWXU);
+  writePackedMessageToFd(fileid, message);
+  close(fileid);
+}
+
+void Serializer::Save(std::ostream& strm) {
+  ::capnp::MallocMessageBuilder message(
+      16u * 1024u * 1024u, ::capnp::AllocationStrategy::FIXED_SIZE);
+  BuildMessage(message);
+  StdOutputStream out(strm);
+  ::capnp::writePackedMessage(out, message);
+  strm.flush();
+}
+
+void Serializer::BuildMessage(::capnp::MessageBuilder& message) {
   if (m_enableGC) GarbageCollect();
 #if defined(__GLIBC__)
   // Compilation and elaboration leave GBs of freed memory inside the heap
@@ -99,16 +138,6 @@ void Serializer::Save(const std::string& filepath) {
 #endif
 
   uint32_t index = 0;
-  const std::string file = filepath;
-  const int32_t fileid = open(file.c_str(), O_CREAT | O_WRONLY | O_BINARY, S_IRWXU);
-
-  // Grow the message in fixed 128 MB segments.  The default strategy makes
-  // each new segment as large as everything allocated so far, so a large
-  // design can hold up to twice the message size in memory at the end of
-  // the build.  128 MB segments keep the overshoot to one segment, and a
-  // multi-GB model stays far below the 512 segments a reader accepts.
-  ::capnp::MallocMessageBuilder message(
-      16u * 1024u * 1024u, ::capnp::AllocationStrategy::FIXED_SIZE);
   UhdmRoot::Builder cap_root = message.initRoot<UhdmRoot>();
   cap_root.setVersion(kVersion);
   cap_root.setObjectId(m_objId);
@@ -135,8 +164,5 @@ void Serializer::Save(const std::string& filepath) {
     symbols.set(index, symbol.c_str());
     index++;
   }
-
-  writePackedMessageToFd(fileid, message);
-  close(fileid);
 }
 }  // namespace UHDM

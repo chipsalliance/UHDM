@@ -105,15 +105,59 @@ struct Serializer::RestoreAdapter {
 const std::vector<vpiHandle> Serializer::Restore(const std::filesystem::path& filepath) {
     return Restore( filepath.string());
 }
-const std::vector<vpiHandle> Serializer::Restore(const std::string& filepath) {
-  Purge();
-  std::vector<vpiHandle> designs;
-  const std::string file = filepath;
-  int32_t fileid = open(file.c_str(), O_RDONLY | O_BINARY);
+namespace {
+// kj source over a std::istream, for Restore(std::istream&).
+class StdInputStream final : public kj::InputStream {
+ public:
+  explicit StdInputStream(std::istream& strm) : m_strm(strm) {}
+  size_t tryRead(void* buffer, size_t minBytes, size_t maxBytes) override {
+    char* const out = static_cast<char*>(buffer);
+    size_t total = 0;
+    while (total < minBytes) {
+      m_strm.read(out + total, static_cast<std::streamsize>(maxBytes - total));
+      const std::streamsize got = m_strm.gcount();
+      if (got <= 0) break;  // end of stream: kj reports a short read
+      total += static_cast<size_t>(got);
+      if (!m_strm) break;
+    }
+    return total;
+  }
+
+ private:
+  std::istream& m_strm;
+};
+
+::capnp::ReaderOptions restoreOptions() {
   ::capnp::ReaderOptions options;
   options.traversalLimitInWords = ULLONG_MAX;
   options.nestingLimit = 1024;
-  ::capnp::PackedFdMessageReader message(fileid, options);
+  return options;
+}
+}  // namespace
+
+const std::vector<vpiHandle> Serializer::Restore(const std::string& filepath) {
+  const std::string file = filepath;
+  const int32_t fileid = open(file.c_str(), O_RDONLY | O_BINARY);
+  std::vector<vpiHandle> designs;
+  {
+    ::capnp::PackedFdMessageReader message(fileid, restoreOptions());
+    designs = RestoreFrom(message);
+  }
+  close(fileid);
+  return designs;
+}
+
+const std::vector<vpiHandle> Serializer::Restore(std::istream& strm) {
+  StdInputStream in(strm);
+  kj::BufferedInputStreamWrapper buffered(in);
+  ::capnp::PackedMessageReader message(buffered, restoreOptions());
+  return RestoreFrom(message);
+}
+
+const std::vector<vpiHandle> Serializer::RestoreFrom(
+    ::capnp::MessageReader& message) {
+  Purge();
+  std::vector<vpiHandle> designs;
   UhdmRoot::Reader cap_root = message.getRoot<UhdmRoot>();
   m_version = cap_root.getVersion();
   if (m_version != kVersion) return designs;
@@ -134,8 +178,6 @@ const std::vector<vpiHandle> Serializer::Restore(const std::string& filepath) {
     vpiHandle designH = uhdm_handleMaker.Make(UHDM_OBJECT_TYPE::uhdmdesign, d);
     designs.push_back(designH);
   }
-
-  close(fileid);
   return designs;
 }
 }  // namespace UHDM

@@ -1,6 +1,9 @@
 // -*- mode: c++; c-basic-offset: 2; indent-tabs-mode: nil; -*-
 
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <sstream>
 
 #include "gtest/gtest.h"
 #include "uhdm/uhdm.h"
@@ -145,6 +148,32 @@ TEST(Serialization, SerializeModulePortDesign_e2e) {
   serializer.Save(filename);
 
   const std::vector<vpiHandle>& restoredDesigns = serializer.Restore(filename);
+  const std::string restored = designs_to_string(restoredDesigns);
+  EXPECT_EQ(orig, restored);
+}
+
+// chipsalliance/UHDM#902: the same round trip through a std::stringstream,
+// never touching the disk, and the stream bytes are the file bytes.
+TEST(Serialization, SerializeModulePortDesign_stream) {
+  Serializer serializer;
+  const std::vector<vpiHandle>& designs = buildModulePortDesign(&serializer);
+  const std::string orig = designs_to_string(designs);
+
+  std::stringstream strm(std::ios::in | std::ios::out | std::ios::binary);
+  serializer.Save(strm);
+  const std::string bytes = strm.str();
+  EXPECT_FALSE(bytes.empty());
+
+  const std::string filename =
+      testing::TempDir() + "/serialize-module-port-stream.uhdm";
+  serializer.Save(filename);
+  std::ifstream file(filename, std::ios::binary);
+  const std::string fileBytes((std::istreambuf_iterator<char>(file)),
+                              std::istreambuf_iterator<char>());
+  EXPECT_EQ(bytes, fileBytes);
+
+  strm.seekg(0);
+  const std::vector<vpiHandle>& restoredDesigns = serializer.Restore(strm);
   const std::string restored = designs_to_string(restoredDesigns);
   EXPECT_EQ(orig, restored);
 }
