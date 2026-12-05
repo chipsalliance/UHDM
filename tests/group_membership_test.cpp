@@ -52,3 +52,35 @@ TEST(GroupTest, Membership) {
   VectorOfany* all_illegal = inst2->Named_event_sequence_expr_groups();
   EXPECT_EQ(all_illegal, nullptr);
 }
+
+// chipsalliance/UHDM#1102: a procedural statement can be a variable's driver
+// or load (an `assignment` writing it, an `if` testing it, a `for` loop
+// variable), not only a continuous assignment.
+TEST(GroupTest, VariableDriversLoadsAcceptStatements) {
+  Serializer s;
+  logic_var* var = s.MakeLogic_var();
+
+  VectorOfany* drivers = s.MakeAnyVec();
+  drivers->push_back(s.MakeAssignment());
+  drivers->push_back(s.MakeFor_stmt());
+  drivers->push_back(s.MakeCont_assign());
+  var->Variable_drivers(drivers);
+  ASSERT_NE(var->Variable_drivers(), nullptr);
+  EXPECT_EQ(var->Variable_drivers()->size(), 3);
+
+  VectorOfany* loads = s.MakeAnyVec();
+  loads->push_back(s.MakeAssignment());
+  loads->push_back(s.MakeIf_stmt());
+  loads->push_back(s.MakeCase_stmt());
+  loads->push_back(s.MakeForeach_stmt());
+  var->Variable_loads(loads);
+  ASSERT_NE(var->Variable_loads(), nullptr);
+  EXPECT_EQ(var->Variable_loads()->size(), 4);
+
+  // Still a typed group: a module is neither.
+  logic_var* var2 = s.MakeLogic_var();
+  VectorOfany* bad = s.MakeAnyVec();
+  bad->push_back(s.MakeModule_inst());
+  var2->Variable_drivers(bad);
+  EXPECT_EQ(var2->Variable_drivers(), nullptr);
+}
