@@ -42,6 +42,13 @@
 
 #define UHDM_MAX_BIT_WIDTH (1024 * 1024)
 
+#ifndef SWIG
+namespace capnp {
+class MessageBuilder;
+class MessageReader;
+}  // namespace capnp
+#endif
+
 namespace UHDM {
 enum ErrorType {
   UHDM_UNSUPPORTED_EXPR = 700,
@@ -157,6 +164,12 @@ class Serializer final {
 #ifndef SWIG
   void Save(const std::filesystem::path& filepath);
   void Save(const std::string& filepath);
+  // Serialize to / restore from any stream instead of a file -- e.g. a
+  // std::stringstream to keep the model in memory (chipsalliance/UHDM#902).
+  // Same packed format as the file overloads: what Save(strm) writes,
+  // Restore(path) reads once written to disk, and vice versa.
+  void Save(std::ostream& strm);
+  const std::vector<vpiHandle> Restore(std::istream& strm);
   void Purge();
 
   void SetGCEnabled(bool enabled) { m_enableGC = enabled; }
@@ -183,6 +196,9 @@ class Serializer final {
 
 #ifndef SWIG
  private:
+  void BuildMessage(::capnp::MessageBuilder& message);
+  const std::vector<vpiHandle> RestoreFrom(::capnp::MessageReader& message);
+
   template <typename T>
   T* Make(FactoryT<T>* const factory);
 
