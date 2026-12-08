@@ -1930,6 +1930,50 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   if (reduc0 == nullptr || reduc1 == nullptr) {
     return result;
   }
+  // A packed STRUCT assignment pattern (a struct parameter / localparam, or
+  // an element of an array of them) compares as its packed bit vector
+  // (`if (CurAddr == SeedInfoPageSel[0])` in a generate, OpenTitan
+  // flash_ctrl_info_cfg).  Left as an operation it has no value, and the
+  // comparison was invalid -- which a generate-if took as false.
+  std::string pbits0;
+  std::string pbits1;
+  auto asPatternConstant = [&](expr *&r, std::string &bits) {
+    if (r->UhdmType() != UHDM_OBJECT_TYPE::uhdmoperation) return;
+    if (!structPatternBits((const operation *)r, bits, inst, pexpr, muteError))
+      return;
+    constant *c = s.MakeConstant();
+    c->VpiValue("BIN:" + bits);
+    c->VpiDecompile(std::to_string(bits.size()) + "'b" + bits);
+    c->VpiSize(static_cast<int32_t>(bits.size()));
+    c->VpiConstType(vpiBinaryConst);
+    r = c;
+  };
+  asPatternConstant(reduc0, pbits0);
+  asPatternConstant(reduc1, pbits1);
+  if ((!pbits0.empty() || !pbits1.empty()) &&
+      (optype == vpiEqOp || optype == vpiNeqOp)) {
+    // Compare the bit strings, so a struct wider than 64 bits folds too.
+    std::string b0 = pbits0.empty() ? toBinary((const constant *)reduc0) : pbits0;
+    std::string b1 = pbits1.empty() ? toBinary((const constant *)reduc1) : pbits1;
+    if (reduc0->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
+        reduc1->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
+        ((const constant *)reduc0)->VpiSize() > 0 &&
+        ((const constant *)reduc1)->VpiSize() > 0 && !b0.empty() &&
+        !b1.empty() && b0.find_first_not_of("01") == std::string::npos &&
+        b1.find_first_not_of("01") == std::string::npos) {
+      const size_t w = std::max(b0.size(), b1.size());
+      b0.insert(0, w - b0.size(), '0');
+      b1.insert(0, w - b1.size(), '0');
+      const bool eq = (b0 == b1);
+      const bool val = (optype == vpiEqOp) ? eq : !eq;
+      constant *c = s.MakeConstant();
+      c->VpiValue(std::string("BIN:") + (val ? "1" : "0"));
+      c->VpiDecompile(val ? "1" : "0");
+      c->VpiSize(1);
+      c->VpiConstType(vpiBinaryConst);
+      return c;
+    }
+  }
   int32_t size0 = reduc0->VpiSize();
   int32_t size1 = reduc1->VpiSize();
   if ((reduc0->VpiSize() == -1) && (reduc1->VpiSize() > 1)) {
@@ -2194,6 +2238,146 @@ constant *ExprEval::reduceStructPatternBitSelect(const operation *op,
     return res;
   }
   return nullptr;
+}
+
+bool ExprEval::structPatternBits(const operation *op, std::string &bits,
+                                 const any *inst, const any *pexpr,
+                                 bool muteError) {
+  if (op == nullptr || op->VpiOpType() != vpiAssignmentPatternOp) return false;
+  const ref_typespec *rt = op->Typespec();
+  if (rt == nullptr) return false;
+  const struct_typespec *st = rt->Actual_typespec<struct_typespec>();
+  if (st == nullptr || !st->VpiPacked()) return false;
+  const VectorOftypespec_member *members = st->Members();
+  const VectorOfany *ops = op->Operands();
+  if (members == nullptr || ops == nullptr || members->empty() || ops->empty())
+    return false;
+  // Either every operand is positional or every one is a tagged_pattern.
+  const bool named =
+      ops->at(0)->UhdmType() == UHDM_OBJECT_TYPE::uhdmtagged_pattern;
+  for (const any *o : *ops)
+    if ((o->UhdmType() == UHDM_OBJECT_TYPE::uhdmtagged_pattern) != named)
+      return false;
+  if (!named && members->size() != ops->size()) return false;
+  std::string out;
+  // Members are declared MSB first.
+  for (size_t m = 0; m < members->size(); m++) {
+    const typespec_member *mem = members->at(m);
+    const ref_typespec *mrt = mem->Typespec();
+    const typespec *mts = mrt ? mrt->Actual_typespec() : nullptr;
+    if (mts == nullptr) return false;
+    bool invalid = false;
+    uint64_t width = size(mts, invalid, inst, pexpr, true, muteError);
+    if (invalid || width == 0) return false;
+    const any *operand = nullptr;
+    bool fromDefault = false;
+    if (named) {
+      // `'{sel: a, addr: b}` / `'{default: v}`: match the member by name.
+      const any *dflt = nullptr;
+      for (const any *o : *ops) {
+        const tagged_pattern *tp = (const tagged_pattern *)o;
+        const ref_typespec *trt = tp->Typespec();
+        const typespec *tts = trt ? trt->Actual_typespec() : nullptr;
+        if (tts == nullptr) return false;
+        if (tts->VpiName() == mem->VpiName()) {
+          operand = tp->Pattern();
+          break;
+        }
+        if (tts->VpiName() == "default") dflt = tp->Pattern();
+      }
+      if (operand == nullptr) {
+        operand = dflt;
+        fromDefault = true;
+      }
+    } else {
+      operand = ops->at(op->VpiReordered() ? members->size() - 1 - m : m);
+    }
+    if (operand == nullptr) return false;
+    std::string mbits;
+    const operation *cop =
+        operand->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation
+            ? (const operation *)operand
+            : nullptr;
+    if (cop && cop->VpiOpType() == vpiConcatOp && cop->Operands() &&
+        !cop->Operands()->empty() && cop->VpiSize() > 0) {
+      // `{Bank, PageW'(CurPage)}`: a substituted parameter can arrive as a
+      // 64-bit UINT, so trust the concatenation's own width and let only
+      // the LEADING operand be oversized -- it then takes the remaining
+      // bits, provided its value fits in them.
+      const VectorOfany *cops = cop->Operands();
+      std::vector<std::string> parts;
+      for (const any *co : *cops) {
+        expr *cr = reduceExpr(co, invalid, inst, pexpr, muteError);
+        if (invalid || cr == nullptr ||
+            cr->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant ||
+            ((const constant *)cr)->VpiSize() <= 0)
+          return false;
+        std::string pb = toBinary((const constant *)cr);
+        if (pb.size() != (size_t)((const constant *)cr)->VpiSize())
+          return false;
+        parts.push_back(pb);
+      }
+      size_t rest = 0;
+      for (size_t i = 1; i < parts.size(); i++) rest += parts[i].size();
+      const size_t total = (size_t)cop->VpiSize();
+      if (rest >= total) return false;
+      std::string &lead = parts[0];
+      const size_t lw = total - rest;
+      if (lead.size() > lw) {
+        if (lead.find('1') < lead.size() - lw) return false;
+        lead = lead.substr(lead.size() - lw);
+      } else if (lead.size() < lw) {
+        return false;
+      }
+      std::string cb;
+      for (const std::string &pb : parts) cb += pb;
+      if (cb.size() >= width)
+        mbits = cb.substr(cb.size() - width);
+      else
+        mbits = std::string(width - cb.size(), '0') + cb;
+    } else if (cop && cop->VpiOpType() == vpiAssignmentPatternOp) {
+      // A nested struct member written as its own pattern.
+      if (!structPatternBits((const operation *)operand, mbits, inst, pexpr,
+                             muteError))
+        return false;
+    } else {
+      expr *red = reduceExpr(operand, invalid, inst, pexpr, muteError);
+      if (invalid || red == nullptr ||
+          red->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
+        return false;
+      const constant *c = (const constant *)red;
+      // `default:` applies per LEAF (LRM 10.9.2): into a nested struct only an
+      // unsized fill has the same bits as filling the whole member.
+      if (fromDefault && c->VpiSize() != -1 &&
+          mts->UhdmType() == UHDM_OBJECT_TYPE::uhdmstruct_typespec)
+        return false;
+      const int32_t ctype = c->VpiConstType();
+      if (ctype == vpiIntConst || ctype == vpiDecConst ||
+          ctype == vpiUIntConst) {
+        int64_t v = get_value(invalid, c);
+        if (invalid) return false;
+        for (uint64_t k = width; k-- > 0;)
+          mbits += (k < 64) ? (((v >> k) & 1) ? '1' : '0')
+                            : (v < 0 ? '1' : '0');
+      } else {
+        std::string bin = toBinary(c);
+        if (bin.empty()) return false;
+        if (c->VpiSize() == -1) {
+          // Unbased unsized fill ('0 / '1 / 'x / 'z) covers the whole member.
+          mbits.assign(width, bin[0]);
+        } else if (bin.size() >= width) {
+          mbits = bin.substr(bin.size() - width);
+        } else {
+          mbits = std::string(width - bin.size(), '0') + bin;
+        }
+      }
+    }
+    if (mbits.size() != width) return false;
+    out += mbits;
+  }
+  if (out.find_first_not_of("01") != std::string::npos) return false;
+  bits = out;
+  return true;
 }
 
 expr *ExprEval::reduceBitSelect(expr *op, uint32_t index_val,

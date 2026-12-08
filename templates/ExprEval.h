@@ -130,6 +130,13 @@ class ExprEval {
                                          const any* inst, const any* pexpr,
                                          bool muteError = false);
 
+  /* The whole packed value of a STRUCT assignment pattern as a bit string,
+     MSB first (same operand conventions as reduceStructPatternBitSelect);
+     false when a member cannot be folded to known bits. */
+  bool structPatternBits(const operation* op, std::string& bits,
+                         const any* inst, const any* pexpr,
+                         bool muteError = false);
+
   void recursiveFlattening(Serializer& s, VectorOfany* flattened,
                            const VectorOfany* ordered,
                            std::vector<const typespec*> fieldTypes);
