@@ -148,10 +148,16 @@ set(model-GENERATED_UHDM ${GENDIR}/src/UHDM.capnp)
 set_source_files_properties(${model-GENERATED_UHDM} PROPERTIES GENERATED TRUE)
 
 file(GLOB py_SRC ${PROJECT_SOURCE_DIR}/scripts/*.py)
-if(NOT EXISTS ${model-GENERATED_UHDM})
+# The generator rewrites only the files whose content changed, so its outputs
+# keep their old timestamps after a change that does not touch them: a stamp
+# records that it ran.  Every model, template and script is a dependency, so
+# a UHDM change regenerates an existing build tree (#1248).
+set(model-GENERATED_STAMP ${GENDIR}/generate.stamp)
 add_custom_command(
-  OUTPUT ${model-GENERATED_UHDM}
+  OUTPUT ${model-GENERATED_STAMP}
+  BYPRODUCTS ${model-GENERATED_UHDM}
   COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/generate.py --source-dirpath=${UHDM_SOURCE_DIR} -output-dirpath=${GENDIR}
+  COMMAND ${CMAKE_COMMAND} -E touch ${model-GENERATED_STAMP}
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   DEPENDS ${PROJECT_SOURCE_DIR}/model/models.lst
           ${PROJECT_SOURCE_DIR}/templates/UHDM.capnp
@@ -159,7 +165,6 @@ add_custom_command(
           ${yaml_SRC}
           ${templates_SRC}
           ${include_SRC})
-endif()
 
 set(model-GENERATED_SRC ${GENDIR}/src/UHDM.capnp.h
                         ${GENDIR}/src/UHDM.capnp.c++)
@@ -167,11 +172,20 @@ foreach(header_file ${model-GENERATED_SRC})
   set_source_files_properties(${header_file} PROPERTIES GENERATED TRUE)
 endforeach(header_file ${model-GENERATED_SRC})
 
+# capnp compiles into a scratch directory and only a CHANGED result is copied
+# over, so a regeneration that leaves UHDM.capnp as it was does not rebuild
+# everything that includes UHDM.capnp.h.
+set(model-CAPNP_STAMP ${GENDIR}/capnp.stamp)
+set(model-CAPNP_TMPDIR ${CMAKE_CURRENT_BINARY_DIR}/capnp_out)
 add_custom_command(
-  OUTPUT ${model-GENERATED_SRC}
-  COMMAND ${CAPNP_EXECUTABLE} compile -o${CAPNPC_CXX_EXECUTABLE} --src-prefix=${GENDIR}/.. ${model-GENERATED_UHDM}
-  DEPENDS ${model-GENERATED_UHDM})
-add_custom_target(GenerateCode DEPENDS ${model-GENERATED_SRC})
+  OUTPUT ${model-CAPNP_STAMP}
+  BYPRODUCTS ${model-GENERATED_SRC}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${model-CAPNP_TMPDIR}
+  COMMAND ${CAPNP_EXECUTABLE} compile -o${CAPNPC_CXX_EXECUTABLE}:${model-CAPNP_TMPDIR} --src-prefix=${GENDIR}/.. ${model-GENERATED_UHDM}
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${model-CAPNP_TMPDIR}/generated/src/UHDM.capnp.h ${model-CAPNP_TMPDIR}/generated/src/UHDM.capnp.c++ ${GENDIR}/src
+  COMMAND ${CMAKE_COMMAND} -E touch ${model-CAPNP_STAMP}
+  DEPENDS ${model-GENERATED_STAMP})
+add_custom_target(GenerateCode DEPENDS ${model-CAPNP_STAMP})
 
 set(uhdm-GENERATED_SRC
     ${GENDIR}/src/BaseClass.cpp
