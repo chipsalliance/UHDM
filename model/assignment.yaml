@@ -51,3 +51,19 @@
     vpi: vpiRepeatControl
     type: repeat_control
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: transport
+    name: transport
+    vpi: vhpiIsTransportP
+    type: bool
+    card: 1
+  - class_ref: reject_time
+    name: reject time
+    vpi: vpiRejectTime
+    type: expr
+    card: 1
+  - obj_ref: waveform_elems
+    name: waveform elems
+    vpi: vpiWaveformElem
+    type: waveform_elem
+    card: any

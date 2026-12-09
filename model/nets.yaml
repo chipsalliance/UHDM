@@ -161,3 +161,9 @@
     vpi: vpiModule
     type: module_inst
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: sig_kind
+    name: sig kind
+    vpi: vhpiSigKindP
+    type: int32_t
+    card: 1

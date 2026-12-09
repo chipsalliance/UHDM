@@ -96,4 +96,14 @@
     vpi: vpiInstance
     type: instance
     card: 1
-    
+  # VHDL (docs/vhdl.md)
+  - class_ref: generic_subprograms
+    name: generic subprograms
+    vpi: vpiGenericSubprogram
+    type: task_func
+    card: any
+  - obj_ref: generic_packages
+    name: generic packages
+    vpi: vpiGenericPackage
+    type: package
+    card: any

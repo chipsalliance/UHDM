@@ -21,5 +21,14 @@
     vpi: vpiCondition
     type: expr_sequence_inst_group
     card: 1
-    
-
+  # VHDL (docs/vhdl.md)
+  - class_ref: sensitivities
+    name: sensitivities
+    vpi: vpiSensitivity
+    type: expr
+    card: any
+  - class_ref: timeout
+    name: timeout
+    vpi: vpiTimeout
+    type: expr
+    card: 1

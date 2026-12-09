@@ -21,4 +21,14 @@
     vpi: vpiType
     type: uint32_t
     card: 1
- 
+  # VHDL (docs/vhdl.md)
+  - class_ref: condition
+    name: condition
+    vpi: vpiCondition
+    type: expr
+    card: 1
+  - property: loop_label
+    name: loop label
+    vpi: vhpiLoopLabelNameP
+    type: string
+    card: 1

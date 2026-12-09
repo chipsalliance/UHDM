@@ -67,4 +67,9 @@
     vpi: vpiImported
     type: string
     card: 1
-    
+  # VHDL (docs/vhdl.md)
+  - property: deferred
+    name: deferred
+    vpi: vhpiIsDeferredP
+    type: bool
+    card: 1

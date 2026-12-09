@@ -271,3 +271,8 @@ gen_for.yaml
 gen_case.yaml
 gen_region.yaml
 design.yaml
+comp_decl.yaml
+mode_view.yaml
+physical_typespec.yaml
+attribute_name.yaml
+waveform_elem.yaml

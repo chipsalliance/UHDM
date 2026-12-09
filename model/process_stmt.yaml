@@ -30,3 +30,14 @@
     vpi: vpiAttribute
     type: attribute
     card: any
+  # VHDL (docs/vhdl.md)
+  - property: postponed
+    name: postponed
+    vpi: vhpiIsPostponedP
+    type: bool
+    card: 1
+  - property: passive
+    name: passive
+    vpi: vhpiIsPassiveP
+    type: bool
+    card: 1

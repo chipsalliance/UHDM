@@ -30,3 +30,9 @@
     vpi: vpiTypespec
     type: ref_typespec
     card: 1
+  # VHDL (docs/vhdl.md)
+  - group_ref: choices
+    name: choices
+    vpi: vpiChoice
+    type: expr_range_group
+    card: any

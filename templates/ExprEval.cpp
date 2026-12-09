@@ -1241,6 +1241,27 @@ void ExprEval::prettyPrint(Serializer &s, const any *object, uint32_t indent,
       out << val;
       break;
     }
+    case UHDM_OBJECT_TYPE::uhdmattribute_name: {
+      // VHDL `prefix'name` or `prefix'name(args)`.
+      const attribute_name *an = (const attribute_name *)object;
+      if (const any *prefix = an->Prefix()) {
+        if (const ref_typespec *rt = any_cast<ref_typespec>(prefix)) {
+          if (const typespec *ts = rt->Actual_typespec()) out << ts->VpiName();
+        } else {
+          prettyPrint(s, prefix, 0, out);
+        }
+      }
+      out << "'" << an->VpiName();
+      if (an->Arguments() && !an->Arguments()->empty()) {
+        out << "(";
+        for (uint32_t i = 0; i < an->Arguments()->size(); i++) {
+          if (i) out << ", ";
+          prettyPrint(s, an->Arguments()->at(i), 0, out);
+        }
+        out << ")";
+      }
+      break;
+    }
     case UHDM_OBJECT_TYPE::uhdmoperation: {
       operation *oper = (operation *)object;
       int32_t opType = oper->VpiOpType();
@@ -1335,6 +1356,43 @@ void ExprEval::prettyPrint(Serializer &s, const any *object, uint32_t indent,
               {vpiImplyOp, "->"},
               {vpiNonOverlapImplyOp, "|=>"},
               {vpiOverlapImplyOp, "|->"},
+          };
+          std::stringstream out_op0;
+          prettyPrint(s, oper->Operands()->at(0), 0, out_op0);
+          std::stringstream out_op1;
+          prettyPrint(s, oper->Operands()->at(1), 0, out_op1);
+          out << out_op0.str() << " " << opToken[opType] << " "
+              << out_op1.str();
+          break;
+        }
+        // VHDL operators with no VPI operation type (docs/vhdl.md), printed
+        // in VHDL syntax.
+        case vpiAbsOp:
+        case vpiConditionOperatorOp: {
+          std::stringstream out_op0;
+          prettyPrint(s, oper->Operands()->at(0), 0, out_op0);
+          out << (opType == vpiAbsOp ? "abs " : "?? ") << out_op0.str();
+          break;
+        }
+        case vpiVhdlModOp:
+        case vpiRolOp:
+        case vpiRorOp:
+        case vpiVhdlSlaOp:
+        case vpiVhdlSraOp:
+        case vpiBitNandOp:
+        case vpiBitNorOp:
+        case vpiMatchEqOp:
+        case vpiMatchNeqOp:
+        case vpiMatchLtOp:
+        case vpiMatchLeOp:
+        case vpiMatchGtOp:
+        case vpiMatchGeOp: {
+          static std::unordered_map<int32_t, std::string_view> opToken = {
+              {vpiVhdlModOp, "mod"}, {vpiRolOp, "rol"},     {vpiRorOp, "ror"},
+              {vpiVhdlSlaOp, "sla"}, {vpiVhdlSraOp, "sra"}, {vpiBitNandOp, "nand"},
+              {vpiBitNorOp, "nor"},  {vpiMatchEqOp, "?="},  {vpiMatchNeqOp, "?/="},
+              {vpiMatchLtOp, "?<"},  {vpiMatchLeOp, "?<="}, {vpiMatchGtOp, "?>"},
+              {vpiMatchGeOp, "?>="},
           };
           std::stringstream out_op0;
           prettyPrint(s, oper->Operands()->at(0), 0, out_op0);

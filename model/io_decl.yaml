@@ -75,3 +75,14 @@
     vpi: vpiTypedef
     type: ref_typespec
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: object_class
+    name: object class
+    vpi: vpiObjectClass
+    type: int32_t
+    card: 1
+  - obj_ref: mode_view
+    name: mode view
+    vpi: vpiModeView
+    type: mode_view
+    card: 1
