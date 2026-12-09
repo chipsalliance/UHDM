@@ -6884,19 +6884,34 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     if (task_func *func = getTaskFunc(name, inst)) {
       actual_func = any_cast<function *>(func);
     }
-    // A call bound to a function of another package than the one the name
-    // finds is evaluated with its binding.  VHDL's
-    // `return work.pack1.get_string;` in pack2's own `get_string` is a call
-    // named `get_string`, and the name looked up from pack2 found the
-    // caller itself: the evaluation recursed until the stack ran out (nvc's
-    // genpack19 under MSYS).  Otherwise the lookup stands: it finds the
-    // elaborated copy of a module or package function.
-    if (function *bound = scall->Function()) {
+    // The function the name finds is not always the one the call is bound
+    // to, and evaluating the wrong one can recurse until the stack runs
+    // out (which an 8MB stack survives and MinGW's 2MB does not).  The
+    // binding is used when the name finds
+    // * a function whose arity does not match the call's while the
+    //   binding's does.  SystemVerilog has no overloading, so this is a
+    //   VHDL overload the name cannot tell apart: an architecture's
+    //   `from_slv(x)` returning the package's `from_slv(x, DWIDTH)` (nvc's
+    //   issue1171), or a nested `calculate_b(prefix, n)` calling itself
+    //   inside an outer `calculate_b` (ghdl's issue1993);
+    // * a function of another package than the binding's.  VHDL's
+    //   `return work.pack1.get_string;` in pack2's own `get_string` found
+    //   the caller itself (nvc's genpack19).
+    // Otherwise the lookup stands: it finds the elaborated copy of a module
+    // or package function.
+    if (function *bound = scall->Function();
+        bound && actual_func && bound != actual_func) {
+      auto arity = [](const function *f) {
+        return f->Io_decls() ? f->Io_decls()->size() : 0;
+      };
+      const size_t nargs = args ? args->size() : 0;
       const any *bp = bound->VpiParent();
-      const any *ap = actual_func ? actual_func->VpiParent() : nullptr;
-      if (bp && ap && bp->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
-          ap->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
-          ap->VpiName() != bp->VpiName())
+      const any *ap = actual_func->VpiParent();
+      if (arity(bound) == nargs && arity(actual_func) != nargs)
+        actual_func = bound;
+      else if (bp && ap && bp->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
+               ap->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
+               ap->VpiName() != bp->VpiName())
         actual_func = bound;
     }
     if (actual_func == nullptr) {
