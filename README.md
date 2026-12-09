@@ -11,7 +11,7 @@
 
 # Purpose
 
- * Auto generate a concrete C++ implementation of the SystemVerilog (VHDL in future) Object Model following the IEEE standard object model
+ * Auto generate a concrete C++ implementation of the SystemVerilog Object Model following the IEEE standard object model, with VHDL-2019 designs carried in the same model (Alpha, see [VHDL](#vhdl-2019-alpha))
  * Auto generate a standard VPI interface as a facade to the C++ model
  * Auto generate a serialization/deserialization of the data model
  * Auto generate a Visitor (Walker) function that exercise the entire VPI interface (used in uhdm-dump executable)
@@ -36,9 +36,26 @@ For detailed setup, dependencies, and build options (including Python bindings),
  * All SystemVerilog models are expressed in a Yaml type syntax (One file per Verilog Object Model)
  * From this Yaml description, all the code (C++ headers, VPI Interface, Serialization) is automatically generated.
  * Model inheritance and object/class grouping is supported (To follow the IEEE standard)
- * Supports the concept of "design" on top of the IEEE standard to support partitioning and multi-language (SystemVerilog - VHDL)
+ * Supports the concept of "design" on top of the IEEE standard to support partitioning and multi-language (SystemVerilog - VHDL): one design can hold both
  * Any deviation/addition from the standard is cleary indicated by a uhdm prefix, IEEE standard API is either prefixed by vpi (Verilog) or vhpi (VHDL).
 
+
+# VHDL-2019 (Alpha)
+
+VHDL support is being worked on. There is no separate VHDL object model: a
+VHDL design is expressed with the same objects as a SystemVerilog one, so an
+application that walks a design through VPI reads VHDL, SystemVerilog and
+mixed-language designs the same way. [Surelog](https://github.com/chipsalliance/Surelog/)
+populates it from `.vhd` / `.vhdl` sources (see Surelog's
+[docs/VHDL.md](https://github.com/chipsalliance/Surelog/blob/master/docs/VHDL.md)
+for the construct-by-construct mapping and what is not supported yet).
+
+ * An entity and its architecture are a `module_inst` (`vpiArchitectureName`, `vpiLibrary`, and `vpiLanguage` = `vpiVhdlLanguage`); a generic is a `parameter`, a process an `always`, a package a `package`, a function or procedure a `function` or `task`.
+ * What SystemVerilog has no equivalent for is added to the existing objects, with the IEEE 1076 VHPI names (`include/vhpi_user.h`) where the standard has one: `vhpiIsUnconstrainedP` on an array type, `vhpiIsPureP` on a function, `vhpiIsSharedP` on a variable, `vhpiSigKindP` on a net, `vhpiModeP` on a port, `vhpiIsPostponedP` on a process, `vhpiIsTransportP` on an assignment, `vhpiLibLogicalNameP`, ...
+ * A few objects exist for VHDL only: `attribute_name` (`x'length`, `x'range`), `physical_typespec`, `waveform_elem`, `comp_decl`, `mode_view`.
+ * The serializer can append one database to another (`Serializer::RestoreAppend`), which is how Surelog restores a precompiled IEEE library into a design.
+
+The model additions are still moving while the Alpha matures; they only add to the existing objects, so SystemVerilog clients are not affected.
 
 # Model Concepts
  * The model is captured in .yaml files, one per object models detailed pages 976-1050 of the SystemVerilog 2017 IEEE standard.
