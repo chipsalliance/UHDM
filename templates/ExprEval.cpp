@@ -4884,10 +4884,22 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                                                      inst, pexpr, muteError));
               if (invalidValue) break;
               uint64_t val = ((uint64_t)val0) << ((uint64_t)val1);
+              // A SIZED left operand (`1'b1 << W`) keeps its bits: the
+              // result is sized to the operand plus the shift, which loses
+              // nothing and truncates to the LRM value in any narrower
+              // context (a left shift commutes with truncation).  64 bits
+              // made `x | (p ? 1'b1 << 8 : 1'b0)` a 64-bit port actual.
+              int32_t size = 64;
+              if (arg0 && arg0->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
+                int32_t w0 = ((constant *)arg0)->VpiSize();
+                if (w0 > 0 && w0 < 64 && val0 >= 0 && (val0 >> w0) == 0 &&
+                    val1 >= 0 && val1 < 64 - w0)
+                  size = w0 + (int32_t)val1;
+              }
               constant *c = s.MakeConstant();
               c->VpiValue("UINT:" + std::to_string(val));
               c->VpiDecompile(std::to_string(val));
-              c->VpiSize(64);
+              c->VpiSize(size);
               c->VpiConstType(vpiUIntConst);
               result = c;
             }

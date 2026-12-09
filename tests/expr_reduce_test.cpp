@@ -229,6 +229,46 @@ TEST(ExprReduceTest, ConditionalKeepsSizedArmWidth) {
   EXPECT_EQ(eval.get_value(invalidValue, cat), 4);
 }
 
+// A folded left shift of a SIZED operand keeps the operand's bits plus the
+// shift (`1'b1 << 8` is 9 bits wide, value 256), not 64: Surelog folds a
+// port actual `e[8:0] | (p ? 1'b1 << 8 : 1'b0)` and the 64-bit constant made
+// the whole actual 64 bits wide.  An unsized operand stays at 64.
+TEST(ExprReduceTest, LeftShiftOfSizedOperandWidth) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto make_op = [&](int type, std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r = eval.reduceExpr(
+      make_op(vpiLShiftOp, {make_const("BIN:1", 1, vpiBinaryConst),
+                            make_const("UINT:8", 64, vpiUIntConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(r->VpiSize(), 9);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 256);
+  expr* u = eval.reduceExpr(
+      make_op(vpiLShiftOp, {make_const("UINT:1", 64, vpiUIntConst),
+                            make_const("UINT:8", 64, vpiUIntConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(u, nullptr);
+  EXPECT_EQ(u->VpiSize(), 64);
+  EXPECT_EQ(eval.get_value(invalidValue, u), 256);
+}
+
 // `$left` / `$right` / `$high` / `$low` with a DIMENSION argument answer for
 // that dimension, like `$size` already did.  On `logic [31:0] arr [15:0]` the
 // generic path read `ranges->at(0)` whatever was asked and, for an unpacked
