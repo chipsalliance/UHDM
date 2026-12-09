@@ -235,6 +235,42 @@ static int64_t unpackedSlot(int64_t idx, int64_t lo, int64_t hi) {
   return lo < 0 ? idx - lo : idx;
 }
 
+// IEEE 1800-2017 11.6.1: a concatenation or replication operand is
+// self-determined, and a left shift's self-determined width is its LEFT
+// operand's.  The shift fold keeps every bit (`1'b1 << 8` is 9 bits, 256),
+// which is right under a context at least that wide; as a concatenation
+// operand it must be cut back to the left operand's width
+// (`{1'b1 << 8, 1'b0}` is 2'b00).  Returns `reduced` unchanged otherwise.
+static expr *shiftAtLeftWidth(Serializer &s, ExprEval &eval, const any *orig,
+                              expr *reduced, const any *inst, const any *pexpr,
+                              bool muteError) {
+  if ((orig == nullptr) || (reduced == nullptr)) return reduced;
+  const operation *op = any_cast<const operation *>(orig);
+  if (op == nullptr) return reduced;
+  if ((op->VpiOpType() != vpiLShiftOp) && (op->VpiOpType() != vpiArithLShiftOp))
+    return reduced;
+  const constant *rc = any_cast<const constant *>(reduced);
+  if ((rc == nullptr) || (rc->VpiConstType() != vpiUIntConst)) return reduced;
+  if ((op->Operands() == nullptr) || op->Operands()->empty()) return reduced;
+  bool inv = false;
+  expr *lhs =
+      eval.reduceExpr(op->Operands()->at(0), inv, inst, pexpr, muteError);
+  if (inv || (lhs == nullptr) ||
+      (lhs->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant))
+    return reduced;
+  const int32_t w0 = lhs->VpiSize();
+  if ((w0 <= 0) || (w0 >= 64) || (rc->VpiSize() <= w0)) return reduced;
+  uint64_t v = eval.get_uvalue(inv, rc);
+  if (inv) return reduced;
+  v &= (((uint64_t)1) << w0) - 1;
+  constant *c = s.MakeConstant();
+  c->VpiValue("UINT:" + std::to_string(v));
+  c->VpiDecompile(std::to_string(v));
+  c->VpiSize(w0);
+  c->VpiConstType(vpiUIntConst);
+  return c;
+}
+
 static constant *wideShift(Serializer &s, ExprEval &eval, int32_t opType,
                            const expr *e0, uint64_t amount) {
   const constant *c0 = any_cast<const constant *>(e0);
@@ -4884,10 +4920,22 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                                                      inst, pexpr, muteError));
               if (invalidValue) break;
               uint64_t val = ((uint64_t)val0) << ((uint64_t)val1);
+              // A SIZED left operand (`1'b1 << W`) keeps its bits: the
+              // result is sized to the operand plus the shift, which loses
+              // nothing and truncates to the LRM value in any narrower
+              // context (a left shift commutes with truncation).  64 bits
+              // made `x | (p ? 1'b1 << 8 : 1'b0)` a 64-bit port actual.
+              int32_t size = 64;
+              if (arg0 && arg0->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
+                int32_t w0 = ((constant *)arg0)->VpiSize();
+                if (w0 > 0 && w0 < 64 && val0 >= 0 && (val0 >> w0) == 0 &&
+                    val1 >= 0 && val1 < 64 - w0)
+                  size = w0 + (int32_t)val1;
+              }
               constant *c = s.MakeConstant();
               c->VpiValue("UINT:" + std::to_string(val));
               c->VpiDecompile(std::to_string(val));
-              c->VpiSize(64);
+              c->VpiSize(size);
               c->VpiConstType(vpiUIntConst);
               result = c;
             }
@@ -5633,6 +5681,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 if (cv->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant) {
                   break;
                 }
+                cv = shiftAtLeftWidth(s, *this, operands[1], cv, inst, pexpr,
+                                      muteError);
               }
               constant *c = s.MakeConstant();
               int64_t width = cv->VpiSize();
@@ -5742,7 +5792,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   (operType != vpiAssignmentPatternOp)) {
                 if (expr *tmp = reduceExpr(oper, invalidValue, inst, pexpr,
                                            muteError)) {
-                  oper = tmp;
+                  oper = shiftAtLeftWidth(s, *this, operands[i], tmp, inst,
+                                          pexpr, muteError);
                 }
                 optype = oper->UhdmType();
               }

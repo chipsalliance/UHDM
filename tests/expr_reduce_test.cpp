@@ -229,6 +229,98 @@ TEST(ExprReduceTest, ConditionalKeepsSizedArmWidth) {
   EXPECT_EQ(eval.get_value(invalidValue, cat), 4);
 }
 
+// A folded left shift of a SIZED operand keeps the operand's bits plus the
+// shift (`1'b1 << 8` is 9 bits wide, value 256), not 64: Surelog folds a
+// port actual `e[8:0] | (p ? 1'b1 << 8 : 1'b0)` and the 64-bit constant made
+// the whole actual 64 bits wide.  An unsized operand stays at 64.
+TEST(ExprReduceTest, LeftShiftOfSizedOperandWidth) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto make_op = [&](int type, std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r = eval.reduceExpr(
+      make_op(vpiLShiftOp, {make_const("BIN:1", 1, vpiBinaryConst),
+                            make_const("UINT:8", 64, vpiUIntConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(r->VpiSize(), 9);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 256);
+  expr* u = eval.reduceExpr(
+      make_op(vpiLShiftOp, {make_const("UINT:1", 64, vpiUIntConst),
+                            make_const("UINT:8", 64, vpiUIntConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(u, nullptr);
+  EXPECT_EQ(u->VpiSize(), 64);
+  EXPECT_EQ(eval.get_value(invalidValue, u), 256);
+}
+
+// A concatenation or replication operand is self-determined, and a left
+// shift's self-determined width is its left operand's: `{1'b1 << 8, 1'b0}`
+// is 2'b00 and `{2{1'b1 << 8}}` is 2'b00, not 512 / 256 + (256 << 9).
+TEST(ExprReduceTest, LeftShiftInConcatIsSelfDetermined) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto make_op = [&](int type, std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  auto shift = [&]() {
+    return make_op(vpiLShiftOp, {make_const("BIN:1", 1, vpiBinaryConst),
+                                 make_const("UINT:8", 64, vpiUIntConst)});
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* cat = eval.reduceExpr(
+      make_op(vpiConcatOp, {shift(), make_const("BIN:0", 1, vpiBinaryConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(cat, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(cat->VpiSize(), 2);
+  EXPECT_EQ(eval.get_value(invalidValue, cat), 0);
+  expr* rep = eval.reduceExpr(
+      make_op(vpiMultiConcatOp, {make_const("UINT:2", 64, vpiUIntConst), shift()}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(rep, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(rep->VpiSize(), 2);
+  EXPECT_EQ(eval.get_value(invalidValue, rep), 0);
+  // A shift whose value fits its left operand is unchanged by the cut.
+  expr* fit = eval.reduceExpr(
+      make_op(vpiConcatOp,
+              {make_op(vpiLShiftOp, {make_const("BIN:0001", 4, vpiBinaryConst),
+                                     make_const("UINT:2", 64, vpiUIntConst)}),
+               make_const("BIN:1", 1, vpiBinaryConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(fit, nullptr);
+  EXPECT_EQ(fit->VpiSize(), 5);
+  EXPECT_EQ(eval.get_value(invalidValue, fit), 9);
+}
+
 // `$left` / `$right` / `$high` / `$low` with a DIMENSION argument answer for
 // that dimension, like `$size` already did.  On `logic [31:0] arr [15:0]` the
 // generic path read `ranges->at(0)` whatever was asked and, for an unpacked
