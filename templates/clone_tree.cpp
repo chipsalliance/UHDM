@@ -390,6 +390,14 @@ tf_call* method_task_call::DeepClone(BaseClass* parent,
   return the_clone;
 }
 
+// The package `o` is declared in, if any.
+static const package* enclosingPackage(const any* o) {
+  for (; o != nullptr; o = o->VpiParent()) {
+    if (o->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage) return (const package*)o;
+  }
+  return nullptr;
+}
+
 tf_call* func_call::DeepClone(BaseClass* parent, CloneContext* context) const {
   ElaboratorContext* const elaboratorContext =
       clonecontext_cast<ElaboratorContext*>(context);
@@ -403,7 +411,16 @@ tf_call* func_call::DeepClone(BaseClass* parent, CloneContext* context) const {
     *clone = *this;
     clone->UhdmId(id);
     clone->VpiParent(parent);
-    elaboratorContext->m_elaborator.scheduleTaskFuncBinding(clone, nullptr);
+    // A call bound to a function of ANOTHER package keeps that binding.
+    // Rebinding by name finds the function of that name nearest the call,
+    // and a package that calls another package's function of its own name
+    // (VHDL's `return work.pack1.get_string;` in pack2's `get_string`) was
+    // rebound to itself.  A call into its own package is rebound, to the
+    // clone of that package's function.
+    const package* target =
+        Function() != nullptr ? enclosingPackage(Function()) : nullptr;
+    if (target == nullptr || target == enclosingPackage(this))
+      elaboratorContext->m_elaborator.scheduleTaskFuncBinding(clone, nullptr);
     if (auto obj = Scope()) clone->Scope(obj->DeepClone(clone, context));
     if (auto vec = Tf_call_args()) {
       auto clone_vec = context->m_serializer->MakeAnyVec();

@@ -6884,6 +6884,21 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     if (task_func *func = getTaskFunc(name, inst)) {
       actual_func = any_cast<function *>(func);
     }
+    // A call bound to a function of another package than the one the name
+    // finds is evaluated with its binding.  VHDL's
+    // `return work.pack1.get_string;` in pack2's own `get_string` is a call
+    // named `get_string`, and the name looked up from pack2 found the
+    // caller itself: the evaluation recursed until the stack ran out (nvc's
+    // genpack19 under MSYS).  Otherwise the lookup stands: it finds the
+    // elaborated copy of a module or package function.
+    if (function *bound = scall->Function()) {
+      const any *bp = bound->VpiParent();
+      const any *ap = actual_func ? actual_func->VpiParent() : nullptr;
+      if (bp && ap && bp->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
+          ap->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage &&
+          ap->VpiName() != bp->VpiName())
+        actual_func = bound;
+    }
     if (actual_func == nullptr) {
       if (muteError == false && m_muteError == false) {
         const std::string errMsg(name);
