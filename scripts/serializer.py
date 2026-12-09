@@ -49,7 +49,7 @@ def generate(models):
             save_ids.append(f'  {classname}Maker.MapToIndex(idMap);')
             save_objects.append(f'  adapter.template operator()<{classname}, {Classname}>({classname}Maker, this, idMap, cap_root.initFactory{Classname}({classname}Maker.objects_.size()));')
 
-            restore_ids.append(f'  Make(&{classname}Maker, cap_root.getFactory{Classname}().size());')
+            restore_ids.append(f'  m_restoreBase[static_cast<uint32_t>(UHDM_OBJECT_TYPE::uhdm{classname})] = static_cast<uint32_t>({classname}Maker.objects_.size()); Make(&{classname}Maker, cap_root.getFactory{Classname}().size());')
             restore_objects.append(f'  adapter.template operator()<{classname}, {Classname}>(cap_root.getFactory{Classname}(), this, {classname}Maker.objects_);')
 
             factory_purge.append(f'  {classname}Maker.Purge();')
@@ -82,7 +82,7 @@ def generate(models):
 
                 if type in ['string', 'value', 'delay']:
                     saves_adapters.append(f'    builder.set{Vpi}((RawSymbolId)serializer->symbolMaker.Make(obj->{Vpi_}()));')
-                    restore_adapters.append(f'    obj->{Vpi_}(serializer->symbolMaker.GetSymbol(SymbolId(reader.get{Vpi}(), kUnknownRawSymbol)));')
+                    restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
                 else:
                     saves_adapters.append(f'    builder.set{Vpi}(obj->{Vpi_}());')
                     restore_adapters.append(f'    obj->{Vpi_}(reader.get{Vpi}());')
@@ -119,7 +119,7 @@ def generate(models):
                         saves_adapters.append(f'    if (obj->{Name_}() != nullptr) builder.set{Name}(GetId(obj->{Name_}(), idMap));')
 
                         restore_adapters.append(f'    if (reader.get{Name}()) {{')
-                        restore_adapters.append(f'      obj->{Name_}(serializer->{type}Maker.objects_[reader.get{Name}() - 1]);')
+                        restore_adapters.append(f'      obj->{Name_}(serializer->{type}Maker.objects_[serializer->RestoreIndex(UHDM_OBJECT_TYPE::uhdm{type}, reader.get{Name}() - 1)]);')
                         restore_adapters.append( '    }')
 
                 else:
@@ -143,7 +143,7 @@ def generate(models):
                     else:
                         saves_adapters.append(f'        {Name}s.set(i, GetId((*obj->{Name_}())[i], idMap));')
 
-                        restore_adapters.append(f'        vect->emplace_back(serializer->{type}Maker.objects_[reader.get{Name}()[i] - 1]);')
+                        restore_adapters.append(f'        vect->emplace_back(serializer->{type}Maker.objects_[serializer->RestoreIndex(UHDM_OBJECT_TYPE::uhdm{type}, reader.get{Name}()[i] - 1)]);')
 
                     saves_adapters.append('      }')
                     saves_adapters.append('    }')
@@ -165,6 +165,7 @@ def generate(models):
         file_content = strm.read()
 
     file_content = file_content.replace('<FACTORY_DATA_MEMBERS>', '\n'.join(factory_data_members))
+    file_content = file_content.replace('<MAX_OBJECT_TYPE>', str(max(type_map.values())))
     file_content = file_content.replace('<FACTORY_FUNCTION_DECLARATIONS>', '\n'.join(factory_function_declarations))
     file_utils.set_content_if_changed(config.get_output_header_filepath('Serializer.h'), file_content)
 

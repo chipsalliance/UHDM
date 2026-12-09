@@ -326,6 +326,7 @@ if (UHDM_BUILD_TESTS)
     tests/listener_elab_test.cpp
     tests/module-port_test.cpp
     tests/process_test.cpp
+    tests/restore_append_test.cpp
     tests/statement_test.cpp
     tests/symbol_factory_test.cpp
     tests/vhdl_test.cpp
