@@ -124,7 +124,7 @@ def overview():
 
     # Tools.
     c.dashed(668, 105, 238, 200)
-    c.block(684, 130, 146, 46, "Yosys")
+    c.block(684, 130, 146, 46, "uhdm2rtlil\n+ Yosys", size=12)
     c.block(722, 176, 146, 46, "...", outline=EDGE)
     c.block(750, 222, 146, 54, "Verilator")
     c.text(678, 287, ["Tools"], 15, anchor="lm")
@@ -173,7 +173,8 @@ def roadmap():
 
     # Back ends.
     c.text(574, 46, ["Backend", "Synthesizable"], 15, anchor="lm")
-    c.block(658, 104, 150, 60, "Yosys")
+    c.block(658, 104, 150, 60, "")
+    c.text(744, 123, ["uhdm2rtlil + Yosys"], 11)
     c.block(658, 232, 150, 58, "")
     c.text(733, 274, ["Verilator"], 13)
     c.block(532, 112, 148, 158, "Synthesizable\nBridge")
