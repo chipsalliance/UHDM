@@ -170,6 +170,13 @@ class Serializer final {
   // Restore(path) reads once written to disk, and vice versa.
   void Save(std::ostream& strm);
   const std::vector<vpiHandle> Restore(std::istream& strm);
+  // Adds a saved model to this one, keeping every object this serializer
+  // already holds (Restore() purges them first); returns the designs read.
+  // Precompiled libraries are linked into a design this way.
+  const std::vector<vpiHandle> RestoreAppend(
+      const std::filesystem::path& filepath);
+  const std::vector<vpiHandle> RestoreAppend(const std::string& filepath);
+  const std::vector<vpiHandle> RestoreAppend(std::istream& strm);
   void Purge();
 
   void SetGCEnabled(bool enabled) { m_enableGC = enabled; }
@@ -197,7 +204,20 @@ class Serializer final {
 #ifndef SWIG
  private:
   void BuildMessage(::capnp::MessageBuilder& message);
-  const std::vector<vpiHandle> RestoreFrom(::capnp::MessageReader& message);
+  const std::vector<vpiHandle> RestoreFrom(::capnp::MessageReader& message,
+                                          bool append = false);
+
+  // While restoring: the index in each factory of its first restored object,
+  // this serializer's id of each saved symbol, and what the saved object ids
+  // are moved by.  All zero/identity but for a RestoreAppend.
+  static constexpr uint32_t kMaxObjectType = <MAX_OBJECT_TYPE>;
+  std::vector<uint32_t> m_restoreBase;
+  std::vector<SymbolId> m_restoreSymbols;
+  uint32_t m_restoreIdBase = 0;
+  uint32_t RestoreIndex(UHDM_OBJECT_TYPE type, uint32_t index) const {
+    return m_restoreBase[static_cast<uint32_t>(type)] + index;
+  }
+  std::string_view RestoreSymbol(RawSymbolId id) const;
 
   template <typename T>
   T* Make(FactoryT<T>* const factory);

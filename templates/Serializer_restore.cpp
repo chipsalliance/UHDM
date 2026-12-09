@@ -71,6 +71,7 @@ BaseClass* Serializer::GetObject(uint32_t objectType, uint32_t index) const {
   if (index == kBadIndex) {
     return nullptr;
   }
+  if (objectType < m_restoreBase.size()) index += m_restoreBase[objectType];
 
   // TODO: have objectTyp enum UHDM_OBJECT_TYPE type in the first place
   switch (static_cast<UHDM_OBJECT_TYPE>(objectType)) {
@@ -84,19 +85,21 @@ BaseClass* Serializer::GetObject(uint32_t objectType, uint32_t index) const {
 struct Serializer::RestoreAdapter {
   void operator()(Any::Reader reader, Serializer *const serializer, BaseClass *const obj) const {
     obj->VpiParent(serializer->GetObject(reader.getVpiParent().getType(), reader.getVpiParent().getIndex() - 1));
-    obj->VpiFile(serializer->symbolMaker.GetSymbol(SymbolId(reader.getVpiFile(), kUnknownRawSymbol)));
+    obj->VpiFile(serializer->RestoreSymbol(reader.getVpiFile()));
     obj->VpiLineNo(reader.getVpiLineNo());
     obj->VpiColumnNo(reader.getVpiColumnNo());
     obj->VpiEndLineNo(reader.getVpiEndLineNo());
     obj->VpiEndColumnNo(reader.getVpiEndColumnNo());
-    obj->UhdmId(reader.getUhdmId());
+    obj->UhdmId(serializer->m_restoreIdBase + reader.getUhdmId());
   };
 
 <CAPNP_RESTORE_ADAPTERS>
 
   template<typename T, typename U, typename = typename std::enable_if<std::is_base_of<BaseClass, T>::value>::type>
   void operator()(typename ::capnp::List<U>::Reader reader, Serializer *serializer, typename FactoryT<T>::objects_t &objects) const {
-    uint32_t index = 0;
+    // The restored objects are the last ones: a RestoreAppend keeps the
+    // objects the serializer held before.
+    uint32_t index = static_cast<uint32_t>(objects.size() - reader.size());
     for (typename U::Reader obj : reader)
       operator()(obj, serializer, objects[index++]);
   }
@@ -154,27 +157,70 @@ const std::vector<vpiHandle> Serializer::Restore(std::istream& strm) {
   return RestoreFrom(message);
 }
 
+const std::vector<vpiHandle> Serializer::RestoreAppend(
+    const std::filesystem::path& filepath) {
+  return RestoreAppend(filepath.string());
+}
+
+const std::vector<vpiHandle> Serializer::RestoreAppend(
+    const std::string& filepath) {
+  const int32_t fileid = open(filepath.c_str(), O_RDONLY | O_BINARY);
+  if (fileid < 0) return {};
+  std::vector<vpiHandle> designs;
+  {
+    ::capnp::PackedFdMessageReader message(fileid, restoreOptions());
+    designs = RestoreFrom(message, true);
+  }
+  close(fileid);
+  return designs;
+}
+
+const std::vector<vpiHandle> Serializer::RestoreAppend(std::istream& strm) {
+  StdInputStream in(strm);
+  kj::BufferedInputStreamWrapper buffered(in);
+  ::capnp::PackedMessageReader message(buffered, restoreOptions());
+  return RestoreFrom(message, true);
+}
+
+std::string_view Serializer::RestoreSymbol(RawSymbolId id) const {
+  if (id < m_restoreSymbols.size())
+    return symbolMaker.GetSymbol(m_restoreSymbols[id]);
+  return symbolMaker.GetSymbol(SymbolId(id, kUnknownRawSymbol));
+}
+
 const std::vector<vpiHandle> Serializer::RestoreFrom(
-    ::capnp::MessageReader& message) {
-  Purge();
+    ::capnp::MessageReader& message, bool append) {
+  if (!append) Purge();
   std::vector<vpiHandle> designs;
   UhdmRoot::Reader cap_root = message.getRoot<UhdmRoot>();
+  if (cap_root.getVersion() != kVersion) return designs;
   m_version = cap_root.getVersion();
-  if (m_version != kVersion) return designs;
 
+  // The saved model's ids, symbols and object indices start at 0; appended,
+  // each is moved past what this serializer already holds.
+  m_restoreIdBase = append ? m_objId : 0;
+  m_restoreBase.assign(kMaxObjectType + 1, 0);
   const ::capnp::List<::capnp::Text>::Reader& symbols = cap_root.getSymbols();
+  m_restoreSymbols.clear();
+  m_restoreSymbols.reserve(symbols.size());
   for (const auto& symbol : symbols) {
-    symbolMaker.Make(symbol.cStr());
+    m_restoreSymbols.push_back(symbolMaker.Make(symbol.cStr()));
   }
 
 <CAPNP_INIT_FACTORIES>
   // This assignment should happen only after the necessary objects are created.
-  m_objId = cap_root.getObjectId();
+  m_objId = m_restoreIdBase + cap_root.getObjectId();
 
   RestoreAdapter adapter;
 <CAPNP_RESTORE_FACTORIES>
 
-   for (auto d : designMaker.objects_) {
+  const uint32_t firstDesign =
+      m_restoreBase[static_cast<uint32_t>(UHDM_OBJECT_TYPE::uhdmdesign)];
+  m_restoreBase.clear();
+  m_restoreSymbols.clear();
+  m_restoreIdBase = 0;
+  for (uint32_t i = firstDesign; i < designMaker.objects_.size(); ++i) {
+    design* d = designMaker.objects_[i];
     vpiHandle designH = uhdm_handleMaker.Make(UHDM_OBJECT_TYPE::uhdmdesign, d);
     designs.push_back(designH);
   }
