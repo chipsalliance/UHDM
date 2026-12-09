@@ -19,7 +19,7 @@
  * Auto generate an Elaborator that uniquifies nets, variables...
  * The generated Object Model can, for a given design, be:
     * Populated by parsers like [Surelog](https://github.com/chipsalliance/Surelog/) (SystemVerilog and VHDL), [slang-uhdm](https://github.com/heyfey/slang-uhdm) (an alternative SystemVerilog front-end, built on slang) or [Verible](https://github.com/google/verible)
-    * Consumed by tools like Yosys or Verilator
+    * Consumed by tools like Yosys, through the [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil) `read_uhdm` front-end, or Verilator
 
 # HowTo
 
@@ -133,7 +133,8 @@ The model additions are still moving while the Alpha matures; they only add to t
  * An optional linter (Listener) that warns about non-Synthesizable constructs can be found here: [`SynthSubset.cpp`](templates/SynthSubset.cpp)
  * An optional linter (Listener) that warns about diverse Verilog compliances post-elaboration can be found here: [`UhdmLint.cpp`](templates/UhdmLint.cpp)
  * An optionnal expression evaluator can be found here: [`ExprEval.cpp`](templates/ExprEval.cpp)
- * The Yosys-UHDM plugin code (most comprehensive open-source usage of UHDM) can be found here: https://github.com/chipsalliance/yosys-f4pga-plugins/tree/main/systemverilog-plugin
+ * The Yosys front-end for UHDM, the most comprehensive open-source usage of UHDM, is [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil): a Yosys plugin whose `read_uhdm` command turns a UHDM database (SystemVerilog, VHDL or mixed) into RTLIL
+ * The earlier Yosys-UHDM plugin can be found here: https://github.com/chipsalliance/yosys-f4pga-plugins/tree/main/systemverilog-plugin
  * The Verilator-UHDM plugin code can be found here: https://github.com/antmicro/verilator/blob/uhdm-verilator/src/UhdmAst.cpp
 
 # Linking libuhdm.a to your application
