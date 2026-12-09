@@ -18,7 +18,7 @@
  * Auto generate a C++ Listener Design Pattern that traverse the entire VPI data model (used in uhdm-listener executable)
  * Auto generate an Elaborator that uniquifies nets, variables...
  * The generated Object Model can, for a given design, be:
-    * Populated by parsers like [Surelog](https://github.com/alainmarcel/Surelog/) or [Verible](https://github.com/google/verible)
+    * Populated by parsers like [Surelog](https://github.com/chipsalliance/Surelog/) (SystemVerilog and VHDL), [slang-uhdm](https://github.com/heyfey/slang-uhdm) (an alternative SystemVerilog front-end, built on slang) or [Verible](https://github.com/google/verible)
     * Consumed by tools like Yosys or Verilator
 
 # HowTo
@@ -143,6 +143,7 @@ The model additions are still moving while the Alpha matures; they only add to t
 
 # Generating uhdm databases
  * Surelog generates natively UHDM databases (surelog.uhdm)
+ * [slang-uhdm](https://github.com/heyfey/slang-uhdm) is an alternative front-end that generates UHDM databases from slang
  * Other parsers are welcome to generate UHDM databases
 
 # Python API

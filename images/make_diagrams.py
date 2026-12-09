@@ -107,7 +107,7 @@ def overview():
     # Parsers.
     c.dashed(216, 105, 236, 200)
     c.block(246, 130, 146, 46, "Verible")
-    c.block(272, 176, 146, 46, "...", outline=EDGE)
+    c.block(272, 176, 146, 46, "slang-uhdm")
     c.block(296, 222, 146, 54, "Surelog\nSV + VHDL")
     c.text(226, 287, ["Parsers"], 15, anchor="lm")
     c.doc(292, 318, 154, 38, ORANGE)
@@ -152,11 +152,12 @@ def roadmap():
     c.text(360, 46, ["Frontend", "“Language Support”"], 15)
     c.dashed(232, 96, 236, 426)
     c.docs(38, 136, 144, 62, ["SystemVerilog", "Design"])
-    c.block(300, 114, 150, 50, "Verible")
-    c.block(300, 180, 150, 50, "Surelog")
+    c.block(300, 106, 150, 38, "Verible")
+    c.block(300, 152, 150, 38, "slang-uhdm")
+    c.block(300, 198, 150, 38, "Surelog")
     c.arrow([(206, 166), (286, 166)])
-    c.arrow([(452, 139), (486, 139)])
-    c.arrow([(452, 205), (486, 205)])
+    for y in (125, 171, 217):
+        c.arrow([(452, y), (486, y)], head=11)
 
     c.docs(38, 268, 144, 62, ["VHDL Design", "(VHDL-2019)"])
     c.block(300, 268, 150, 62, "Surelog\nVHDL-2019 (Alpha)", size=11)
