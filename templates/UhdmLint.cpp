@@ -43,7 +43,7 @@ void UhdmLint::leaveBit_select(const bit_select* object, vpiHandle handle) {
     const any* bp = base->VpiParent();
     if (bp == nullptr || (bp->UhdmType() != UHDM_OBJECT_TYPE::uhdmarray_var &&
                           bp->UhdmType() != UHDM_OBJECT_TYPE::uhdmarray_net)) {
-      serializer_->GetErrorHandler()(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
+      report(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
                                      std::string(base->VpiName()), object,
                                      nullptr);
       return;
@@ -57,7 +57,7 @@ void UhdmLint::leaveBit_select(const bit_select* object, vpiHandle handle) {
           p != nullptr && p->UhdmType() == UHDM_OBJECT_TYPE::uhdmforeach_stmt)
         return;
       const std::string errMsg(actual->VpiName());
-      serializer_->GetErrorHandler()(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
+      report(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
                                      errMsg, index, nullptr);
     }
   }
@@ -131,7 +131,7 @@ void UhdmLint::leaveFunction(const function* object, vpiHandle handle) {
     if (const any* st = object->Stmt()) {
       if (const any* ret = returnWithValue(st)) {
         const std::string errMsg(object->VpiName());
-        serializer_->GetErrorHandler()(
+        report(
             ErrorType::UHDM_RETURN_VALUE_VOID_FUNCTION, errMsg, ret, nullptr);
       }
     }
@@ -176,7 +176,7 @@ void UhdmLint::leaveGate_array(const gate_array* object, vpiHandle handle) {
         if (bad || w == 0) continue;
       }
       if (w != 1 && w != n && reportOnce(t, "gate-array-width")) {
-        serializer_->GetErrorHandler()(
+        report(
             ErrorType::UHDM_GATE_ARRAY_TERMINAL_WIDTH,
             std::to_string(w) + " bits for " + std::to_string(n) +
                 " instance" + (n == 1 ? "" : "s"),
@@ -200,7 +200,7 @@ void UhdmLint::leaveFork_stmt(const fork_stmt* object, vpiHandle handle) {
         break;
       case UHDM_OBJECT_TYPE::uhdmfunction:
         if (reportOnce(object, "fork-in-function"))
-          serializer_->GetErrorHandler()(ErrorType::UHDM_FORK_IN_FUNCTION,
+          report(ErrorType::UHDM_FORK_IN_FUNCTION,
                                          std::string(p->VpiName()), object,
                                          nullptr);
         return;
@@ -224,7 +224,7 @@ void UhdmLint::checkReturnInFork(const return_stmt* object) {
     switch (p->UhdmType()) {
       case UHDM_OBJECT_TYPE::uhdmfork_stmt:
         if (reportOnce(object, "return-in-fork"))
-          serializer_->GetErrorHandler()(ErrorType::UHDM_RETURN_IN_FORK, "",
+          report(ErrorType::UHDM_RETURN_IN_FORK, "",
                                          object, nullptr);
         return;
       case UHDM_OBJECT_TYPE::uhdmfunction:
@@ -308,7 +308,7 @@ void UhdmLint::checkAggregateTypespec(const typespec* object, bool packed) {
         case UHDM_OBJECT_TYPE::uhdmchandle_typespec:
         case UHDM_OBJECT_TYPE::uhdmevent_typespec:
         case UHDM_OBJECT_TYPE::uhdmclass_typespec:
-          serializer_->GetErrorHandler()(
+          report(
               ErrorType::UHDM_PACKED_MEMBER_NOT_INTEGRAL,
               std::string(member->VpiName()), member, nullptr);
           break;
@@ -318,7 +318,7 @@ void UhdmLint::checkAggregateTypespec(const typespec* object, bool packed) {
     }
     std::set<const typespec*> visited;
     if (sameTypeDecl(mts, object) || containsAggregate(mts, object, visited)) {
-      serializer_->GetErrorHandler()(ErrorType::UHDM_RECURSIVE_TYPE,
+      report(ErrorType::UHDM_RECURSIVE_TYPE,
                                      std::string(object->VpiName()), member,
                                      nullptr);
     }
@@ -330,7 +330,7 @@ void UhdmLint::leaveStruct_typespec(const struct_typespec* object,
   if (object->VpiPacked() && (object->Members() != nullptr)) {
     for (typespec_member* member : *object->Members()) {
       if (member->Default_value()) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_ILLEGAL_DEFAULT_VALUE,
+        report(ErrorType::UHDM_ILLEGAL_DEFAULT_VALUE,
                                        std::string(""), member->Default_value(),
                                        nullptr);
       }
@@ -382,7 +382,7 @@ void UhdmLint::checkRealSelects(const module_inst* inst) {
       if (v->VpiName() == bs->VpiName()) {
         if (v->UhdmType() == UHDM_OBJECT_TYPE::uhdmreal_var &&
             reportOnce(bs, "real-select"))
-          serializer_->GetErrorHandler()(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
+          report(ErrorType::UHDM_REAL_TYPE_AS_SELECT,
                                          std::string(v->VpiName()), bs,
                                          nullptr);
         break;
@@ -439,7 +439,7 @@ void UhdmLint::leaveClass_defn(const class_defn* object, vpiHandle handle) {
                       c->VpiColumnNo())
              .second)
       continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_NAME_REDECLARED,
+    report(ErrorType::UHDM_ENUM_NAME_REDECLARED,
                                    std::string(c->VpiName()), o, nullptr);
   }
 }
@@ -502,7 +502,7 @@ void UhdmLint::checkScopeNameClashes(const module_inst* mi) {
                       g->VpiColumnNo())
              .second)
       continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_SCOPE_NAME_CLASH, base, g,
+    report(ErrorType::UHDM_SCOPE_NAME_CLASH, base, g,
                                    nullptr);
   }
 }
@@ -558,7 +558,7 @@ void UhdmLint::checkMultiContAssign(
             }
             if (triStatedOp) continue;
           }
-          // serializer_->GetErrorHandler()(ErrorType::UHDM_MULTIPLE_CONT_ASSIGN,
+          // report(ErrorType::UHDM_MULTIPLE_CONT_ASSIGN,
           //                                lhs_exp->VpiName(),
           //                                lhs_exp, lhs);
         }
@@ -797,7 +797,7 @@ void UhdmLint::checkArrayPatternCount(const any* arr, const any* rhs,
   std::vector<uint64_t> dims;
   if (!unpackedDims(arr, design_, dims)) return;
   if (dims[0] != op->Operands()->size() && reportOnce(rhs, "array-pattern"))
-    serializer_->GetErrorHandler()(
+    report(
         ErrorType::UHDM_ILLEGAL_UNPACKED_ARRAY_ASSIGN,
         std::string(arr->VpiName()), where, nullptr);
 }
@@ -827,7 +827,7 @@ void UhdmLint::checkQueueBound(const VectorOfrange* ranges) {
         // A fill literal: `'x` / `'z` has no value, `'0` / `'1` is fine.
         if (v.find_first_of("xXzZ", 4) != std::string_view::npos &&
             reportOnce(right, "queue-bound"))
-          serializer_->GetErrorHandler()(ErrorType::UHDM_UNKNOWN_BITS_VALUE,
+          report(ErrorType::UHDM_UNKNOWN_BITS_VALUE,
                                          std::string(v), right, nullptr);
         continue;
       }
@@ -876,7 +876,7 @@ void UhdmLint::checkUnpackedArrayAssign(const any* lhs, const any* rhs,
     if ((isUnpackedElementSelect(rhs) ||
          rhs->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) &&
         reportOnce(where, "array-assign"))
-      serializer_->GetErrorHandler()(
+      report(
           ErrorType::UHDM_ILLEGAL_UNPACKED_ARRAY_ASSIGN,
           std::string(ps->VpiName()), where, nullptr);
     return;
@@ -964,7 +964,7 @@ void UhdmLint::checkUnpackedArrayAssign(const any* lhs, const any* rhs,
   }
   if (bad) {
     const std::string errMsg(lref->VpiName());
-    serializer_->GetErrorHandler()(
+    report(
         ErrorType::UHDM_ILLEGAL_UNPACKED_ARRAY_ASSIGN, errMsg, where, nullptr);
     return;
   }
@@ -989,7 +989,7 @@ void UhdmLint::checkUnpackedArrayAssign(const any* lhs, const any* rhs,
     }
   }
   if (bad2 && reportOnce(where, "array-assign"))
-    serializer_->GetErrorHandler()(
+    report(
         ErrorType::UHDM_ILLEGAL_UNPACKED_ARRAY_ASSIGN,
         std::string(lref->VpiName()), where, nullptr);
 }
@@ -1005,7 +1005,7 @@ void UhdmLint::leaveCont_assign(const cont_assign* object, vpiHandle handle) {
     if (const any* actual = lhs->Actual_group()) {
       if (actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmparameter &&
           reportOnce(lhs, "not-assignable")) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_NOT_ASSIGNABLE,
+        report(ErrorType::UHDM_NOT_ASSIGNABLE,
                                        std::string(lhs->VpiName()), lhs,
                                        nullptr);
       }
@@ -1032,7 +1032,7 @@ void UhdmLint::leaveSwitch_tran(const switch_tran* object, vpiHandle handle) {
     if (t->VpiDirection() != vpiInout || t->VpiTermIndex() > 1) continue;
     if (const logic_net* n = regNetOf(t->Expr())) {
       if (reportOnce(t->Expr(), "var-on-inout")) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_VARIABLE_ON_INOUT,
+        report(ErrorType::UHDM_VARIABLE_ON_INOUT,
                                        std::string(n->VpiName()), t->Expr(),
                                        nullptr);
       }
@@ -1159,7 +1159,7 @@ void UhdmLint::checkClassAssign(const any* lhs, const any* rhs,
   const class_defn* rcls = nullptr;
   auto reportNew = [&](const std::string& msg) {
     if (reportOnce(where, "class-new"))
-      serializer_->GetErrorHandler()(ErrorType::UHDM_ILLEGAL_CLASS_NEW, msg,
+      report(ErrorType::UHDM_ILLEGAL_CLASS_NEW, msg,
                                      where, nullptr);
   };
   if (const method_func_call* nw = any_cast<const method_func_call*>(rhs)) {
@@ -1205,7 +1205,7 @@ void UhdmLint::checkClassAssign(const any* lhs, const any* rhs,
   }
   if (lcls == nullptr || rcls == nullptr || derivesFrom(rcls, lcls)) return;
   if (reportOnce(where, "class-compat"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_INCOMPATIBLE_CLASS_HANDLE,
+    report(ErrorType::UHDM_INCOMPATIBLE_CLASS_HANDLE,
                                    std::string(lref->VpiName()), where,
                                    nullptr);
 }
@@ -1270,7 +1270,7 @@ void UhdmLint::leaveAssignment(const assignment* object, vpiHandle handle) {
         }
         if (inProcess) {
           const std::string errMsg(lhs->VpiName());
-          serializer_->GetErrorHandler()(ErrorType::UHDM_ILLEGAL_WIRE_LHS,
+          report(ErrorType::UHDM_ILLEGAL_WIRE_LHS,
                                          errMsg, lhs, 0);
         }
       }
@@ -1286,7 +1286,7 @@ void UhdmLint::leaveLogic_net(const logic_net* object, vpiHandle handle) {
         if (const constant* c = r0->Right_expr<constant>()) {
           if (c->VpiValue() == "STRING:unsized") {
             const std::string errMsg(object->VpiName());
-            serializer_->GetErrorHandler()(
+            report(
                 ErrorType::UHDM_ILLEGAL_PACKED_DIMENSION, errMsg, c, nullptr);
           }
         }
@@ -1390,7 +1390,7 @@ void UhdmLint::leaveEnum_typespec(const enum_typespec* object,
     }
     if (invalidBase) {
       const std::string errMsg(baseType->VpiName());
-      serializer_->GetErrorHandler()(ErrorType::UHDM_INVALID_ENUM_BASE_TYPE,
+      report(ErrorType::UHDM_INVALID_ENUM_BASE_TYPE,
                                      errMsg, object, baseType);
       return;
     }
@@ -1419,7 +1419,7 @@ void UhdmLint::leaveEnum_typespec(const enum_typespec* object,
                                         object->VpiParent(), true);
       if (!invalidValue && (baseSize != c_size)) {
         const std::string errMsg(c->VpiName());
-        serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_CONST_SIZE_MISMATCH,
+        report(ErrorType::UHDM_ENUM_CONST_SIZE_MISMATCH,
                                        errMsg, c, baseType);
       }
     }
@@ -1456,7 +1456,7 @@ void UhdmLint::checkEnumDuplicateValues(const enum_typespec* object,
     if (fresh) continue;
     const std::string errMsg = std::string(c->VpiName()) + " and " +
                                std::string(it->second->VpiName());
-    serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_DUPLICATE_VALUE, errMsg,
+    report(ErrorType::UHDM_ENUM_DUPLICATE_VALUE, errMsg,
                                    c, nullptr);
   }
 }
@@ -1514,7 +1514,7 @@ void UhdmLint::leaveProperty_spec(const property_spec* prop_s,
         vpi_free_object(h);
         if (const sequence_decl* decl = seqDetector.seqDeclDetected()) {
           const std::string errMsg(decl->VpiName());
-          serializer_->GetErrorHandler()(
+          report(
               ErrorType::UHDM_NON_TEMPORAL_SEQUENCE_USE, errMsg,
               seqDetector.parentRef(), nullptr);
         }
@@ -1601,7 +1601,7 @@ void UhdmLint::leaveSys_func_call(const sys_func_call* object,
       object->Tf_call_args() != nullptr) {
     for (const any* a : *object->Tf_call_args()) {
       if (operandKind(a) == OperandKind::Real && reportOnce(a, "operand-type"))
-        serializer_->GetErrorHandler()(ErrorType::UHDM_INVALID_OPERAND_TYPE,
+        report(ErrorType::UHDM_INVALID_OPERAND_TYPE,
                                        "real", a, nullptr);
     }
   }
@@ -1634,7 +1634,7 @@ void UhdmLint::leaveSys_func_call(const sys_func_call* object,
             "$warning", "$error", "$fatal"}) {
         if (n == t) {
           if (reportOnce(object, "systaskexpr"))
-            serializer_->GetErrorHandler()(
+            report(
                 ErrorType::UHDM_TASK_CALLED_AS_FUNCTION, std::string(n),
                 object, nullptr);
           break;
@@ -1654,7 +1654,7 @@ void UhdmLint::leaveSys_func_call(const sys_func_call* object,
             eval.reduceExpr(ex, invalidValue, nullptr, object->VpiParent()));
         if (val <= 0 && (invalidValue == false)) {
           const std::string errMsg = std::to_string(val);
-          serializer_->GetErrorHandler()(
+          report(
               ErrorType::UHDM_NON_POSITIVE_VALUE, errMsg,
               ex, nullptr);
         }
@@ -1681,7 +1681,7 @@ void UhdmLint::leavePort(const port* object, vpiHandle handle) {
   if (object->VpiDirection() == vpiInout) {
     if (const logic_net* n = regNetOf(object->Low_conn())) {
       if (reportOnce(n, "var-on-inout")) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_VARIABLE_ON_INOUT,
+        report(ErrorType::UHDM_VARIABLE_ON_INOUT,
                                        std::string(n->VpiName()), object,
                                        nullptr);
       }
@@ -1692,7 +1692,7 @@ void UhdmLint::leavePort(const port* object, vpiHandle handle) {
       const int t = op->VpiOpType();
       if (t != vpiConcatOp && t != vpiNullOp &&
           reportOnce(op, "not-assignable")) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_NOT_ASSIGNABLE,
+        report(ErrorType::UHDM_NOT_ASSIGNABLE,
                                        std::string(object->VpiName()), op,
                                        nullptr);
       }
@@ -1707,7 +1707,7 @@ void UhdmLint::leavePort(const port* object, vpiHandle handle) {
     if (const operation* op = object->High_conn<operation>()) {
       if (op->VpiOpType() == vpiConcatOp && concatHasConstant(op) &&
           reportOnce(op, "not-assignable")) {
-        serializer_->GetErrorHandler()(ErrorType::UHDM_NOT_ASSIGNABLE,
+        report(ErrorType::UHDM_NOT_ASSIGNABLE,
                                        std::string(object->VpiName()), op,
                                        nullptr);
       }
@@ -1757,7 +1757,7 @@ void UhdmLint::leavePort(const port* object, vpiHandle handle) {
   }
   if (highConn && (signedLowConn != signedHighConn)) {
     std::string_view errMsg = object->VpiName();
-    serializer_->GetErrorHandler()(
+    report(
               ErrorType::UHDM_SIGNED_UNSIGNED_PORT_CONN, std::string(errMsg),
               reportObject, nullptr);
   }
@@ -1867,7 +1867,7 @@ void UhdmLint::checkProcContTarget(const any* lhs, const any* where) {
       return;
   }
   if (index != nullptr && reportOnce(lhs, "proc-cont-select"))
-    serializer_->GetErrorHandler()(
+    report(
         ErrorType::UHDM_NON_CONSTANT_PROC_CONT_SELECT, std::string(name), lhs,
         nullptr);
 }
@@ -1891,7 +1891,7 @@ void UhdmLint::leaveRelease(const release* object, vpiHandle handle) {
 void UhdmLint::checkConstantExpr(const any* expr, bool netsOnly) {
   if (const any* r = nonConstantRef(expr, netsOnly)) {
     const std::string errMsg(r->VpiName());
-    serializer_->GetErrorHandler()(ErrorType::UHDM_NON_CONSTANT_EXPRESSION,
+    report(ErrorType::UHDM_NON_CONSTANT_EXPRESSION,
                                    errMsg, r, nullptr);
   }
 }
@@ -2059,7 +2059,7 @@ void UhdmLint::leaveParam_assign(const param_assign* object,
   checkConstantExpr(object->Rhs(), false);
   if (const any* r = nonConstantDefaultArg(object->Rhs());
       r != nullptr && reportOnce(r, "nonconst-default-arg"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_NON_CONSTANT_EXPRESSION,
+    report(ErrorType::UHDM_NON_CONSTANT_EXPRESSION,
                                    std::string(r->VpiName()), r, nullptr);
 }
 
@@ -2120,7 +2120,7 @@ void UhdmLint::checkNonPositive(const any* ex, const any* where, int64_t offset,
   if (invalid) return;
   const int64_t size = val + offset;
   if (size < 0 || (size == 0 && !allowZero)) {
-    serializer_->GetErrorHandler()(ErrorType::UHDM_NON_POSITIVE_VALUE,
+    report(ErrorType::UHDM_NON_POSITIVE_VALUE,
                                    std::to_string(size), where, nullptr);
   }
 }
@@ -2138,7 +2138,7 @@ bool UhdmLint::checkUnknownBits(const any* ex, const any* where) {
         v.rfind("OCT:", 0) == 0))
     return false;
   if (v.find_first_of("xXzZ?", 4) == std::string_view::npos) return false;
-  serializer_->GetErrorHandler()(ErrorType::UHDM_UNKNOWN_BITS_VALUE,
+  report(ErrorType::UHDM_UNKNOWN_BITS_VALUE,
                                  std::string(v), where, nullptr);
   return true;
 }
@@ -2250,7 +2250,7 @@ void UhdmLint::checkOperandTypes(const operation* op) {
       continue;
     }
     if (reportOnce(op, "operand-type"))
-      serializer_->GetErrorHandler()(err, what, op, nullptr);
+      report(err, what, op, nullptr);
     return;
   }
 }
@@ -2281,7 +2281,7 @@ void UhdmLint::checkEventArgs(const tf_call* call, const task_func* tf) {
            ts->UhdmType() == UHDM_OBJECT_TYPE::uhdmint_typespec ||
            ts->UhdmType() == UHDM_OBJECT_TYPE::uhdminteger_typespec) &&
           reportOnce(a, "array-arg"))
-        serializer_->GetErrorHandler()(
+        report(
             ErrorType::UHDM_ILLEGAL_UNPACKED_ARRAY_ASSIGN,
             std::string(r->VpiName()), a, nullptr);
       continue;
@@ -2294,7 +2294,7 @@ void UhdmLint::checkEventArgs(const tf_call* call, const task_func* tf) {
       }
     }
     if (reportOnce(a, "event-value"))
-      serializer_->GetErrorHandler()(ErrorType::UHDM_EVENT_AS_VALUE,
+      report(ErrorType::UHDM_EVENT_AS_VALUE,
                                      std::string(r->VpiName()), a, nullptr);
   }
 }
@@ -2322,7 +2322,7 @@ void UhdmLint::leaveOperation(const operation* object, vpiHandle handle) {
                           .emplace(std::string(object->VpiFile()) + "#concat",
                                    object->VpiLineNo(), object->VpiColumnNo())
                           .second)
-        serializer_->GetErrorHandler()(ErrorType::UHDM_EMPTY_CONCATENATION,
+        report(ErrorType::UHDM_EMPTY_CONCATENATION,
                                        std::string(object->VpiDecompile()),
                                        object, nullptr);
       break;
@@ -2640,7 +2640,7 @@ void UhdmLint::checkMemberVisibility(const ref_obj* object) {
       visible = c->VpiFullName() == decl->VpiFullName();
   }
   if (!visible && reportOnce(object, "member-visibility"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_ILLEGAL_MEMBER_ACCESS,
+    report(ErrorType::UHDM_ILLEGAL_MEMBER_ACCESS,
                                    std::string(var->VpiName()), object,
                                    nullptr);
 }
@@ -2776,7 +2776,7 @@ void UhdmLint::checkPackageScopedRef(const ref_obj* ref) {
   if (packageHasMember(design_, pkg, member, known, visited)) return;
   if (!known) return;
   if (!reportOnce(ref, "pkgmember")) return;
-  serializer_->GetErrorHandler()(ErrorType::UHDM_NO_PACKAGE_MEMBER,
+  report(ErrorType::UHDM_NO_PACKAGE_MEMBER,
                                  std::string(name), ref, nullptr);
 }
 
@@ -2819,7 +2819,7 @@ void UhdmLint::checkImportedHierRef(const hier_path* path) {
     if (copied) break;
   }
   if (!copied || !reportOnce(path, "importhier")) return;
-  serializer_->GetErrorHandler()(ErrorType::UHDM_IMPORTED_NAME_IN_HIER_PATH,
+  report(ErrorType::UHDM_IMPORTED_NAME_IN_HIER_PATH,
                                  std::string(path->VpiName()), path, nullptr);
 }
 
@@ -2904,7 +2904,7 @@ void UhdmLint::leaveVar_select(const var_select* object, vpiHandle handle) {
   const int dims = totalDims(object->Actual_group());
   if (dims >= 0 && (int)object->Exprs()->size() > dims &&
       reportOnce(object, "too-many-indices"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_TOO_MANY_INDICES,
+    report(ErrorType::UHDM_TOO_MANY_INDICES,
                                    std::string(object->VpiName()), object,
                                    nullptr);
 }
@@ -2924,7 +2924,7 @@ void UhdmLint::leaveForeach_stmt(const foreach_stmt* object,
   const int dims = totalDims(actual);
   if (dims >= 0 && (int)object->VpiLoopVars()->size() > dims &&
       reportOnce(object, "too-many-indices"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_TOO_MANY_INDICES,
+    report(ErrorType::UHDM_TOO_MANY_INDICES,
                                    std::string(arr->VpiName()), object,
                                    nullptr);
 }
@@ -2970,7 +2970,7 @@ void UhdmLint::noteContDrivenVariable(const cont_assign* object) {
       first->VpiColumnNo() == object->VpiColumnNo())
     return;
   if (reportOnce(object, "var-drivers")) {
-    serializer_->GetErrorHandler()(ErrorType::UHDM_VARIABLE_MULTIPLE_DRIVERS,
+    report(ErrorType::UHDM_VARIABLE_MULTIPLE_DRIVERS,
                                    std::string(lhs->VpiName()), object,
                                    nullptr);
   }
@@ -3003,7 +3003,7 @@ void UhdmLint::reportContProcDrivenVariables() {
     if (procDrivenVars_.find(var) == procDrivenVars_.end()) continue;
     const cont_assign* ca = contDrivenVars_[var];
     if (reportOnce(ca, "var-drivers"))
-      serializer_->GetErrorHandler()(ErrorType::UHDM_VARIABLE_MULTIPLE_DRIVERS,
+      report(ErrorType::UHDM_VARIABLE_MULTIPLE_DRIVERS,
                                      std::string(var->VpiName()), ca, nullptr);
   }
   contDrivenVars_.clear();
@@ -3028,7 +3028,7 @@ void UhdmLint::checkPatternToScalar(const any* var, const any* rhs) {
       return;
   if (packedDimsOf(ownTypespec(var)) != 0) return;
   if (reportOnce(rhs, "pattern-scalar"))
-    serializer_->GetErrorHandler()(ErrorType::UHDM_PATTERN_TO_SCALAR,
+    report(ErrorType::UHDM_PATTERN_TO_SCALAR,
                                    std::string(var->VpiName()), rhs, nullptr);
 }
 
@@ -3200,7 +3200,7 @@ void UhdmLint::checkStreamFits(const any* lhs, const any* rhs,
   }
   if (sbits <= tbits || inClass(where) || !reportOnce(where, "stream-fit"))
     return;
-  serializer_->GetErrorHandler()(
+  report(
       ErrorType::UHDM_STREAM_TOO_WIDE,
       std::to_string(sbits) + " bits into " + std::to_string(tbits), rhs,
       nullptr);
@@ -3331,7 +3331,7 @@ void UhdmLint::checkEnumValue(const enum_typespec* target, const any* rhs,
     return;
   const std::string errMsg(target->VpiName().empty() ? "<anonymous>"
                                                      : target->VpiName());
-  serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
+  report(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
                                  errMsg, rhs, nullptr);
 }
 
@@ -3427,7 +3427,7 @@ void UhdmLint::checkEnumAssign(const any* lhs, const any* rhs, const any* where,
               .second) {
         const std::string errMsg(lt.ets->VpiName().empty() ? "<anonymous>"
                                                            : lt.ets->VpiName());
-        serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
+        report(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
                                        errMsg, rhs, nullptr);
         return;
       }
@@ -3443,7 +3443,7 @@ void UhdmLint::checkEnumAssign(const any* lhs, const any* rhs, const any* where,
                       where->VpiColumnNo())
              .second)
       return;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
+    report(ErrorType::UHDM_ENUM_ASSIGN_INCOMPATIBLE,
                                    std::string(t.ets->VpiName()), where,
                                    nullptr);
     return;
@@ -3530,7 +3530,7 @@ void UhdmLint::checkTfArgCount(const tf_call* call, const task_func* tf) {
   const std::string errMsg = std::string(call->VpiName()) + " (expected " +
                              std::to_string(nformals) + ", got " +
                              std::to_string(nargs) + ")";
-  serializer_->GetErrorHandler()(ErrorType::UHDM_TF_ARG_COUNT, errMsg, call,
+  report(ErrorType::UHDM_TF_ARG_COUNT, errMsg, call,
                                  nullptr);
 }
 
@@ -3561,7 +3561,7 @@ void UhdmLint::leaveTask_call(const task_call* object, vpiHandle handle) {
         break;
     }
     if (inExpr && object->Task() != nullptr && reportOnce(object, "taskexpr"))
-      serializer_->GetErrorHandler()(ErrorType::UHDM_TASK_CALLED_AS_FUNCTION,
+      report(ErrorType::UHDM_TASK_CALLED_AS_FUNCTION,
                                      std::string(object->VpiName()), object,
                                      nullptr);
   }
@@ -3663,6 +3663,21 @@ static bool usedAsValue(const any* ref) {
   return true;
 }
 
+bool UhdmLint::inVhdlUnit(const any* object) {
+  for (const any* p = object; p != nullptr; p = p->VpiParent()) {
+    if (const instance* inst = dynamic_cast<const instance*>(p))
+      return inst->VpiLanguage() == vpiVhdlLanguage;
+    if (p->UhdmType() == uhdmdesign) return false;
+  }
+  return false;
+}
+
+void UhdmLint::report(ErrorType type, const std::string& msg,
+                      const any* object1, const any* object2) {
+  if (inVhdlUnit(object1)) return;
+  serializer_->GetErrorHandler()(type, msg, object1, object2);
+}
+
 void UhdmLint::leaveDesign(const design* object, vpiHandle handle) {
   // Built-in scope names (`std::randomize`, `this.x`, `super.f()`).
   for (std::string_view builtin : {"std", "this", "super"})
@@ -3676,7 +3691,7 @@ void UhdmLint::leaveDesign(const design* object, vpiHandle handle) {
         !usedAsValue(use.firstRef))
       continue;
     if (elaboratedDefs_.find(use.ownerDef) == elaboratedDefs_.end()) continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_UNDECLARED_IDENTIFIER,
+    report(ErrorType::UHDM_UNDECLARED_IDENTIFIER,
                                    std::string(use.firstRef->VpiName()),
                                    use.firstRef, nullptr);
   }
@@ -3685,7 +3700,7 @@ void UhdmLint::leaveDesign(const design* object, vpiHandle handle) {
         scopeNames_.find(call->VpiName()) != scopeNames_.end())
       continue;
     if (elaboratedDefs_.find(ownerDef) == elaboratedDefs_.end()) continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_UNDEFINED_TASK_FUNC,
+    report(ErrorType::UHDM_UNDEFINED_TASK_FUNC,
                                    std::string(call->VpiName()), call, nullptr);
   }
   for (const auto& [ref, ownerDef] : unboundSelects_) {
@@ -3695,7 +3710,7 @@ void UhdmLint::leaveDesign(const design* object, vpiHandle handle) {
     if (ownerDef != "$unit" &&
         elaboratedDefs_.find(ownerDef) == elaboratedDefs_.end())
       continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_UNDECLARED_IDENTIFIER,
+    report(ErrorType::UHDM_UNDECLARED_IDENTIFIER,
                                    std::string(ref->VpiName()), ref, nullptr);
   }
   unboundSelects_.clear();
@@ -3709,7 +3724,7 @@ void UhdmLint::leaveDesign(const design* object, vpiHandle handle) {
                       ut->VpiLineNo(), ut->VpiColumnNo())
              .second)
       continue;
-    serializer_->GetErrorHandler()(ErrorType::UHDM_UNDEFINED_TYPE,
+    report(ErrorType::UHDM_UNDEFINED_TYPE,
                                    std::string(ut->VpiName()), ut, nullptr);
   }
   unresolvedArgTypes_.clear();
@@ -3861,7 +3876,7 @@ void UhdmLint::checkPatternCount(const operation* pattern) {
     return;
   const std::string errMsg = std::to_string(ops->size()) + " elements, " +
                              std::to_string(expected) + " required";
-  serializer_->GetErrorHandler()(ErrorType::UHDM_PATTERN_ELEMENT_COUNT, errMsg,
+  report(ErrorType::UHDM_PATTERN_ELEMENT_COUNT, errMsg,
                                  pattern, nullptr);
 }
 

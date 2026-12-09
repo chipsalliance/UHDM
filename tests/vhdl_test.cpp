@@ -28,6 +28,7 @@
 #include "test_util.h"
 #include "uhdm/ElaboratorListener.h"
 #include "uhdm/ExprEval.h"
+#include "uhdm/UhdmLint.h"
 #include "uhdm/UhdmListener.h"
 #include "uhdm/uhdm.h"
 #include "uhdm/vpi_visitor.h"
@@ -624,4 +625,47 @@ TEST(Vhdl, Serialization) {
   Serializer s2;
   const std::vector<vpiHandle> restored = s2.Restore(filename);
   EXPECT_EQ(orig, designs_to_string(restored));
+}
+
+// The lint implements SystemVerilog rules: a VHDL unit calling a library
+// subprogram whose package was not analyzed (rising_edge) is not an
+// undefined SystemVerilog function.
+static int undefinedCalls(int32_t language) {
+  std::unique_ptr<Serializer> s(new Serializer);
+  int count = 0;
+  s->SetErrorHandler([&count](ErrorType type, const std::string&, const any*,
+                              const any*) {
+    if (type == ErrorType::UHDM_UNDEFINED_TASK_FUNC) count++;
+  });
+  design* d = s->MakeDesign();
+  d->VpiName("d");
+  module_inst* m = s->MakeModule_inst();
+  m->VpiName("work@m");
+  m->VpiDefName("work@m");
+  m->VpiFullName("work@m");
+  m->VpiTop(true);
+  m->VpiTopModule(true);
+  m->VpiLanguage(language);
+  m->VpiParent(d);
+  d->TopModules(s->MakeModule_instVec());
+  d->TopModules()->push_back(m);
+  cont_assign* ca = s->MakeCont_assign();
+  ca->VpiParent(m);
+  m->Cont_assigns(s->MakeCont_assignVec());
+  m->Cont_assigns()->push_back(ca);
+  func_call* fc = s->MakeFunc_call();
+  fc->VpiName("rising_edge");
+  fc->VpiFile("f");
+  fc->VpiLineNo(1);
+  fc->VpiParent(ca);
+  ca->Rhs(fc);
+  std::vector<vpiHandle> designs{s->MakeUhdmHandle(uhdmdesign, d)};
+  UhdmLint lint(s.get(), d);
+  lint.listenDesigns(designs);
+  return count;
+}
+
+TEST(Vhdl, LintSkipsVhdlUnits) {
+  EXPECT_EQ(undefinedCalls(0), 1);  // SystemVerilog: reported
+  EXPECT_EQ(undefinedCalls(vpiVhdlLanguage), 0);
 }

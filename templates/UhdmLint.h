@@ -27,6 +27,7 @@
 #ifndef UHDM_LINT_H
 #define UHDM_LINT_H
 
+#include <uhdm/Serializer.h>
 #include <uhdm/VpiListener.h>
 
 #include <map>
@@ -42,6 +43,14 @@ class UhdmLint final : public VpiListener {
   UhdmLint(Serializer* serializer, design* des) : serializer_(serializer), design_(des) {}
 
  private:
+  // Reports a finding through the serializer's error handler.  The checks
+  // implement SystemVerilog rules, so a finding on an object of a VHDL design
+  // unit is dropped: VHDL has its own name resolution and library model (an
+  // IEEE subprogram is not declared in the design until its package is).
+  void report(ErrorType type, const std::string& msg, const any* object1,
+              const any* object2);
+  static bool inVhdlUnit(const any* object);
+
   void leaveBit_select(const bit_select* object, vpiHandle handle) override;
 
   void leaveFunction(const function* object, vpiHandle handle) override;
