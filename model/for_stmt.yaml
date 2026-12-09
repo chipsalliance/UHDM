@@ -56,4 +56,14 @@
     vpi: vpiStmt
     type: stmt
     card: 1
-    
+  # VHDL (docs/vhdl.md)
+  - class_ref: loop_var
+    name: loop var
+    vpi: vpiLoopVars
+    type: variables
+    card: 1
+  - group_ref: loop_range
+    name: loop range
+    vpi: vpiRange
+    type: expr_range_group
+    card: 1

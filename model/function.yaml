@@ -31,4 +31,9 @@
     vpi: vpiFuncType
     type: int32_t
     card: 1
-
+  # VHDL (docs/vhdl.md)
+  - property: pure
+    name: pure
+    vpi: vhpiIsPureP
+    type: bool
+    card: 1

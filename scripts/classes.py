@@ -236,6 +236,11 @@ def _get_DeepClone_implementation(model, models):
                     content.append( '  if (instance* inst = any_cast<instance*>(parent))')
                     content.append( '    clone->Instance(inst);')
 
+                elif method == 'Mode_view':
+                    # A VHDL mode view is a declaration, shared like a typespec.
+                    includes.add('mode_view')
+                    content.append(f'  if (auto obj = {method}()) clone->{method}((mode_view*) obj);')
+
                 elif method == 'Module_inst':
                     includes.add('module_inst')
                     content.append(f'  if (auto obj = {method}()) clone->{method}((module_inst*) obj);')
@@ -250,8 +255,9 @@ def _get_DeepClone_implementation(model, models):
             elif (classname == 'module_inst') and (method == 'Ref_modules'):
                 pass # No cloning
 
-            elif method == 'Typespecs':
-                # Don't deep clone
+            elif method in ['Typespecs', 'Mode_views', 'Comp_decls']:
+                # Don't deep clone: declarations (VHDL mode views and
+                # component declarations too) are shared by the clones.
                 content.append(f'  if (auto vec = {method}()) {{')
                 content.append(f'    auto clone_vec = context->m_serializer->Make{Cast}Vec();')
                 content.append(f'    clone->{method}(clone_vec);')

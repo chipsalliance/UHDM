@@ -37,4 +37,9 @@
     vpi: vpiFullName
     type: string
     card: 1
-
+  # VHDL (docs/vhdl.md)
+  - property: external_name
+    name: external name
+    vpi: vpiExternalName
+    type: bool
+    card: 1

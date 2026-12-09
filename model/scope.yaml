@@ -109,3 +109,14 @@
     vpi: vpiAttribute
     type: attribute
     card: any
+  # VHDL (docs/vhdl.md)
+  - obj_ref: comp_decls
+    name: comp decls
+    vpi: vpiCompDecl
+    type: comp_decl
+    card: any
+  - obj_ref: mode_views
+    name: mode views
+    vpi: vpiModeView
+    type: mode_view
+    card: any

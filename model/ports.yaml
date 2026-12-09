@@ -85,3 +85,14 @@
     vpi: vpiModule
     type: module_inst
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: mode
+    name: mode
+    vpi: vhpiModeP
+    type: int32_t
+    card: 1
+  - obj_ref: mode_view
+    name: mode view
+    vpi: vpiModeView
+    type: mode_view
+    card: 1

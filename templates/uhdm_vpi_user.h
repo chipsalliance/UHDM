@@ -80,4 +80,62 @@
 #define vpiGenCase          5016 // Handle to case-generate for folded (Non-elaborated) model
 #define vpiGenRegion        5017 // Handle to generate region for folded (Non-elaborated) model
 #define vpiImplements       5018 // Handles to the interface classes a class implements (or an interface class extends)
+
+// VHDL (IEEE 1076-2019), see docs/vhdl.md.  A VHDL object reuses the VPI
+// constant of the UHDM class it maps to, or the VHPI constant of vhpi_user.h
+// (vhpiIsPostponedP, vhpiModeP, ...).  Only what neither defines is here.
+
+// Properties
+#define vpiLanguage          6000 // int: language of a design unit or instance (values below)
+#define vpiArchitectureName  6001 // string: architecture of a VHDL design entity
+#define vpiObjectClass       6002 // int: class of a VHDL subprogram parameter (values below)
+#define vpiExternalName      6003 // bool: a hier_path that is a VHDL external name (2008)
+
+// Object types of the VHDL classes, also the relations to them.  Where VHPI
+// has the class, the value is its VHPI class kind (vhpi_user.h).
+#define vpiCompDecl          1023 // = vhpiCompDeclK: a component declaration
+#define vpiPhysicalTypespec  1078 // = vhpiPhysTypeDeclK: a physical type
+#define vpiAttributeName     1096 // = vhpiSimpAttrNameK: a predefined attribute name
+#define vpiWaveformElem      1113 // = vhpiWaveformElemK: a waveform element
+#define vpiModeView          6020 // a mode view declaration (2019; no VHPI class)
+
+// Relations
+#define vpiGenericSubprogram 6022 // a design unit's or subprogram's generic subprograms (2008)
+#define vpiGenericPackage    6023 // a design unit's or subprogram's generic packages (2008)
+#define vpiIndexTypespecs    6024 // the index type of each dimension of an array type
+#define vpiRejectTime        6026 // the pulse rejection limit of an inertial signal assignment
+#define vpiSensitivity       6027 // the signals a wait statement is sensitive to (`on`)
+#define vpiTimeout           6028 // the timeout of a wait statement (`for`)
+#define vpiChoice            6030 // the choices of an aggregate element (`a | b | c to d =>`)
+#define vpiPhysicalUnit      6031 // the units of a physical type
+
+// vpiLanguage values (0, the default, is SystemVerilog)
+#define vpiSystemVerilogLanguage 0
+#define vpiVhdlLanguage          1
+
+// vpiObjectClass values
+#define vpiConstantClass     1
+#define vpiSignalClass       2
+#define vpiVariableClass     3
+#define vpiFileClass         4
+
+// vpiCaseType value: VHDL matching case `case?` (2008), '-' matches anything
+#define vpiCaseMatching      6100
+
+// vpiOpType values for the VHDL operators that have no VPI operation type
+#define vpiVhdlModOp         6200 // mod: the sign of the divisor (rem is vpiModOp)
+#define vpiRolOp             6201 // rol
+#define vpiRorOp             6202 // ror
+#define vpiVhdlSlaOp         6203 // sla: fills with the rightmost bit
+#define vpiVhdlSraOp         6204 // sra: fills with the leftmost bit
+#define vpiBitNandOp         6205 // binary nand
+#define vpiBitNorOp          6206 // binary nor
+#define vpiAbsOp             6207 // abs
+#define vpiConditionOperatorOp 6208 // ?? (2008)
+#define vpiMatchEqOp         6209 // ?= (2008)
+#define vpiMatchNeqOp        6210 // ?/= (2008)
+#define vpiMatchLtOp         6211 // ?< (2008)
+#define vpiMatchLeOp         6212 // ?<= (2008)
+#define vpiMatchGtOp         6213 // ?> (2008)
+#define vpiMatchGeOp         6214 // ?>= (2008)
 #endif  // UHDM_VPI_USER_H

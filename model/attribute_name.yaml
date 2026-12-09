@@ -1,0 +1,46 @@
+# Copyright 2026 Alain Dargelas
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Universal Hardware Data Model (UHDM) "attribute_name" formal description
+# VHDL (IEEE 1076-2019), see docs/vhdl.md.  A predefined attribute name in an expression (VHPI simpAttrName and
+# paramAttrName): `x'length`, `t'high`, `clk'event`, `t'image(v)`.  vpiName is
+# the attribute designator, vhpiPredefAttrP the predefined attribute.
+
+- obj_def: attribute_name
+  - extends: expr
+  - property: type
+    name: vpiAttributeName
+    vpi: vpiType
+    type: uint32_t
+    card: 1
+  - property: name
+    name: name
+    vpi: vpiName
+    type: string
+    card: 1
+  - property: predef_attr
+    name: predef attr
+    vpi: vhpiPredefAttrP
+    type: int32_t
+    card: 1
+  - group_ref: prefix
+    name: prefix
+    vpi: vpiPrefix
+    type: expr_typespec_group
+    card: 1
+  - class_ref: arguments
+    name: arguments
+    vpi: vpiArgument
+    type: expr
+    card: any

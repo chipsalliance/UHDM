@@ -26,3 +26,9 @@
     vpi: vpiEnumConst
     type: enum_const
     card: any
+  # VHDL (docs/vhdl.md)
+  - obj_ref: resolution_func
+    name: resolution func
+    vpi: vpiFunction
+    type: function
+    card: 1

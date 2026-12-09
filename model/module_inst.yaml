@@ -152,3 +152,19 @@
     vpi: vpiEndLabel
     type: string
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: architecture_name
+    name: architecture name
+    vpi: vpiArchitectureName
+    type: string
+    card: 1
+  - property: comp_inst_kind
+    name: comp inst kind
+    vpi: vhpiCompInstKindP
+    type: int32_t
+    card: 1
+  - property: component_name
+    name: component name
+    vpi: vhpiCompNameP
+    type: string
+    card: 1

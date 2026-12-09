@@ -50,5 +50,15 @@
     name: resolution func
     vpi: vpiFunction
     type: function
-    card: 1    
-      
+    card: 1
+  # VHDL (docs/vhdl.md)
+  - property: unconstrained
+    name: unconstrained
+    vpi: vhpiIsUnconstrainedP
+    type: bool
+    card: 1
+  - class_ref: index_typespecs
+    name: index typespecs
+    vpi: vpiIndexTypespecs
+    type: ref_typespec
+    card: any

@@ -26,3 +26,9 @@
     type: function
     vpi: vpiFunction
     card: 1
+  # VHDL (docs/vhdl.md)
+  - property: is_operator
+    name: is operator
+    vpi: vhpiIsOperatorP
+    type: bool
+    card: 1
