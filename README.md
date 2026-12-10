@@ -52,7 +52,7 @@ for the construct-by-construct mapping and what is not supported yet).
 
  * An entity and its architecture are a `module_inst` (`vpiArchitectureName`, `vpiLibrary`, and `vpiLanguage` = `vpiVhdlLanguage`); a generic is a `parameter`, a process an `always`, a package a `package`, a function or procedure a `function` or `task`.
  * What SystemVerilog has no equivalent for is added to the existing objects, with the IEEE 1076 VHPI names (`include/vhpi_user.h`) where the standard has one: `vhpiIsUnconstrainedP` on an array type, `vhpiIsPureP` on a function, `vhpiIsSharedP` on a variable, `vhpiSigKindP` on a net, `vhpiModeP` on a port, `vhpiIsPostponedP` on a process, `vhpiIsTransportP` on an assignment, `vhpiLibLogicalNameP`, ...
- * A few objects exist for VHDL only: `attribute_name` (`x'length`, `x'range`), `physical_typespec`, `waveform_elem`, `comp_decl`, `mode_view`.
+ * A few objects exist for VHDL only: `attribute_name` (`x'length`, `x'range`), `physical_typespec`, `access_typespec`, `file_typespec`, `waveform_elem`, `comp_decl`, `mode_view`.
  * The serializer can append one database to another (`Serializer::RestoreAppend`), which is how Surelog restores a precompiled IEEE library into a design.
 
 The model additions are still moving while the Alpha matures; they only add to the existing objects, so SystemVerilog clients are not affected.

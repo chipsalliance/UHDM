@@ -94,7 +94,9 @@ in the model.
 | `std_logic_vector(7 downto 0)` and other one-dimensional arrays of an enumeration | `array_typespec` over the element `enum_typespec` (the compiler may lower `std_ulogic` arrays to `logic_typespec`) |
 | record (`recordTypeDecl`) | `struct_typespec`, `vpiPacked` false, members `typespec_member` |
 | subtype (`subtypeDecl`) | a typespec of the base kind with its constraint, `typedef_alias` to the base; `resolution_func` (NEW on `enum_typespec`) |
-| access / file / protected types | not modeled yet (not synthesizable) |
+| access type (`accessTypeDecl`) | NEW `access_typespec`: `elem_typespec` is the designated subtype; an object of the type is a `chandle_var` |
+| file type (`fileTypeDecl`) | NEW `file_typespec`: `elem_typespec` is the type of the values; a file object is a `chandle_var` |
+| protected types | not modeled yet (not synthesizable) |
 
 ### Concurrent statements
 
@@ -137,7 +139,9 @@ in the model.
 | function call, including an overloaded operator | `func_call`; `vhpiIsOperatorP` |
 | conditional expression (2019) | `operation` `vpiConditionOp` chain |
 | operators | VPI operation types; NEW for those SystemVerilog lacks: `mod` `rem`... see below |
-| literals | `constant`: integer, real, based (hex, octal, binary), bit string, string, physical (`vpiTimeConst` and others), `null` |
+| allocator `new t` / `new t'(v)` | `operation` NEW `vpiVhdlNewOp` with the designated subtype as its typespec; the operand, if any, is the initial value |
+| dereference `p.all` | `operation` NEW `vpiVhdlDerefOp` on the access value |
+| literals | `constant`: integer, real, based (hex, octal, binary), bit string, string, physical (`vpiTimeConst` and others); `null` is a `constant` of `vpiConstType` `vpiNullConst` |
 | character / enumeration literal | `ref_obj` to the `enum_const` |
 
 Operators SystemVerilog has no operation type for (all values in
