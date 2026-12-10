@@ -626,3 +626,47 @@ TEST(ExprReduceTest, StructReturningFunctionPatternFolds) {
   EXPECT_EQ(std::stoull(bits.substr(32, 32), nullptr, 2), 32u);
   EXPECT_EQ(std::stoull(bits.substr(64, 32), nullptr, 2), 1u);
 }
+
+// A function whose body is an empty block (VHDL `function f(...) return
+// integer is begin end;`) has a begin with no statement list.  evalFunc walked
+// `*st->Stmts()` and dereferenced the null list.  It must not crash.
+TEST(ExprReduceTest, FunctionWithEmptyBodyDoesNotCrash) {
+  Serializer s;
+  for (bool named : {false, true}) {
+    function* fn = s.MakeFunction();
+    fn->VpiName("one");
+    VectorOfio_decl* ios = s.MakeIo_declVec();
+    io_decl* io = s.MakeIo_decl();
+    io->VpiName("par1");
+    io->VpiDirection(vpiInput);
+    io->VpiParent(fn);
+    ios->push_back(io);
+    fn->Io_decls(ios);
+    int_var* ret = s.MakeInt_var();
+    ret->VpiName("one");
+    ref_typespec* rrt = s.MakeRef_typespec();
+    rrt->Actual_typespec(s.MakeInt_typespec());
+    rrt->VpiParent(ret);
+    ret->Typespec(rrt);
+    fn->Return(ret);
+    if (named) {
+      named_begin* body = s.MakeNamed_begin();
+      body->VpiParent(fn);
+      fn->Stmt(body);
+    } else {
+      begin* body = s.MakeBegin();
+      body->VpiParent(fn);
+      fn->Stmt(body);
+    }
+    module_inst* top = s.MakeModule_inst();
+    top->VpiName("top");
+    constant* arg = s.MakeConstant();
+    arg->VpiValue("UINT:3");
+    arg->VpiConstType(vpiUIntConst);
+    arg->VpiSize(32);
+    std::vector<any*> args = {arg};
+    ExprEval eval;
+    bool invalidValue = false;
+    eval.evalFunc(fn, &args, invalidValue, top, nullptr, /*muteError=*/true);
+  }
+}

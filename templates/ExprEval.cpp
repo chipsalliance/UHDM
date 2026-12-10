@@ -9184,6 +9184,8 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         begin *st = (begin *)the_stmt;
         bool continue_flag = false;
         bool break_flag = false;
+        // An empty body (VHDL `begin end`) has no statement list.
+        if (st->Stmts())
         for (auto stmt : *st->Stmts()) {
           evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
                    return_flag, modinst, stmt, vars, muteError);
@@ -9202,6 +9204,8 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         named_begin *st = (named_begin *)the_stmt;
         bool continue_flag = false;
         bool break_flag = false;
+        // An empty body (VHDL `begin end`) has no statement list.
+        if (st->Stmts())
         for (auto stmt : *st->Stmts()) {
           evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
                    return_flag, modinst, stmt, vars, muteError);
