@@ -93,7 +93,9 @@
 
 // Object types of the VHDL classes, also the relations to them.  Where VHPI
 // has the class, the value is its VHPI class kind (vhpi_user.h).
+#define vpiAccessTypespec    1001 // = vhpiAccessTypeDeclK: an access type
 #define vpiCompDecl          1023 // = vhpiCompDeclK: a component declaration
+#define vpiFileTypespec      1045 // = vhpiFileTypeDeclK: a file type
 #define vpiPhysicalTypespec  1078 // = vhpiPhysTypeDeclK: a physical type
 #define vpiAttributeName     1096 // = vhpiSimpAttrNameK: a predefined attribute name
 #define vpiWaveformElem      1113 // = vhpiWaveformElemK: a waveform element
@@ -138,4 +140,6 @@
 #define vpiMatchLeOp         6212 // ?<= (2008)
 #define vpiMatchGtOp         6213 // ?> (2008)
 #define vpiMatchGeOp         6214 // ?>= (2008)
+#define vpiVhdlNewOp         6215 // new: an allocator; the operand is the initial value, the typespec the designated subtype
+#define vpiVhdlDerefOp       6216 // .all: the object an access value designates
 #endif  // UHDM_VPI_USER_H

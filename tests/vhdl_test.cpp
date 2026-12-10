@@ -128,6 +128,8 @@ struct VhdlDesign {
   port* bus_port = nullptr;
   mode_view* view = nullptr;
   physical_typespec* distance = nullptr;
+  access_typespec* int_ptr = nullptr;
+  file_typespec* int_file = nullptr;
   comp_decl* sub_comp = nullptr;
   module_inst* u1 = nullptr;
 };
@@ -195,6 +197,14 @@ VhdlDesign BuildVhdlDesign(Serializer* s) {
   bus_rec->VpiName("bus_rec");
   bus_rec->VpiPacked(false);
 
+  // type int_ptr is access natural;  type int_file is file of natural;
+  r.int_ptr = s->MakeAccess_typespec();
+  r.int_ptr->VpiName("int_ptr");
+  r.int_ptr->Elem_typespec(RefTs(s, natural));
+  r.int_file = s->MakeFile_typespec();
+  r.int_file->VpiName("int_file");
+  r.int_file->Elem_typespec(RefTs(s, natural));
+
   r.distance = s->MakePhysical_typespec();
   r.distance->VpiName("distance");
   range* drange = s->MakeRange();
@@ -214,7 +224,7 @@ VhdlDesign BuildVhdlDesign(Serializer* s) {
   VectorOftypespec* typespecs = s->MakeTypespecVec();
   for (typespec* ts :
        std::vector<typespec*>{std_ulogic, std_logic, slv, natural, bus_rec,
-                              r.distance}) {
+                              r.distance, r.int_ptr, r.int_file}) {
     ts->VpiParent(m);
     typespecs->push_back(ts);
   }
@@ -562,7 +572,8 @@ TEST(Vhdl, Visitor) {
   VhdlDesign r = BuildVhdlDesign(&s);
   const std::string dump = designs_to_string({r.design_h});
   for (std::string_view expected :
-       {"\\_physical_typespec", "\\_mode_view", "\\_comp_decl",
+       {"\\_access_typespec", "\\_file_typespec", "\\_physical_typespec",
+        "\\_mode_view", "\\_comp_decl",
         "\\_attribute_name", "\\_waveform_elem", "vpiArchitectureName:rtl",
         "vpiLanguage:1", "vhpiIsPostponedP:1", "vhpiIsTransportP:1",
         "vhpiIsUnconstrainedP:1", "vhpiIsSharedP:1", "vhpiIsDeferredP:1",
@@ -578,7 +589,9 @@ TEST(Vhdl, Listener) {
   Serializer s;
   VhdlDesign r = BuildVhdlDesign(&s);
   struct Counter : public UhdmListener {
-    std::set<const any*> physical, view, comp, attr, wave;
+    std::set<const any*> physical, view, comp, attr, wave, access, file;
+    void enterAccess_typespec(const access_typespec* o) override { access.insert(o); }
+    void enterFile_typespec(const file_typespec* o) override { file.insert(o); }
     void enterPhysical_typespec(const physical_typespec* o) override { physical.insert(o); }
     void enterMode_view(const mode_view* o) override { view.insert(o); }
     void enterComp_decl(const comp_decl* o) override { comp.insert(o); }
@@ -587,6 +600,8 @@ TEST(Vhdl, Listener) {
   } counter;
   counter.listenDesign(r.d);
   EXPECT_EQ(counter.physical.size(), 1);
+  EXPECT_EQ(counter.access.size(), 1);
+  EXPECT_EQ(counter.file.size(), 1);
   EXPECT_EQ(counter.view.size(), 1);
   EXPECT_EQ(counter.comp.size(), 1);
   EXPECT_EQ(counter.attr.size(), 2);
