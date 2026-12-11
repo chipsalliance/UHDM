@@ -34,6 +34,7 @@
 #include <bitset>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -44,6 +45,10 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+
+#if !defined(_WIN32)
+#include <sys/resource.h>
+#endif
 
 namespace UHDM {
 
@@ -4682,6 +4687,28 @@ static bool wildcardBinaryImage(const constant *c, std::string &out) {
   return true;
 }
 
+// The stack a reduction may take, from its outermost reduceExpr: 4 MB, or
+// half the thread's stack when that is smaller.  The depth bound below
+// counts levels, but a level's frames are many times larger in an
+// unoptimised build: a VHDL recursion that never ends (`deep(n + 1)`) took
+// 1-2 MB to reach the bound in a release build and overflowed the 8 MB
+// stack of a clang debug one (Surelog #4495).  A fixed budget gives the
+// same results on every platform of a release build.
+static size_t reduceStackBudget() {
+  size_t budget = size_t{4} << 20;
+#if !defined(_WIN32)
+  struct rlimit rl {};
+  if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY)
+    budget = std::min(budget, static_cast<size_t>(rl.rlim_cur) / 2);
+#endif
+  return budget;
+}
+
+static uintptr_t stackHere() {
+  char probe = 0;
+  return reinterpret_cast<uintptr_t>(&probe);
+}
+
 expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                            const any *inst, const any *pexpr, bool muteError) {
   if (!result) return nullptr;
@@ -4695,6 +4722,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     explicit DepthGuard(int32_t &dd) : d(dd) { ++d; }
     ~DepthGuard() { --d; }
   } depthGuard(reduceDepth);
+  static const size_t stackBudget = reduceStackBudget();
+  static thread_local uintptr_t stackBase = 0;
+  if (reduceDepth == 1) stackBase = stackHere();
   // The DECLARED range of a selected vector parameter (`localparam [5:15] p`,
   // `[15:5] q`): the part-select folds below index the folded value's bits
   // from the LSB, which is right only for `[N-1:0]`.  `lsbOf(i)` maps a
@@ -4762,7 +4792,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     dr.width = (l > r ? l - r : r - l) + 1;
     return dr;
   };
-  if (reduceDepth > 1024) {
+  const uintptr_t here = stackHere();
+  const uintptr_t stackUsed =
+      stackBase > here ? stackBase - here : here - stackBase;
+  if (reduceDepth > 1024 || stackUsed > stackBudget) {
     invalidValue = true;
     return nullptr;
   }
