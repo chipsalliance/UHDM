@@ -1205,6 +1205,8 @@ static bool pathViaHandle(const VectorOfany* elems) {
       rt = m->Typespec();
     else if (const expr* x = any_cast<const expr*>(actual))
       rt = x->Typespec();
+    else if (const io_decl* io = any_cast<const io_decl*>(actual))
+      rt = io->Typespec();  // a subprogram parameter of an access type
     for (int depth = 0; rt && depth < 8; depth++) {
       const typespec* ts = rt->Actual_typespec();
       if (ts == nullptr) break;
