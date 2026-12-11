@@ -37,7 +37,10 @@
   #include <unistd.h>
 #endif
 
+#include <cstdlib>
 #include <iostream>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -102,27 +105,82 @@ class StdOutputStream final : public kj::OutputStream {
 };
 }  // namespace
 
+namespace {
+// Grow the message in fixed 128 MB segments.  The default strategy makes
+// each new segment as large as everything allocated so far, so a large
+// design can hold up to twice the message size in memory at the end of
+// the build.  128 MB segments keep the overshoot to one segment, and a
+// multi-GB model stays far below the 512 segments a reader accepts.
+constexpr uint32_t kSegmentWords = 16u * 1024u * 1024u;
+
+// The first segment of a Save, allocated once per process and reused: a
+// process that saves many models (Surelog -batch) otherwise maps a fresh
+// 128 MB segment for each and faults every page of the message back in,
+// zeroed by the kernel.  MallocMessageBuilder zeroes the words it used of a
+// segment it was given when it is destroyed, which is what makes the
+// segment reusable.  It is as large as the one allocated before, so the
+// message is laid out, and written, the same.  One Save at a time uses it;
+// a Save running meanwhile in another thread allocates its own.
+class ReusedFirstSegment final {
+ public:
+  kj::ArrayPtr<::capnp::word> acquire() {
+    if (!m_mutex.try_lock()) return nullptr;
+    if (m_words == nullptr) {
+      m_words = static_cast<::capnp::word*>(
+          calloc(kSegmentWords, sizeof(::capnp::word)));
+      if (m_words == nullptr) {
+        m_mutex.unlock();
+        return nullptr;
+      }
+    }
+    return kj::arrayPtr(m_words, kSegmentWords);
+  }
+  void release() { m_mutex.unlock(); }
+
+ private:
+  std::mutex m_mutex;
+  ::capnp::word* m_words = nullptr;  // Never freed: kept for the next Save.
+};
+
+ReusedFirstSegment& reusedFirstSegment() {
+  static ReusedFirstSegment* const segment = new ReusedFirstSegment();
+  return *segment;
+}
+
+class SaveMessage final {
+ public:
+  SaveMessage() : m_segment(reusedFirstSegment().acquire()) {
+    if (m_segment.size() != 0)
+      m_message.emplace(m_segment, ::capnp::AllocationStrategy::FIXED_SIZE);
+    else
+      m_message.emplace(kSegmentWords, ::capnp::AllocationStrategy::FIXED_SIZE);
+  }
+  ~SaveMessage() {
+    m_message.reset();  // Zeroes what it used of the reused segment.
+    if (m_segment.size() != 0) reusedFirstSegment().release();
+  }
+  ::capnp::MallocMessageBuilder& get() { return *m_message; }
+
+ private:
+  kj::ArrayPtr<::capnp::word> m_segment;
+  std::optional<::capnp::MallocMessageBuilder> m_message;
+};
+}  // namespace
+
 void Serializer::Save(const std::string& filepath) {
   const std::string file = filepath;
-  // Grow the message in fixed 128 MB segments.  The default strategy makes
-  // each new segment as large as everything allocated so far, so a large
-  // design can hold up to twice the message size in memory at the end of
-  // the build.  128 MB segments keep the overshoot to one segment, and a
-  // multi-GB model stays far below the 512 segments a reader accepts.
-  ::capnp::MallocMessageBuilder message(
-      16u * 1024u * 1024u, ::capnp::AllocationStrategy::FIXED_SIZE);
-  BuildMessage(message);
+  SaveMessage message;
+  BuildMessage(message.get());
   const int32_t fileid = open(file.c_str(), O_CREAT | O_WRONLY | O_BINARY, S_IRWXU);
-  writePackedMessageToFd(fileid, message);
+  writePackedMessageToFd(fileid, message.get());
   close(fileid);
 }
 
 void Serializer::Save(std::ostream& strm) {
-  ::capnp::MallocMessageBuilder message(
-      16u * 1024u * 1024u, ::capnp::AllocationStrategy::FIXED_SIZE);
-  BuildMessage(message);
+  SaveMessage message;
+  BuildMessage(message.get());
   StdOutputStream out(strm);
-  ::capnp::writePackedMessage(out, message);
+  ::capnp::writePackedMessage(out, message.get());
   strm.flush();
 }
 
@@ -133,8 +191,13 @@ void Serializer::BuildMessage(::capnp::MessageBuilder& message) {
   // (5 GB of a 9 GB heap on BlackParrot bp_unicore_tile).  The message
   // below is allocated in large blocks that cannot reuse it, so hand the
   // free pages back to the OS first: it cuts the resident peak of the
-  // save by the same amount.
-  malloc_trim(0);
+  // save by the same amount.  Only for a large model: the heap of a small
+  // one holds little to give back, and a process that saves many small
+  // models (Surelog -batch) would fault its heap back in for each.  The
+  // number of objects made is the measure: asking the allocator (mallinfo2)
+  // walks every free chunk, and costs more than the trim saves.
+  constexpr uint32_t kTrimObjects = 2u * 1024u * 1024u;
+  if (m_objId >= kTrimObjects) malloc_trim(0);
 #endif
 
   uint32_t index = 0;
