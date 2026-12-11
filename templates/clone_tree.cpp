@@ -1189,6 +1189,34 @@ any* bindClassTypespec(class_typespec* ctps, any* current,
   return previous;
 }
 
+// A VHDL path that goes through an access value (`ptr.field`,
+// `ptr(i).field`, `rec.ptr.field`) designates an object that only exists
+// once it is allocated: there is nothing to bind its tail to.
+static bool pathViaHandle(const VectorOfany* elems) {
+  if (elems == nullptr) return false;
+  for (const any* e : *elems) {
+    const any* actual = nullptr;
+    if (const ref_obj* r = any_cast<const ref_obj*>(e))
+      actual = r->Actual_group();
+    if (actual == nullptr) continue;
+    if (actual->UhdmType() == UHDM_OBJECT_TYPE::uhdmchandle_var) return true;
+    const ref_typespec* rt = nullptr;
+    if (const typespec_member* m = any_cast<const typespec_member*>(actual))
+      rt = m->Typespec();
+    else if (const expr* x = any_cast<const expr*>(actual))
+      rt = x->Typespec();
+    for (int depth = 0; rt && depth < 8; depth++) {
+      const typespec* ts = rt->Actual_typespec();
+      if (ts == nullptr) break;
+      if (ts->UhdmType() == UHDM_OBJECT_TYPE::uhdmaccess_typespec) return true;
+      // An array of access values, indexed.
+      const array_typespec* at = any_cast<const array_typespec*>(ts);
+      rt = at ? at->Elem_typespec() : nullptr;
+    }
+  }
+  return false;
+}
+
 hier_path* hier_path::DeepClone(BaseClass* parent,
                                 CloneContext* context) const {
   ElaboratorContext* const elaboratorContext =
@@ -2644,7 +2672,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               if ((!elaboratorContext->m_elaborator.muteErrors()) &&
                   (!elaboratorContext->m_elaborator.isInUhdmAllIterator())) {
                 const std::string errMsg(VpiName());
-                context->m_serializer->GetErrorHandler()(
+                if (!pathViaHandle(clone_vec))
+                  context->m_serializer->GetErrorHandler()(
                     ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this,
                     nullptr);
               }
@@ -2671,7 +2700,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 if (inWith) break;
               }
               const std::string errMsg(VpiName());
-              context->m_serializer->GetErrorHandler()(
+              if (!pathViaHandle(clone_vec))
+                context->m_serializer->GetErrorHandler()(
                   ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this, nullptr);
             }
           }
@@ -2751,7 +2781,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               !elaboratorContext->m_elaborator.muteErrors() &&
               !elaboratorContext->m_elaborator.isInUhdmAllIterator()) {
             const std::string errMsg(VpiName());
-            context->m_serializer->GetErrorHandler()(
+            if (!pathViaHandle(clone_vec))
+              context->m_serializer->GetErrorHandler()(
                 ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this, nullptr);
           }
         } else if (previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmparameter) {
