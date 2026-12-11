@@ -1046,6 +1046,16 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
     if (op->VpiOpType() != vpiAssignmentPatternOp) {
       return result;
     }
+    // A pattern of an unpacked array (of its own type, or of the one it is
+    // flattened against): its `default:` is the value of every ELEMENT, not
+    // of every member of the element's struct (VHDL `(others => (a => x,
+    // b => y))`, OSVVM CoveragePkg NULL_BIN).
+    bool arrayPattern = tps->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_typespec;
+    if (const ref_typespec *rt = op->Typespec()) {
+      if (const typespec *ots = rt->Actual_typespec()) {
+        arrayPattern = ots->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_typespec;
+      }
+    }
     if (tps->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_typespec) {
       array_typespec *atps = (array_typespec *)tps;
       if (const ref_typespec *rt = atps->Elem_typespec()) {
@@ -1092,6 +1102,7 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
           if (opi->VpiOpType() == vpiAssignmentPatternOp) {
             op = opi;
             orig = op->Operands();
+            arrayPattern = false;
             break;
           }
         }
@@ -1121,6 +1132,9 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
         }
         bool found = false;
         if (tname == "default") {
+          if (arrayPattern) {
+            return result;
+          }
           defaultOp = oper;
           found = true;
         }
