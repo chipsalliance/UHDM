@@ -355,6 +355,24 @@ static bool isRealOrTimeTypespec(const any* object) {
   }
 }
 
+// The names an expression reads.
+static void readNames(const any* e, std::set<std::string_view>& out) {
+  if (e == nullptr) return;
+  if (const ref_obj* r = any_cast<const ref_obj*>(e)) {
+    out.insert(r->VpiName());
+  } else if (const operation* op = any_cast<const operation*>(e)) {
+    if (op->Operands())
+      for (const any* o : *op->Operands()) readNames(o, out);
+  } else if (const bit_select* b = any_cast<const bit_select*>(e)) {
+    out.insert(b->VpiName());
+  } else if (const part_select* ps = any_cast<const part_select*>(e)) {
+    out.insert(ps->VpiName());
+  } else if (const func_call* f = any_cast<const func_call*>(e)) {
+    if (f->Tf_call_args())
+      for (const any* a : *f->Tf_call_args()) readNames(a, out);
+  }
+}
+
 // A port's net stays: the interface of the design unit is not ours to drop.
 static bool isPortNet(const any* object) {
   const module_inst* m = any_cast<const module_inst*>(object->VpiParent());
@@ -400,6 +418,22 @@ void SynthSubset::leaveVhdl(const any* object) {
     case uhdmref_obj:
       vhdlRefs_.push_back(static_cast<const ref_obj*>(object));
       return;
+    case uhdmcont_assign: {
+      // clk <= not clk after 5 ns: a delayed assignment reading its own
+      // target is an oscillator, which synthesis cannot build.
+      const cont_assign* ca = static_cast<const cont_assign*>(object);
+      if (ca->Delay() == nullptr || ca->Lhs() == nullptr) return;
+      std::set<std::string_view> lhs, rhs;
+      readNames(ca->Lhs(), lhs);
+      readNames(ca->Rhs(), rhs);
+      for (std::string_view n : lhs) {
+        if (rhs.count(n) == 0) continue;
+        if (vhdlDroppedAssigns_.insert(ca).second)
+          reportDropped(ca, "delayed self-assignment of " + std::string(n));
+        return;
+      }
+      return;
+    }
     case uhdmsys_func_call:
     case uhdmsys_task_call:
       if (nonSynthSysCalls_.find(object->VpiName()) != nonSynthSysCalls_.end())
