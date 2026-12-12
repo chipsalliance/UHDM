@@ -99,6 +99,8 @@ class SynthSubset final : public VpiListener {
   void dropVhdlStmt(const any* object, const std::string& why);
   void reportDropped(const any* object, const std::string& why);
   void filterVhdl();
+  void leaveDesign(const design* object, vpiHandle handle) override;
+  std::set<const any*> vhdlDeclsReported_;
   std::map<const any*, bool> vhdlUnit_;
   std::set<const any*> vhdlDecls_;
   std::vector<const any*> vhdlDeclOrder_;

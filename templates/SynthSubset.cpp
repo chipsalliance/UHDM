@@ -427,7 +427,7 @@ void SynthSubset::leaveVhdl(const any* object) {
 void SynthSubset::reportDropped(const any* object, const std::string& why) {
   if (!reportErrors_ || object->VpiFile().empty()) return;
   serializer_->GetErrorHandler()(ErrorType::UHDM_NON_SYNTHESIZABLE,
-                                 why + " (dropped)", object, nullptr);
+                                 why, object, nullptr);
 }
 
 // Drops the innermost statement (or concurrent assignment) holding object; a
@@ -511,8 +511,11 @@ static void eraseDropped(std::vector<T*>* vec, const std::set<const any*>& s) {
              vec->end());
 }
 
-void SynthSubset::filterVhdl() {
+// The declarations and the statements that use them are known once the
+// whole design has been listened to.
+void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
   for (const any* d : vhdlDeclOrder_) {
+    if (!vhdlDeclsReported_.insert(d).second) continue;
     const char* what = d->UhdmType() == uhdmchandle_var ? "file or access object "
                        : d->UhdmType() == uhdmclass_var ? "shared variable "
                                                          : "real or time object ";
@@ -525,6 +528,9 @@ void SynthSubset::filterVhdl() {
       dropVhdlStmt(r, "now");
     }
   }
+}
+
+void SynthSubset::filterVhdl() {
   // A statement inside a dropped one is gone with it.
   for (const any* st : vhdlDroppedStmts_) {
     any* p = const_cast<any*>(st->VpiParent());
