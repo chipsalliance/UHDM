@@ -30,6 +30,9 @@
 #include <uhdm/VpiListener.h>
 
 #include <iostream>
+#include <map>
+#include <set>
+#include <string>
 #include <sstream>
 #include <vector>
 #include <utility>
@@ -38,8 +41,18 @@ namespace UHDM {
 class Serializer;
 class SynthSubset final : public VpiListener {
  public:
+  // synligCompat (the default, for Synlig): also rewrite the model around
+  // Yosys / Synlig limitations, report assertions as non-synthesizable unless
+  // allowFormal, drop $display / $error / $finish from initial blocks, and
+  // replace a removed statement with a $display stub.
+  // !synligCompat (Surelog's -synth): report and remove the non-synthesizable
+  // constructs only.  Assertions (assert, assume, cover, restrict, properties,
+  // sequences, sampled value functions) and the display and severity tasks
+  // ($display, $write, $info, $warning, $error, $fatal, $finish) are kept
+  // everywhere, and the model is not rewritten.
   SynthSubset(Serializer* serializer,
-              std::set<const any*>& nonSynthesizableObjects, design* des, bool reportErrors, bool allowFormal);
+              std::set<const any*>& nonSynthesizableObjects, design* des,
+              bool reportErrors, bool allowFormal, bool synligCompat = true);
   ~SynthSubset() override = default;
   void filterNonSynthesizable();
   void report(std::ostream& out);
@@ -87,6 +100,29 @@ class SynthSubset final : public VpiListener {
   void removeFromVector(VectorOfany* vec, const any* object);
   void removeFromStmt(any* parent, const any* object);
   sys_func_call* makeStubDisplayStmt(const any* object);
+  // The statement a removed one leaves behind: the Synlig $display stub, or
+  // an empty begin.
+  any* makeRemovedStmt(const any* object);
+  void scheduleRemoval(const any* object);
+
+  // VHDL (!synligCompat_): what synthesis does not model is dropped -- a
+  // process with a timed or bare wait, a file, access or real / time object,
+  // and any statement or concurrent assignment that uses one, `now` or a
+  // non-synthesizable system call.  Collected while listening, applied by
+  // filterNonSynthesizable().
+  bool inVhdlDesignUnit(const any* object);
+  void leaveVhdl(const any* object);
+  void dropVhdlStmt(const any* object, const std::string& why);
+  void reportDropped(const any* object, const std::string& why);
+  void filterVhdl();
+  std::map<const any*, bool> vhdlUnit_;
+  std::set<const any*> vhdlDecls_;
+  std::vector<const any*> vhdlDeclOrder_;
+  std::vector<const ref_obj*> vhdlRefs_;
+  std::vector<const any*> vhdlScopes_;
+  std::set<const any*> vhdlDroppedProcesses_;
+  std::set<const any*> vhdlDroppedAssigns_;
+  std::set<const any*> vhdlDroppedStmts_;
 
   Serializer* serializer_ = nullptr;
   std::set<const any*>& nonSynthesizableObjects_;
@@ -94,6 +130,7 @@ class SynthSubset final : public VpiListener {
   design* design_;
   bool reportErrors_;
   bool allowFormal_;
+  bool synligCompat_;
   std::vector<std::pair<VectorOfany*, const any*>> m_scheduledFilteredObjectsInVector;
   std::vector<std::pair<any*, const any*>> m_scheduledFilteredObjectsInStmt;
 };

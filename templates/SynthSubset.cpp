@@ -24,6 +24,8 @@
  * Created on Feb 16, 2022, 9:03 PM
  */
 #include <string.h>
+
+#include <algorithm>
 #include <uhdm/SynthSubset.h>
 #include <uhdm/ExprEval.h>
 #include <uhdm/ElaboratorListener.h>
@@ -37,12 +39,14 @@ namespace UHDM {
 SynthSubset::SynthSubset(Serializer* serializer,
                          std::set<const any*>& nonSynthesizableObjects,
                          design* des,
-                         bool reportErrors, bool allowFormal)
+                         bool reportErrors, bool allowFormal,
+                         bool synligCompat)
     : serializer_(serializer),
       nonSynthesizableObjects_(nonSynthesizableObjects),
       design_(des),
       reportErrors_(reportErrors),
-      allowFormal_(allowFormal) {
+      allowFormal_(allowFormal || !synligCompat),
+      synligCompat_(synligCompat) {
   constexpr std::string_view kDollar("$");
   for (auto s :
        {// "display",
@@ -89,6 +93,14 @@ SynthSubset::SynthSubset(Serializer* serializer,
         "value$plusargs"}) {
     nonSynthSysCalls_.emplace(std::move(std::string(kDollar).append(s)));
   }
+  if (!synligCompat_) {
+    // Display, severity and assertion system functions are kept.
+    for (auto s : {"write", "writeb", "writeo", "writeh", "displayb", "displayo",
+                   "displayh", "info", "past", "rose", "fell", "stable",
+                   "sampled", "onehot", "isunknown", "countones"}) {
+      nonSynthSysCalls_.erase(std::string(kDollar).append(s));
+    }
+  }
 }
 
 void SynthSubset::report(std::ostream& out) {
@@ -111,7 +123,10 @@ void SynthSubset::reportError(const any* object) {
   if (tmp) object = tmp;
   if (reportErrors_ && !reportedParent(object)) {
     if (!object->VpiFile().empty()) {
-      const std::string errMsg(object->VpiName());
+      // Name the construct when it has no name of its own.
+      const std::string errMsg(object->VpiName().empty()
+                                   ? UhdmName(object->UhdmType())
+                                   : std::string(object->VpiName()));
       serializer_->GetErrorHandler()(ErrorType::UHDM_NON_SYNTHESIZABLE, errMsg,
                                      object, nullptr);
     }
@@ -120,6 +135,10 @@ void SynthSubset::reportError(const any* object) {
 }
 
 void SynthSubset::leaveAny(const any* object, vpiHandle handle) {
+  if (!synligCompat_ && inVhdlDesignUnit(object)) {
+    leaveVhdl(object);
+    return;
+  }
   switch (object->UhdmType()) {
     case UHDM_OBJECT_TYPE::uhdmfinal_stmt:
     case UHDM_OBJECT_TYPE::uhdmdelay_control:
@@ -145,6 +164,9 @@ void SynthSubset::leaveAny(const any* object, vpiHandle handle) {
     case UHDM_OBJECT_TYPE::uhdmcase_property:
     case UHDM_OBJECT_TYPE::uhdmmulticlock_sequence_expr:
     case UHDM_OBJECT_TYPE::uhdmclocked_seq:
+      // Properties and sequences: assertions are kept by -synth.
+      if (synligCompat_) reportError(object);
+      break;
     case UHDM_OBJECT_TYPE::uhdmreal_var:
     case UHDM_OBJECT_TYPE::uhdmtime_var:
     case UHDM_OBJECT_TYPE::uhdmchandle_var:
@@ -209,6 +231,7 @@ void SynthSubset::leaveAny(const any* object, vpiHandle handle) {
 }
 
 void SynthSubset::leaveTask(const task* topobject, vpiHandle handle) {
+  if (!synligCompat_ && inVhdlDesignUnit(topobject)) return;  // leaveVhdl
   // Give specific error for non-synthesizable tasks
   std::function<void(const any*, const any*)> inst_visit =
       [&inst_visit, this](const any* stmt, const any* top) {
@@ -255,9 +278,11 @@ void SynthSubset::leaveTask(const task* topobject, vpiHandle handle) {
 
 void SynthSubset::leaveSys_task_call(const sys_task_call* object,
                                      vpiHandle handle) {
+  if (!synligCompat_ && inVhdlDesignUnit(object)) return;  // leaveVhdl
   const std::string_view name = object->VpiName();
   if (nonSynthSysCalls_.find(name) != nonSynthSysCalls_.end()) {
     reportError(object);
+    if (!synligCompat_) scheduleRemoval(object);
   }
 }
 
@@ -274,6 +299,18 @@ sys_func_call* SynthSubset::makeStubDisplayStmt(const any* object) {
   arguments->push_back(c);
   display->Tf_call_args(arguments);
   return display;
+}
+
+any* SynthSubset::makeRemovedStmt(const any* object) {
+  if (synligCompat_) return makeStubDisplayStmt(object);
+  begin* b = serializer_->MakeBegin();
+  b->VpiParent(const_cast<any*>(object->VpiParent()));
+  b->VpiFile(object->VpiFile());
+  b->VpiLineNo(object->VpiLineNo());
+  b->VpiColumnNo(object->VpiColumnNo());
+  b->VpiEndLineNo(object->VpiEndLineNo());
+  b->VpiEndColumnNo(object->VpiEndColumnNo());
+  return b;
 }
 
 bool objectIsInitialBlock(const any* object) {
@@ -294,7 +331,7 @@ void SynthSubset::removeFromVector(VectorOfany* vec, const any* object) {
   for (auto s : *vec) {
     if (s == object) {
       vec->erase(itr);
-      if (vec->empty()) {
+      if (vec->empty() && synligCompat_) {
         const std::string_view name = object->VpiName();
         if (name == "$error" || name == "$finish" || name == "$display") {
           bool inInitialBLock = objectIsInitialBlock(object);
@@ -313,20 +350,22 @@ void SynthSubset::removeFromVector(VectorOfany* vec, const any* object) {
 void SynthSubset::removeFromStmt(any* parent, const any* object) {
   if (parent->UhdmType() == uhdmfor_stmt) {
     for_stmt* st = (for_stmt*) parent;
-    st->VpiStmt(makeStubDisplayStmt(object));
+    st->VpiStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdmif_stmt) {
     if_stmt* st = (if_stmt*) parent;
-    st->VpiStmt(makeStubDisplayStmt(object));
+    st->VpiStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdmif_else) {
     if_else* st = (if_else*) parent;
     if (st->VpiStmt() && (st->VpiStmt() == object))
-      st->VpiStmt(makeStubDisplayStmt(object));
+      st->VpiStmt(makeRemovedStmt(object));
     else if (st->VpiElseStmt() && (st->VpiElseStmt() == object))
-      st->VpiElseStmt(makeStubDisplayStmt(object)); 
+      st->VpiElseStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdminitial) {
     initial* st = (initial*) parent;
     const std::string_view name = object->VpiName();
-    if (name == "$error" || name == "$finish") {
+    if (!synligCompat_) {
+      st->Stmt(makeRemovedStmt(object));
+    } else if (name == "$error" || name == "$finish") {
       st->Stmt(makeStubDisplayStmt(object));
     } else if (name == "$display") {
       // No better alternative than to keep the statement
@@ -336,7 +375,272 @@ void SynthSubset::removeFromStmt(any* parent, const any* object) {
   } 
 }
 
+// ---------------------------------------------------------------- VHDL
+
+// True for an object of a VHDL design unit that is not one of the IEEE / STD
+// libraries (their bodies are reached through calls, never synthesized).
+bool SynthSubset::inVhdlDesignUnit(const any* object) {
+  for (const any* p = object; p != nullptr; p = p->VpiParent()) {
+    if (const instance* inst = dynamic_cast<const instance*>(p)) {
+      auto [it, inserted] = vhdlUnit_.emplace(inst, false);
+      if (inserted) {
+        std::string_view name = inst->VpiDefName();
+        if (name.empty()) name = inst->VpiName();
+        it->second = inst->VpiLanguage() == vpiVhdlLanguage &&
+                     name.rfind("ieee@", 0) != 0 && name.rfind("std@", 0) != 0;
+      }
+      return it->second;
+    }
+    if (p->UhdmType() == uhdmdesign) return false;
+  }
+  return false;
+}
+
+static bool isRealOrTimeTypespec(const any* object) {
+  const expr* e = dynamic_cast<const expr*>(object);
+  if (e == nullptr || e->Typespec() == nullptr) return false;
+  const typespec* ts = e->Typespec()->Actual_typespec();
+  if (ts == nullptr) return false;
+  switch (ts->UhdmType()) {
+    case uhdmreal_typespec:
+    case uhdmshort_real_typespec:
+    case uhdmtime_typespec:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// A port's net stays: the interface of the design unit is not ours to drop.
+static bool isPortNet(const any* object) {
+  const module_inst* m = any_cast<const module_inst*>(object->VpiParent());
+  if (m == nullptr || m->Ports() == nullptr) return false;
+  for (const port* p : *m->Ports())
+    if (p->VpiName() == object->VpiName()) return true;
+  return false;
+}
+
+void SynthSubset::leaveVhdl(const any* object) {
+  switch (object->UhdmType()) {
+    case uhdmmodule_inst:
+    case uhdmgen_scope:
+    case uhdmbegin:
+    case uhdmnamed_begin:
+    case uhdmtask:
+    case uhdmfunction:
+    case uhdmpackage:
+      vhdlScopes_.push_back(object);
+      return;
+    case uhdmclass_var:    // a shared variable of a protected type
+    case uhdmchandle_var:  // a file or an access (line) object
+    case uhdmreal_var:
+    case uhdmshort_real_var:
+    case uhdmtime_var:
+    case uhdmlogic_net:
+    case uhdmlogic_var:
+    case uhdmint_var:
+    case uhdmstruct_var:
+    case uhdmarray_var: {
+      if (object->UhdmType() != uhdmchandle_var &&
+          object->UhdmType() != uhdmclass_var &&
+          object->UhdmType() != uhdmreal_var &&
+          object->UhdmType() != uhdmshort_real_var &&
+          object->UhdmType() != uhdmtime_var && !isRealOrTimeTypespec(object))
+        return;
+      // Only a declaration of a scope: not a port, a formal or a result.
+      if (dynamic_cast<const scope*>(object->VpiParent()) == nullptr) return;
+      if (isPortNet(object)) return;
+      if (vhdlDecls_.insert(object).second) vhdlDeclOrder_.push_back(object);
+      return;
+    }
+    case uhdmref_obj:
+      vhdlRefs_.push_back(static_cast<const ref_obj*>(object));
+      return;
+    case uhdmsys_func_call:
+    case uhdmsys_task_call:
+      if (nonSynthSysCalls_.find(object->VpiName()) != nonSynthSysCalls_.end())
+        dropVhdlStmt(object, std::string(object->VpiName()));
+      return;
+    case uhdmfunc_call:
+      if (object->VpiName() == "now") dropVhdlStmt(object, "now");
+      return;
+    case uhdmwait_stmt: {
+      const wait_stmt* w = static_cast<const wait_stmt*>(object);
+      const bool timed = w->Timeout() != nullptr;
+      const bool forever = w->VpiCondition() == nullptr &&
+                           (w->Sensitivities() == nullptr ||
+                            w->Sensitivities()->empty()) &&
+                           !timed;
+      if (timed || forever)
+        dropVhdlStmt(object, timed ? "wait for" : "wait");
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+void SynthSubset::reportDropped(const any* object, const std::string& why) {
+  if (!reportErrors_ || object->VpiFile().empty()) return;
+  serializer_->GetErrorHandler()(ErrorType::UHDM_NON_SYNTHESIZABLE,
+                                 why + " (dropped)", object, nullptr);
+}
+
+// Drops the innermost statement (or concurrent assignment) holding object; a
+// wait drops its whole process.
+void SynthSubset::dropVhdlStmt(const any* object, const std::string& why) {
+  const bool isWait = object->UhdmType() == uhdmwait_stmt;
+  const any* child = object;
+  for (const any* p = object->VpiParent(); p != nullptr;
+       child = p, p = p->VpiParent()) {
+    switch (p->UhdmType()) {
+      case uhdmalways:
+        if (static_cast<const always*>(p)->Stmt() == child || isWait) {
+          if (vhdlDroppedProcesses_.insert(p).second)
+            reportDropped(p, "process with " + why);
+          return;
+        }
+        continue;
+      case uhdmbegin:
+      case uhdmnamed_begin:
+        if (isWait) continue;  // up to the process
+        if (vhdlDroppedStmts_.insert(child).second) reportDropped(child, why);
+        return;
+      case uhdmif_stmt:
+      case uhdmif_else:
+      case uhdmcase_item:
+      case uhdmfor_stmt:
+      case uhdmforeach_stmt:
+      case uhdmwhile_stmt:
+      case uhdmdo_while:
+      case uhdmrepeat:
+      case uhdmforever_stmt:
+      case uhdmtask:
+      case uhdmfunction: {
+        if (isWait && p->UhdmType() != uhdmtask &&
+            p->UhdmType() != uhdmfunction)
+          continue;
+        const any* slot = nullptr;
+        if (const if_else* ie = any_cast<const if_else*>(p)) {
+          if (ie->VpiElseStmt() == child) slot = child;
+          if (ie->VpiStmt() == child) slot = child;
+        } else if (const if_stmt* is = any_cast<const if_stmt*>(p)) {
+          if (is->VpiStmt() == child) slot = child;
+        } else if (const case_item* ci = any_cast<const case_item*>(p)) {
+          if (ci->Stmt() == child) slot = child;
+        } else if (const task_func* tf = dynamic_cast<const task_func*>(p)) {
+          if (tf->Stmt() == child) slot = child;
+        } else if (const for_stmt* f = any_cast<const for_stmt*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        } else if (const foreach_stmt* f = any_cast<const foreach_stmt*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        } else if (const while_stmt* f = any_cast<const while_stmt*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        } else if (const do_while* f = any_cast<const do_while*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        } else if (const repeat* f = any_cast<const repeat*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        } else if (const forever_stmt* f = any_cast<const forever_stmt*>(p)) {
+          if (f->VpiStmt() == child) slot = child;
+        }
+        if (slot == nullptr) continue;  // a condition: drop the statement
+        if (vhdlDroppedStmts_.insert(child).second) reportDropped(child, why);
+        return;
+      }
+      case uhdmcont_assign:
+        if (vhdlDroppedAssigns_.insert(p).second) reportDropped(p, why);
+        return;
+      default:
+        if (dynamic_cast<const instance*>(p) != nullptr ||
+            p->UhdmType() == uhdmgen_scope)
+          return;  // a declaration's initial value, a parameter, ...
+        continue;
+    }
+  }
+}
+
+template <typename T>
+static void eraseDropped(std::vector<T*>* vec, const std::set<const any*>& s) {
+  if (vec == nullptr) return;
+  vec->erase(std::remove_if(vec->begin(), vec->end(),
+                            [&s](T* o) { return s.count(o) != 0; }),
+             vec->end());
+}
+
+void SynthSubset::filterVhdl() {
+  for (const any* d : vhdlDeclOrder_) {
+    const char* what = d->UhdmType() == uhdmchandle_var ? "file or access object "
+                       : d->UhdmType() == uhdmclass_var ? "shared variable "
+                                                         : "real or time object ";
+    reportDropped(d, what + std::string(d->VpiName()));
+  }
+  for (const ref_obj* r : vhdlRefs_) {
+    if (const any* a = r->Actual_group()) {
+      if (vhdlDecls_.count(a)) dropVhdlStmt(r, std::string(a->VpiName()));
+    } else if (r->VpiName() == "now") {
+      dropVhdlStmt(r, "now");
+    }
+  }
+  // A statement inside a dropped one is gone with it.
+  for (const any* st : vhdlDroppedStmts_) {
+    any* p = const_cast<any*>(st->VpiParent());
+    if (p == nullptr) continue;
+    switch (p->UhdmType()) {
+      case uhdmbegin:
+        eraseDropped(static_cast<begin*>(p)->Stmts(), vhdlDroppedStmts_);
+        break;
+      case uhdmnamed_begin:
+        eraseDropped(static_cast<named_begin*>(p)->Stmts(), vhdlDroppedStmts_);
+        break;
+      default: {
+        any* empty = makeRemovedStmt(st);
+        if (if_else* ie = any_cast<if_else*>(p)) {
+          if (ie->VpiStmt() == st) ie->VpiStmt(empty);
+          if (ie->VpiElseStmt() == st) ie->VpiElseStmt(empty);
+        } else if (if_stmt* is = any_cast<if_stmt*>(p)) {
+          is->VpiStmt(empty);
+        } else if (case_item* ci = any_cast<case_item*>(p)) {
+          ci->Stmt(empty);
+        } else if (task_func* tf = dynamic_cast<task_func*>(p)) {
+          tf->Stmt(empty);
+        } else if (for_stmt* f = any_cast<for_stmt*>(p)) {
+          f->VpiStmt(empty);
+        } else if (foreach_stmt* f = any_cast<foreach_stmt*>(p)) {
+          f->VpiStmt(empty);
+        } else if (while_stmt* f = any_cast<while_stmt*>(p)) {
+          f->VpiStmt(empty);
+        } else if (do_while* f = any_cast<do_while*>(p)) {
+          f->VpiStmt(empty);
+        } else if (repeat* f = any_cast<repeat*>(p)) {
+          f->VpiStmt(empty);
+        } else if (forever_stmt* f = any_cast<forever_stmt*>(p)) {
+          f->VpiStmt(empty);
+        }
+        break;
+      }
+    }
+  }
+  // Processes, concurrent assignments and declarations, from every scope
+  // that lists them (a definition and its instances may share one).
+  for (const any* sc : vhdlScopes_) {
+    if (module_inst* m = any_cast<module_inst*>(const_cast<any*>(sc))) {
+      eraseDropped(m->Process(), vhdlDroppedProcesses_);
+      eraseDropped(m->Cont_assigns(), vhdlDroppedAssigns_);
+      eraseDropped(m->Nets(), vhdlDecls_);
+      eraseDropped(m->Variables(), vhdlDecls_);
+    } else if (gen_scope* g = any_cast<gen_scope*>(const_cast<any*>(sc))) {
+      eraseDropped(g->Process(), vhdlDroppedProcesses_);
+      eraseDropped(g->Cont_assigns(), vhdlDroppedAssigns_);
+      eraseDropped(g->Nets(), vhdlDecls_);
+      eraseDropped(g->Variables(), vhdlDecls_);
+    } else if (scope* s = dynamic_cast<scope*>(const_cast<any*>(sc))) {
+      eraseDropped(s->Variables(), vhdlDecls_);
+    }
+  }
+}
+
 void SynthSubset::filterNonSynthesizable() {
+  if (!synligCompat_) filterVhdl();
   for (auto p : m_scheduledFilteredObjectsInVector) {
     removeFromVector(p.first, p.second);
   }
@@ -345,66 +649,59 @@ void SynthSubset::filterNonSynthesizable() {
   }
 }
 
+void SynthSubset::scheduleRemoval(const any* object) {
+  const any* parent = object->VpiParent();
+  if (parent == nullptr) return;
+  if (parent->UhdmType() == uhdmbegin) {
+    begin* st = (begin*) parent;
+    if (st->Stmts()) {
+      m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
+    }
+  } else if (parent->UhdmType() == uhdmnamed_begin) {
+    named_begin* st = (named_begin*) parent;
+    if (st->Stmts()) {
+      m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
+    }
+  } else if (parent->UhdmType() == uhdmfor_stmt) {
+    for_stmt* st = (for_stmt*) parent;
+    if (st->VpiStmt() == object) {
+      m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
+    }
+  } else if (parent->UhdmType() == uhdmif_stmt) {
+    if_stmt* st = (if_stmt*) parent;
+    if (st->VpiStmt() == object) {
+      m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
+    }
+  } else if (parent->UhdmType() == uhdmif_else) {
+    if_else* st = (if_else*) parent;
+    if (st->VpiStmt() == object || st->VpiElseStmt() == object) {
+      m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
+    }
+  } else if (parent->UhdmType() == uhdminitial) {
+    initial* st = (initial*) parent;
+    if (st->Stmt() == object) {
+      m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
+    }
+  }
+}
+
 void SynthSubset::leaveSys_func_call(const sys_func_call* object,
                                      vpiHandle handle) {
+  if (!synligCompat_ && inVhdlDesignUnit(object)) return;  // leaveVhdl
   const std::string_view name = object->VpiName();
   if (nonSynthSysCalls_.find(name) != nonSynthSysCalls_.end()) {
     reportError(object);
-    const any* parent = object->VpiParent();
-    if (parent->UhdmType() == uhdmbegin) {
-      begin* st = (begin*) parent;
-      if (st->Stmts()) {
-        m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
-      }
-    } else if (parent->UhdmType() == uhdmnamed_begin) {
-      named_begin* st = (named_begin*) parent;
-      if (st->Stmts()) {
-        m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
-      }
-    } else if (parent->UhdmType() == uhdmfor_stmt) {
-      for_stmt* st = (for_stmt*) parent;
-      if (st->VpiStmt()) {
-        m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-      }
-    } else if (parent->UhdmType() == uhdmif_stmt) {
-      if_stmt* st = (if_stmt*) parent;
-      if (st->VpiStmt()) {
-        m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-      }
-    } else if (parent->UhdmType() == uhdmif_else) {
-      if_else* st = (if_else*) parent;
-      if (st->VpiStmt() && (st->VpiStmt() == object)) {
-        m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-      } else if (st->VpiElseStmt() && (st->VpiElseStmt() == object)) {
-        m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-      }
-    } else if (parent->UhdmType() == uhdminitial) {
-      initial* st = (initial*) parent;
-      if (st->Stmt()) {
-        m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-      }
-    } 
+    scheduleRemoval(object);
   }
+  if (!synligCompat_) return;
   // Filter out sys func calls stmt from initial block
   if (name == "$error" || name == "$finish" || name == "$display") {
-    bool inInitialBlock = objectIsInitialBlock(object);
-    if (inInitialBlock) {
+    if (objectIsInitialBlock(object)) {
       const any* parent = object->VpiParent();
-      if (parent->UhdmType() == uhdmbegin) {
-        begin* st = (begin*) parent;
-        if (st->Stmts()) {
-          m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
-        }
-      } else if (parent->UhdmType() == uhdmnamed_begin) {
-        named_begin* st = (named_begin*) parent;
-        if (st->Stmts()) {
-          m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
-        }
-      } else if (parent->UhdmType() == uhdminitial) {
-        initial* st = (initial*) parent;
-        if (st->Stmt()) {
-          m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
-        }
+      if (parent->UhdmType() == uhdmbegin ||
+          parent->UhdmType() == uhdmnamed_begin ||
+          parent->UhdmType() == uhdminitial) {
+        scheduleRemoval(object);
       }
     }
   }
@@ -412,6 +709,8 @@ void SynthSubset::leaveSys_func_call(const sys_func_call* object,
 
 void SynthSubset::leaveClass_typespec(const class_typespec* object,
                                       vpiHandle handle) {
+  // A VHDL protected type: its shared variables are dropped (leaveVhdl).
+  if (!synligCompat_ && inVhdlDesignUnit(object)) return;
   if (const any* def = object->Class_defn())
     reportError(def);
   else
@@ -419,6 +718,7 @@ void SynthSubset::leaveClass_typespec(const class_typespec* object,
 }
 
 void SynthSubset::leaveClass_var(const class_var* object, vpiHandle handle) {
+  if (!synligCompat_ && inVhdlDesignUnit(object)) return;  // leaveVhdl
   if (const ref_typespec* rt = object->Typespec()) {
     if (const class_typespec* spec = rt->Actual_typespec<class_typespec>()) {
       if (const class_defn* def = spec->Class_defn()) {
@@ -457,6 +757,7 @@ bool SynthSubset::reportedParent(const any* object) {
 // Apply some rewrite rule for Synlig limitations, namely Synlig handles aliased typespec incorrectly.
 void SynthSubset::leaveRef_typespec(const ref_typespec* object,
                                     vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   if (const typespec* actual = object->Actual_typespec()) {
     if (const ref_typespec* ref_alias = actual->Typedef_alias()) {
       // Make the typespec point to the aliased typespec if they are of the same
@@ -475,6 +776,7 @@ void SynthSubset::leaveRef_typespec(const ref_typespec* object,
 }
 
 void SynthSubset::leaveFor_stmt(const for_stmt* object, vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   if (const expr* cond = object->VpiCondition()) {
     if (cond->UhdmType() == uhdmoperation) {
       operation* topOp = (operation*)cond;
@@ -624,6 +926,7 @@ void SynthSubset::leaveFor_stmt(const for_stmt* object, vpiHandle handle) {
 }
 
 void SynthSubset::leavePort(const port* object, vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   if (isInUhdmAllIterator()) return;
   bool signedLowConn = false;
   if (const any* lc = object->Low_conn()) {
@@ -689,6 +992,7 @@ void SynthSubset::leavePort(const port* object, vpiHandle handle) {
 }
 
 void SynthSubset::leaveAlways(const always* object, vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   sensitivityListRewrite(object, handle);
   blockingToNonBlockingRewrite(object, handle);
 }
@@ -971,6 +1275,7 @@ void SynthSubset::blockingToNonBlockingRewrite(const always* object,
 }
 
 void SynthSubset::leaveArray_var(const array_var* object, vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   VectorOfvariables* vars = object->Variables();
   if (!vars) return;
   if (vars->empty()) return;
@@ -998,6 +1303,7 @@ void SynthSubset::leaveArray_var(const array_var* object, vpiHandle handle) {
 }
 
 void SynthSubset::leaveLogic_net(const logic_net* object, vpiHandle handle) {
+  if (!synligCompat_) return;  // Synlig / Yosys rewrite
   if (!isInUhdmAllIterator()) return;
   ((logic_net*) object)->Typespec(nullptr);
 }
