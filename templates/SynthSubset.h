@@ -30,6 +30,9 @@
 #include <uhdm/VpiListener.h>
 
 #include <iostream>
+#include <map>
+#include <set>
+#include <string>
 #include <sstream>
 #include <vector>
 #include <utility>
@@ -38,8 +41,18 @@ namespace UHDM {
 class Serializer;
 class SynthSubset final : public VpiListener {
  public:
+  // Reports the non-synthesizable constructs of a design and, with
+  // filterNonSynthesizable(), removes them.  Assertions (assert, assume,
+  // cover, restrict, properties, sequences, sampled value functions) and the
+  // display and severity tasks ($display, $write, $info, $warning, $error,
+  // $fatal, $finish) are kept.  In a VHDL design unit, a process with a timed
+  // or bare wait, file, access, real and time objects, shared variables and
+  // every statement using one of them, now or a non-synthesizable system
+  // call are dropped.  allowFormal is accepted for compatibility: assertions
+  // are always kept.
   SynthSubset(Serializer* serializer,
-              std::set<const any*>& nonSynthesizableObjects, design* des, bool reportErrors, bool allowFormal);
+              std::set<const any*>& nonSynthesizableObjects, design* des,
+              bool reportErrors, bool allowFormal);
   ~SynthSubset() override = default;
   void filterNonSynthesizable();
   void report(std::ostream& out);
@@ -59,41 +72,49 @@ class SynthSubset final : public VpiListener {
 
   void leaveClass_var(const class_var* object, vpiHandle handle) override;
 
-  // Apply some rewrite rule for Yosys limitations
-  void leaveFor_stmt(const for_stmt* object, vpiHandle handle) override;
 
-  // Apply some rewrite rule for Yosys limitations
-  void leaveAlways(const always* object, vpiHandle handle) override;
 
-  // Apply some rewrite rule for Synlig limitations
-  void leaveRef_typespec(const ref_typespec* object, vpiHandle handle) override;
 
-  // Signed/Unsigned port transform to allow Yosys to Synthesize
-  void leavePort(const port* object, vpiHandle handle) override;
 
-  // Typespec substitution to allow Yosys to perform RAM  Inference
-  void leaveArray_var(const array_var* object, vpiHandle handle) override;
 
-  // Remove Typespec information on allModules to allow Yosys to perform RAM Inference
-  void leaveLogic_net(const logic_net* object, vpiHandle handle) override;
 
   void reportError(const any* object);
   void mark(const any* object);
   bool reportedParent(const any* object);
 
-  void sensitivityListRewrite(const always* object, vpiHandle handle);
-  void blockingToNonBlockingRewrite(const always* object, vpiHandle handle);
 
   void removeFromVector(VectorOfany* vec, const any* object);
   void removeFromStmt(any* parent, const any* object);
-  sys_func_call* makeStubDisplayStmt(const any* object);
+  // The statement a removed one leaves behind: an empty begin.
+  any* makeRemovedStmt(const any* object);
+  void scheduleRemoval(const any* object);
+
+  // VHDL: what synthesis does not model is dropped -- a
+  // process with a timed or bare wait, a file, access or real / time object,
+  // and any statement or concurrent assignment that uses one, `now` or a
+  // non-synthesizable system call.  Collected while listening, applied by
+  // filterNonSynthesizable().
+  bool inVhdlDesignUnit(const any* object);
+  void leaveVhdl(const any* object);
+  void dropVhdlStmt(const any* object, const std::string& why);
+  void reportDropped(const any* object, const std::string& why);
+  void filterVhdl();
+  void leaveDesign(const design* object, vpiHandle handle) override;
+  std::set<const any*> vhdlDeclsReported_;
+  std::map<const any*, bool> vhdlUnit_;
+  std::set<const any*> vhdlDecls_;
+  std::vector<const any*> vhdlDeclOrder_;
+  std::vector<const ref_obj*> vhdlRefs_;
+  std::vector<const any*> vhdlScopes_;
+  std::set<const any*> vhdlDroppedProcesses_;
+  std::set<const any*> vhdlDroppedAssigns_;
+  std::set<const any*> vhdlDroppedStmts_;
 
   Serializer* serializer_ = nullptr;
   std::set<const any*>& nonSynthesizableObjects_;
   std::set<std::string, std::less<>> nonSynthSysCalls_;
   design* design_;
   bool reportErrors_;
-  bool allowFormal_;
   std::vector<std::pair<VectorOfany*, const any*>> m_scheduledFilteredObjectsInVector;
   std::vector<std::pair<any*, const any*>> m_scheduledFilteredObjectsInStmt;
 };
