@@ -76,7 +76,7 @@ in the model.
 
 | VHDL | UHDM |
 |---|---|
-| signal (`sigDecl`) | a net by type: `logic_net`, `enum_net`, `struct_net`, `array_net`, `integer_net`, ...; `vhpiSigKindP` for `register` / `bus` |
+| signal (`sigDecl`) | a net by type: `logic_net`, `enum_net`, `struct_net`, `array_net`, `integer_net`, ...; `vhpiSigKindP` for `register` / `bus`; NEW `vpiExpr` = its initial value (`:= v`), also a port's default |
 | variable (`varDecl`) | a variable by type (`logic_var`, `enum_var`, `int_var`, ...); `vhpiIsSharedP` for shared variables |
 | constant (`constDecl`) | `parameter` with `vpiLocalParam`; `vhpiIsDeferredP` for a deferred constant |
 | alias (`aliasDecl`) | resolved: references point at the aliased object |

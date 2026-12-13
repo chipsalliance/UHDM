@@ -167,3 +167,11 @@
     vpi: vhpiSigKindP
     type: int32_t
     card: 1
+  # The initial value of a VHDL signal or port (`signal s : t := v`, a port
+  # default): the value the net has before anything drives it.  Not a driver
+  # (SystemVerilog's `wire w = v` stays a cont_assign with vpiNetDeclAssign).
+  - class_ref: expr
+    name: expr
+    vpi: vpiExpr
+    type: expr
+    card: 1
