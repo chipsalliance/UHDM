@@ -412,10 +412,31 @@ void SynthSubset::leaveVhdl(const any* object) {
       // Only a declaration of a scope: not a port, a formal or a result.
       if (dynamic_cast<const scope*>(object->VpiParent()) == nullptr) return;
       if (isPortNet(object)) return;
+      // A protected-type variable is dropped only when SHARED (declared by
+      // an architecture, a block or a package).  A process or subprogram
+      // variable of a protected type is an ordinary variable whose methods
+      // are inlined, and synthesizes (GHDL builds it).
+      if (object->UhdmType() == uhdmclass_var) {
+        switch (object->VpiParent()->UhdmType()) {
+          case uhdmbegin:
+          case uhdmnamed_begin:
+          case uhdmtask:
+          case uhdmfunction:
+            return;
+          default:
+            break;
+        }
+      }
       if (vhdlDecls_.insert(object).second) vhdlDeclOrder_.push_back(object);
       return;
     }
+    // A select of a dropped object (a(b), ptr(0), w(3 downto 0)) is a
+    // ref_obj too, and must take its statement with it like a plain name.
     case uhdmref_obj:
+    case uhdmbit_select:
+    case uhdmpart_select:
+    case uhdmindexed_part_select:
+    case uhdmvar_select:
       vhdlRefs_.push_back(static_cast<const ref_obj*>(object));
       return;
     case uhdmcont_assign: {
