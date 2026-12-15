@@ -8,7 +8,7 @@ pkgs.mkShell {
     [
       cmake
       python3
-      python39Packages.orderedmultidict
+      python3Packages.orderedmultidict
 
       # for UHDM_USE_HOST_{CAPNP,GTEST}
       capnproto
