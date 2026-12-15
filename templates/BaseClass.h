@@ -36,6 +36,7 @@
 #include <set>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -46,10 +47,64 @@ class Serializer;
 static inline constexpr std::string_view kEmpty("");
 #endif
 
+// The objects a walk has visited.  A walk over a whole design visits
+// millions of objects, and a hash set of them was most of the cost of the
+// Serializer's garbage collection (12% of a 16K-instance save).  Past a few
+// thousand members the set is a bitmap over UhdmId (dense: the Serializer
+// numbers every object it makes, and a clone keeps the id of its slot);
+// a small walk, as most are, keeps the hash set and never pays for a bitmap
+// sized to the design.  The members are also kept in order of insertion,
+// for iteration.  Used by UhdmListener and VpiListener.  find() answers
+// membership only: it returns end() exactly when the object is absent.
+class VisitedSet {
+ public:
+  typedef const BaseClass *value_type;
+  typedef const BaseClass *key_type;
+  typedef std::vector<const BaseClass *>::const_iterator const_iterator;
+  typedef const_iterator iterator;
+
+  std::pair<iterator, bool> insert(const BaseClass *object) {
+    if (contains(object)) return {members_.end(), false};
+    add(object);
+    return {members_.end() - 1, true};
+  }
+  std::pair<iterator, bool> emplace(const BaseClass *object) {
+    return insert(object);
+  }
+  iterator find(const BaseClass *object) const {
+    return contains(object) ? members_.begin() : members_.end();
+  }
+  size_t count(const BaseClass *object) const {
+    return contains(object) ? 1 : 0;
+  }
+  bool contains(const BaseClass *object) const;
+  iterator begin() const { return members_.begin(); }
+  iterator end() const { return members_.end(); }
+  size_t size() const { return members_.size(); }
+  bool empty() const { return members_.empty(); }
+  void clear() {
+    members_.clear();
+    small_.clear();
+    bits_.clear();
+    noid_.clear();
+    dense_ = false;
+  }
+
+ private:
+  static constexpr size_t kDenseAt = 4096;
+  void add(const BaseClass *object);
+  void mark(const BaseClass *object);
+  std::vector<const BaseClass *> members_;
+  std::unordered_set<const BaseClass *> small_;  // until kDenseAt members
+  std::vector<uint64_t> bits_;                   // after: a bit per UhdmId
+  std::unordered_set<const BaseClass *> noid_;   // after: objects with no id
+  bool dense_ = false;
+};
+
 #ifdef STANDARD_VPI
 typedef std::set<vpiHandle> VisitedContainer;
 #else
-typedef std::set<const BaseClass*> VisitedContainer;
+typedef VisitedSet VisitedContainer;
 #endif
 typedef std::set<const BaseClass*> AnySet;
 

@@ -234,6 +234,17 @@ class Serializer final {
   }
 
   SymbolId MakeSymbol(std::string_view symbol);
+  // The id of `value` in the symbol table.  `stored` is the id the object
+  // holds the property under: when the getter returned that symbol's own
+  // storage it IS the id, and the string is not hashed again.  Any other
+  // value (computed, or not stored) is registered as usual.
+  SymbolId SaveSymbol(SymbolId stored, std::string_view value) {
+    if (stored) {
+      const std::string_view s = symbolMaker.GetSymbol(stored);
+      if (s.data() == value.data() && s.size() == value.size()) return stored;
+    }
+    return symbolMaker.Make(value);
+  }
   std::string_view GetSymbol(SymbolId id) const;
   SymbolId GetSymbolId(std::string_view symbol) const;
 

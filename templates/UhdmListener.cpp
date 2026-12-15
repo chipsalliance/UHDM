@@ -27,6 +27,39 @@
 #include <unordered_map>
 
 namespace UHDM {
+bool VisitedSet::contains(const BaseClass* object) const {
+  if (!dense_) return small_.find(object) != small_.end();
+  const uint32_t id = object ? object->UhdmId() : 0;
+  if (id == 0) return noid_.find(object) != noid_.end();
+  const size_t w = id >> 6;
+  return w < bits_.size() && ((bits_[w] >> (id & 63)) & 1);
+}
+
+void VisitedSet::mark(const BaseClass* object) {
+  const uint32_t id = object ? object->UhdmId() : 0;
+  if (id == 0) {
+    noid_.insert(object);
+    return;
+  }
+  const size_t w = id >> 6;
+  if (w >= bits_.size()) bits_.resize(std::max(w + 1, bits_.size() * 2), 0);
+  bits_[w] |= uint64_t(1) << (id & 63);
+}
+
+void VisitedSet::add(const BaseClass* object) {
+  members_.push_back(object);
+  if (dense_) {
+    mark(object);
+    return;
+  }
+  small_.insert(object);
+  if (members_.size() >= kDenseAt) {
+    dense_ = true;
+    for (const BaseClass* m : members_) mark(m);
+    std::unordered_set<const BaseClass*>().swap(small_);
+  }
+}
+
 ScopedVpiHandle::ScopedVpiHandle(const UHDM::any* const any)
     : handle(NewVpiHandle(any)) {}
 

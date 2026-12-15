@@ -31,6 +31,10 @@ def _get_declarations(type, vpi, card, real_type=''):
         if type == 'std::string':
             content.append(f'  {virtual}bool {Vpi_}(std::string_view data){final};')
             content.append(f'  {virtual}std::string_view {Vpi_}() const{final};')
+            # The id the value is stored under, for the Serializer's save:
+            # reusing it spares hashing the string again.  Read it AFTER the
+            # getter, which may compute the value (VpiFullName).
+            content.append(f'  SymbolId {Vpi_}SymbolId() const {{ return {vpi}_; }}')
         elif type in ['uint32_t', 'int32_t', 'bool']:
             content.append(f'  {virtual}{type} {Vpi_}() const{final} {{ return {vpi}_; }}')
             content.append(f'  {virtual}bool {Vpi_}({type} data){final} {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
