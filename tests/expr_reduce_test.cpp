@@ -269,6 +269,57 @@ TEST(ExprReduceTest, LeftShiftOfSizedOperandWidth) {
   EXPECT_EQ(eval.get_value(invalidValue, u), 256);
 }
 
+// A sum / difference / product of two SIZED unsigned literals whose exact
+// result does not fit their width depends on its context (IEEE 1800 11.6):
+// `2'b11 + 2'b01` is 4 in a 4-bit context and 0 as a condition.  It is left
+// unfolded; a result that fits still folds (YosysHQ/yosys#6596).
+TEST(ExprReduceTest, SizedOverflowIsNotFolded) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto make_op = [&](int type, std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  for (int type : {vpiAddOp, vpiSubOp, vpiMultOp}) {
+    bool invalidValue = false;
+    const char* a = (type == vpiSubOp) ? "BIN:00" : "BIN:11";
+    const char* b = (type == vpiMultOp) ? "BIN:11" : "BIN:01";
+    expr* r = eval.reduceExpr(make_op(type, {make_const(a, 2, vpiBinaryConst),
+                                             make_const(b, 2, vpiBinaryConst)}),
+                              invalidValue, nullptr, nullptr);
+    ASSERT_NE(r, nullptr);
+    EXPECT_FALSE(invalidValue);
+    EXPECT_EQ(r->UhdmType(), UHDM_OBJECT_TYPE::uhdmoperation) << type;
+  }
+  bool invalidValue = false;
+  expr* fit = eval.reduceExpr(
+      make_op(vpiAddOp, {make_const("BIN:01", 2, vpiBinaryConst),
+                         make_const("BIN:10", 2, vpiBinaryConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(fit, nullptr);
+  ASSERT_EQ(fit->UhdmType(), UHDM_OBJECT_TYPE::uhdmconstant);
+  EXPECT_EQ(eval.get_value(invalidValue, fit), 3);
+  // An unsized operand (a 32-bit integer) is not a sized pair: folds.
+  expr* wide = eval.reduceExpr(
+      make_op(vpiAddOp, {make_const("BIN:11", 2, vpiBinaryConst),
+                         make_const("INT:1", 32, vpiIntConst)}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(wide, nullptr);
+  ASSERT_EQ(wide->UhdmType(), UHDM_OBJECT_TYPE::uhdmconstant);
+  EXPECT_EQ(eval.get_value(invalidValue, wide), 4);
+}
+
 // A concatenation or replication operand is self-determined, and a left
 // shift's self-determined width is its left operand's: `{1'b1 << 8, 1'b0}`
 // is 2'b00 and `{2{1'b1 << 8}}` is 2'b00, not 512 / 256 + (256 << 9).

@@ -4723,6 +4723,40 @@ static uintptr_t stackHere() {
   return reinterpret_cast<uintptr_t>(&probe);
 }
 
+// Both operands are SIZED unsigned literals (`2'b11`, `4'hF`; not an unsized
+// integer, a real or a string) narrower than 64 bits: the LRM width of their
+// sum / difference / product is the wider operand's, but the value depends
+// on the CONTEXT the expression sits in (11.6) -- `2'b11 + 2'b01` is 4 inside
+// `case (s)` of a 4-bit `s` and 0 as a condition.  A folded constant carries
+// one value and one size, so when the exact result does not fit that size
+// (or is negative) no constant is right in every context: leave the operation
+// for the consumer, which knows the context (YosysHQ/yosys#6596).
+static bool sizedUnsignedFoldOverflows(const expr *e0, const expr *e1,
+                                       long double exact) {
+  int32_t w = 0;
+  for (const expr *e : {e0, e1}) {
+    if (e == nullptr || e->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
+      return false;
+    const constant *c = (const constant *)e;
+    switch (c->VpiConstType()) {
+      case vpiBinaryConst:
+      case vpiHexConst:
+      case vpiOctConst:
+      case vpiUIntConst:
+        break;
+      default:
+        return false;
+    }
+    if (c->VpiSize() <= 0 || c->VpiSize() >= 64) return false;
+    if (std::string_view(c->VpiValue()).find_first_of("xXzZ") !=
+        std::string_view::npos)
+      return false;
+    w = std::max(w, c->VpiSize());
+  }
+  if (exact < 0) return true;
+  return exact >= (long double)(UINT64_C(1) << w);
+}
+
 expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                            const any *inst, const any *pexpr, bool muteError) {
   if (!result) return nullptr;
@@ -5014,7 +5048,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (unsignedOperation) {
                 uint64_t val0 = get_uvalue(invalidValueI, expr0);
                 uint64_t val1 = get_uvalue(invalidValueI, expr1);
-                if ((invalidValue == false) && (invalidValueI == false)) {
+                if ((invalidValue == false) && (invalidValueI == false) &&
+                    sizedUnsignedFoldOverflows(
+                        expr0, expr1, (long double)val0 + (long double)val1)) {
+                  // context-dependent: keep the operation (see the helper)
+                } else if ((invalidValue == false) && (invalidValueI == false)) {
                   uint64_t val = val0 + val1;
                   constant *c = s.MakeConstant();
                   c->VpiValue("UINT:" + std::to_string(val));
@@ -5233,7 +5271,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
               int64_t val1 = get_value(invalidValueI, expr1);
-              if ((invalidValue == false) && (invalidValueI == false)) {
+              if ((invalidValue == false) && (invalidValueI == false) &&
+                  sizedUnsignedFoldOverflows(
+                      expr0, expr1, (long double)val0 - (long double)val1)) {
+                // context-dependent: keep the operation (see the helper)
+              } else if ((invalidValue == false) && (invalidValueI == false)) {
                 int64_t val = val0 - val1;
                 constant *c = s.MakeConstant();
                 c->VpiValue("INT:" + std::to_string(val));
@@ -5269,7 +5311,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
               int64_t val1 = get_value(invalidValueI, expr1);
-              if ((invalidValue == false) && (invalidValueI == false)) {
+              if ((invalidValue == false) && (invalidValueI == false) &&
+                  sizedUnsignedFoldOverflows(
+                      expr0, expr1, (long double)val0 * (long double)val1)) {
+                // context-dependent: keep the operation (see the helper)
+              } else if ((invalidValue == false) && (invalidValueI == false)) {
                 int64_t val = val0 * val1;
                 constant *c = s.MakeConstant();
                 c->VpiValue("INT:" + std::to_string(val));
