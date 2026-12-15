@@ -49,7 +49,7 @@ class ScopedVpiHandle final {
 
 class UhdmListener {
 protected:
-  typedef std::unordered_set<const any *> any_set_t;
+  typedef VisitedSet any_set_t;
   typedef std::vector<const any *> any_stack_t;
 
   any_set_t visited;

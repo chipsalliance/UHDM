@@ -81,7 +81,7 @@ def generate(models):
                 Vpi = Vpi_.replace('_', '')
 
                 if type in ['string', 'value', 'delay']:
-                    saves_adapters.append(f'    builder.set{Vpi}((RawSymbolId)serializer->symbolMaker.Make(obj->{Vpi_}()));')
+                    saves_adapters.append(f'    {{ const std::string_view v = obj->{Vpi_}(); builder.set{Vpi}((RawSymbolId)serializer->SaveSymbol(obj->{Vpi_}SymbolId(), v)); }}')
                     restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
                 else:
                     saves_adapters.append(f'    builder.set{Vpi}(obj->{Vpi_}());')
