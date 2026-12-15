@@ -98,16 +98,23 @@ std::string VpiTypeName(vpiHandle h) {
   return UhdmName(obj->UhdmType());
 }
 
-std::map<std::string, uint32_t, std::less<>> Serializer::ObjectStats() const {
+std::map<std::string, uint32_t, std::less<>> Serializer::ObjectStats(
+    bool reachableOnly) const {
   std::map<std::string, uint32_t, std::less<>> stats;
+  if (reachableOnly) {
+    UhdmListener listener;
+    for (auto d : designMaker.objects_) listener.listenDesign(d);
+    for (const any* o : listener.getVisited()) ++stats[UhdmName(o->UhdmType())];
+    return stats;
+  }
 <FACTORY_STATS>
   return stats;
 }
 
-void Serializer::PrintStats(std::ostream& strm,
-                            std::string_view infoText) const {
+void Serializer::PrintStats(std::ostream& strm, std::string_view infoText,
+                            bool reachableOnly) const {
   strm << "=== UHDM Object Stats Begin (" << infoText << ") ===" << std::endl;
-  auto stats = ObjectStats();
+  auto stats = ObjectStats(reachableOnly);
   std::vector<std::string_view> names;
   names.reserve(stats.size());
   std::transform(stats.begin(), stats.end(), std::back_inserter(names),
