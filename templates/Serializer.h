@@ -140,8 +140,28 @@ class Serializer final {
     void sort() {
       std::stable_sort(m_entries.begin(), m_entries.end(),
                        [](const value_type& a, const value_type& b) { return a.first < b.first; });
+      // UhdmIds are dense, so a table by id finds an entry without the binary
+      // search (one lookup per object reference written: millions on a large
+      // design).  An id shared or out of range falls back to the search.
+      uint32_t maxId = 0;
+      for (const value_type& e : m_entries) maxId = std::max(maxId, e.first->UhdmId());
+      if (maxId < 4 * m_entries.size() + 1024) {
+        m_byId.assign(static_cast<size_t>(maxId) + 1, kNoEntry);
+        for (size_t i = 0; i < m_entries.size(); ++i) {
+          uint32_t& slot = m_byId[m_entries[i].first->UhdmId()];
+          slot = (slot == kNoEntry) ? static_cast<uint32_t>(i) : kShared;
+        }
+      } else {
+        m_byId.clear();
+      }
     }
     const_iterator find(const BaseClass* p) const {
+      const uint32_t id = p->UhdmId();
+      if (id < m_byId.size()) {
+        const uint32_t i = m_byId[id];
+        if (i == kNoEntry) return m_entries.cend();
+        if (i != kShared && m_entries[i].first == p) return m_entries.cbegin() + i;
+      }
       auto it = std::lower_bound(m_entries.cbegin(), m_entries.cend(), p,
                                  [](const value_type& a, const BaseClass* k) { return a.first < k; });
       return (it != m_entries.cend() && it->first == p) ? it : m_entries.cend();
@@ -152,7 +172,10 @@ class Serializer final {
     const_iterator cend() const { return m_entries.cend(); }
     size_t size() const { return m_entries.size(); }
    private:
+    static constexpr uint32_t kNoEntry = static_cast<uint32_t>(-1);
+    static constexpr uint32_t kShared = static_cast<uint32_t>(-2);
     std::vector<value_type> m_entries;
+    std::vector<uint32_t> m_byId;
   };
 #endif
   static constexpr uint32_t kBadIndex = static_cast<uint32_t>(-1);
