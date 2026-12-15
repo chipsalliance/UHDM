@@ -221,8 +221,14 @@ class Serializer final {
 
   const std::vector<vpiHandle> Restore(const std::filesystem::path& filepath);
   const std::vector<vpiHandle> Restore(const std::string& filepath);
-  std::map<std::string, uint32_t, std::less<>> ObjectStats() const;
-  void PrintStats(std::ostream& strm, std::string_view infoText) const;
+  // Objects per type.  `reachableOnly`: only those reachable from the
+  // designs (what GarbageCollect keeps and Save writes), not the
+  // temporaries still held by the factories -- how many of those an
+  // elaboration creates varies with the compiler and its standard library.
+  std::map<std::string, uint32_t, std::less<>> ObjectStats(
+      bool reachableOnly = false) const;
+  void PrintStats(std::ostream& strm, std::string_view infoText,
+                  bool reachableOnly = false) const;
 
 #ifndef SWIG
  private:
