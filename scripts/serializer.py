@@ -80,7 +80,15 @@ def generate(models):
                 Vpi_ = vpi[:1].upper() + vpi[1:]
                 Vpi = Vpi_.replace('_', '')
 
-                if type in ['string', 'value', 'delay']:
+                if vpi == 'vpiFullName':
+                    # Only a full name that was SET (or already computed) is
+                    # saved.  An unset one is computed by the getter from the
+                    # parent chain, which the loaded model has too, so it is
+                    # left to the reader: computing and interning one for
+                    # every reference at save time was 8% of a large run.
+                    saves_adapters.append(f'    builder.set{Vpi}((RawSymbolId)obj->{Vpi_}SymbolId());')
+                    restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
+                elif type in ['string', 'value', 'delay']:
                     saves_adapters.append(f'    {{ const std::string_view v = obj->{Vpi_}(); builder.set{Vpi}((RawSymbolId)serializer->SaveSymbol(obj->{Vpi_}SymbolId(), v)); }}')
                     restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
                 else:
