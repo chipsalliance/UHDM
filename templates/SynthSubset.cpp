@@ -325,7 +325,9 @@ void SynthSubset::removeFromStmt(any* parent, const any* object) {
 // libraries (their bodies are reached through calls, never synthesized).
 bool SynthSubset::inVhdlDesignUnit(const any* object) {
   for (const any* p = object; p != nullptr; p = p->VpiParent()) {
-    if (const instance* inst = dynamic_cast<const instance*>(p)) {
+    // any_cast, not dynamic_cast: this runs for every parent of every object
+    // the walk leaves, and dynamic_cast compares type names.
+    if (const instance* inst = any_cast<const instance*>(p)) {
       auto [it, inserted] = vhdlUnit_.emplace(inst, false);
       if (inserted) {
         std::string_view name = inst->VpiDefName();
