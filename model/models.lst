@@ -278,3 +278,11 @@ access_typespec.yaml
 file_typespec.yaml
 attribute_name.yaml
 waveform_elem.yaml
+source_linked_group.yaml
+source_view.yaml
+source_file.yaml
+source_node.yaml
+source_region.yaml
+source_occurrence.yaml
+source_link.yaml
+build_setting.yaml

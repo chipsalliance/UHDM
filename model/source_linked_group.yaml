@@ -1,0 +1,37 @@
+# Copyright 2026 Alain Dargelas
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#    http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Universal Hardware Data Model (UHDM) source view, see docs/source_view.md
+# The semantic objects a source_link may point at.
+
+- group_def: source_linked_group
+  - class_ref: scope
+  - class_ref: ports
+  - class_ref: nets
+  - class_ref: variables
+  - class_ref: expr
+  - class_ref: typespec
+  - class_ref: process_stmt
+  - class_ref: atomic_stmt
+  - class_ref: task_func
+  - class_ref: gen_stmt
+  - obj_ref: param_assign
+  - obj_ref: range
+  - obj_ref: ref_module
+  - obj_ref: cont_assign
+  - obj_ref: io_decl
+  - obj_ref: gen_scope_array
+  - obj_ref: attribute
+  - obj_ref: def_param
+  - obj_ref: design

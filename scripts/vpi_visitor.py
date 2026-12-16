@@ -61,7 +61,9 @@ def _get_vpi_xxx_visitor(type, vpi, card):
         content.append('    stream_indent(indent) << visit_delays(&delay);')
         content.append('  }')
     elif (card == '1') and (vpi not in ['vpiType', 'vpiFile', 'vpiLineNo', 'vpiColumnNo', 'vpiEndLineNo', 'vpiEndColumnNo']):
-        if type == 'string':
+        if type == 'blob':
+            pass  # raw bytes: printed by the object's own visitor, not through VPI
+        elif type == 'string':
             content.append(f'  if (const char* s = vpi_get_str({vpi}, obj_h))')
             content.append(f'    stream_indent(indent) << "|{vpi}:" << s << "\\n";') # no std::endl, avoid flush
         else:

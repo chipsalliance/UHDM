@@ -35,6 +35,11 @@ def _get_declarations(type, vpi, card, real_type=''):
             # reusing it spares hashing the string again.  Read it AFTER the
             # getter, which may compute the value (VpiFullName).
             content.append(f'  SymbolId {Vpi_}SymbolId() const {{ return {vpi}_; }}')
+        elif type == 'blob':
+            # Raw bytes (a source file's content): owned by the object, not
+            # interned in the symbol table, and never NUL-terminated.
+            content.append(f'  std::string_view {Vpi_}() const {{ return {vpi}_; }}')
+            content.append(f'  bool {Vpi_}(std::string_view data) {{\n    {vpi}_.assign(data.data(), data.size());\n    return true;\n  }}')
         elif type in ['uint32_t', 'int32_t', 'bool']:
             content.append(f'  {virtual}{type} {Vpi_}() const{final} {{ return {vpi}_; }}')
             content.append(f'  {virtual}bool {Vpi_}({type} data){final} {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
@@ -108,12 +113,14 @@ def _get_data_member(type, vpi, card):
     if card == '1':
         pointer = ''
         default_assignment = 'false' if type == 'bool' else '0'
-        if type not in ['uint32_t', 'int32_t', 'bool', 'std::string']:
+        if type not in ['uint32_t', 'int32_t', 'bool', 'std::string', 'blob']:
             pointer = '*'
             default_assignment = 'nullptr'
 
         if type == 'std::string':
             content.append(f'  SymbolId {vpi}_;')
+        elif type == 'blob':
+            content.append(f'  std::string {vpi}_;')
         else:
             content.append(f'  {type}{pointer} {vpi}_ = {default_assignment};')
 
@@ -441,7 +448,7 @@ def _get_GetVpiPropertyValue_implementation(model, models):
             if name == 'type':
                 type_specified = True
 
-            if (card == '1') and (type not in ['value', 'delay']):
+            if (card == '1') and (type not in ['value', 'delay', 'blob']):
                 if type == 'string':
                     case_bodies[vpi] = [ f'    case {vpi}: {{' ]
                     if vpi == 'vpiFullName':
@@ -546,7 +553,7 @@ def _get_Compare_implementation(model):
             content.append('')
 
         if card == '1':
-            if type == 'string':
+            if type in ['string', 'blob']:
                 content.extend([
                   f'  if ((r = lhs->{Vpi_}().compare(rhs->{Vpi_}())) != 0) {{',
                    '    context->m_failedLhs = lhs;',
