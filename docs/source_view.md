@@ -48,8 +48,19 @@ stored as Cap'n Proto `Data`.  The getter returns a `std::string_view`.
 
 An object with no link has no text a tool may edit.
 
+## Tools
+
+`uhdm-source-emit FILE.uhdm` reads the view back from the database alone:
+`--out DIR` writes every file (byte for byte), `--check` compares each
+non-synthetic file with the file on disk at its physical path, checks that the
+nodes nest inside their file and that a name node is its name as written, and
+that the text no node, region or occurrence covers is whitespace and comments
+only; `--list` prints every record with the text it covers, `--stats` the
+counts of links by origin and role.
+
 ## Compatibility
 
-New objects and one field appended to `design`: a file written before this
-change reads with no view; a file written with a view reads in an older UHDM
-that drops the unknown fields.
+A design without a view is written and read as before.  Adding the new
+object types renumbers the object types after them (they are numbered in
+alphabetical order), as every model addition does: a `.uhdm` file written by
+an older UHDM must be written again (precompiled libraries included).

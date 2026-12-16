@@ -367,6 +367,9 @@ target_link_libraries(uhdm-hier PRIVATE uhdm)
 add_executable(uhdm-lint ${PROJECT_SOURCE_DIR}/util/uhdm-lint.cpp)
 target_link_libraries(uhdm-lint PRIVATE uhdm)
 
+add_executable(uhdm-source-emit ${PROJECT_SOURCE_DIR}/util/uhdm-source-emit.cpp)
+target_link_libraries(uhdm-source-emit PRIVATE uhdm)
+
 # Installation tester
 # TODO: once we have a cmake package (find_package(uhdm)), this installation
 # tester should use that.
@@ -406,7 +409,7 @@ endif()
 
 # Installation target
 install(
-  TARGETS uhdm uhdm-cmp uhdm-dump uhdm-hier uhdm-lint
+  TARGETS uhdm uhdm-cmp uhdm-dump uhdm-hier uhdm-lint uhdm-source-emit
   EXPORT uhdmTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
