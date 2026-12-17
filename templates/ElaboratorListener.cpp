@@ -908,7 +908,46 @@ any* ElaboratorListener::bindNet(std::string_view name) const {
 }
 
 // Bind to a net or parameter in the current instance
-any* ElaboratorListener::bindAny(std::string_view name) const {
+// Whether `ref` is in a VHDL design unit.
+static bool inVhdlUnit(const any* ref) {
+  for (const any* p = ref; p != nullptr; p = p->VpiParent()) {
+    if (const instance* inst = dynamic_cast<const instance*>(p))
+      return inst->VpiLanguage() == vpiVhdlLanguage;
+    if (p->UhdmType() == uhdmdesign) return false;
+  }
+  return false;
+}
+
+// Whether `decl`, a variable of the block or subprogram scope `frame`, is
+// declared after `ref`, a reference in a VHDL unit: the scope of a VHDL
+// declaration starts at the declaration (LRM 12.2), so `ref` does not see
+// it.  SystemVerilog keeps its binding: a class member is visible in a
+// method before its declaration, and a macro's text has the positions of
+// its definition.
+static bool declaredAfter(const BaseClass* frame, const any* decl,
+                          const any* ref) {
+  if (ref == nullptr || decl == nullptr || frame == nullptr) return false;
+  switch (frame->UhdmType()) {
+    case uhdmbegin:
+    case uhdmnamed_begin:
+    case uhdmfork_stmt:
+    case uhdmnamed_fork:
+    case uhdmfunction:
+    case uhdmtask:
+      break;
+    default:
+      return false;
+  }
+  if (any_cast<const variables*>(decl) == nullptr) return false;
+  if (decl->VpiFile() != ref->VpiFile() || decl->VpiLineNo() == 0 ||
+      ref->VpiLineNo() == 0 || !inVhdlUnit(ref))
+    return false;
+  if (decl->VpiLineNo() != ref->VpiLineNo())
+    return decl->VpiLineNo() > ref->VpiLineNo();
+  return decl->VpiColumnNo() > ref->VpiColumnNo();
+}
+
+any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
   if (name.empty()) return nullptr;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
@@ -922,6 +961,7 @@ any* ElaboratorListener::bindAny(std::string_view name) const {
       if (const ref_obj* r = any_cast<const ref_obj*>(p)) {
         p = r->Actual_group();
       }
+      if (declaredAfter(std::get<0>(*i), p, ref)) continue;
       return const_cast<any*>(p);
     }
 
@@ -1533,7 +1573,7 @@ void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
   // Hier path binding leaf node is more accurately done in the clone_tree operation
   // because of variable name scope shadowing issues. 
   if ((!actual) || (actual && parent && parent->UhdmType() != uhdmhier_path)) {
-    if (any* res = bindAny(object->VpiName())) {
+    if (any* res = bindAny(object->VpiName(), object)) {
       ((ref_obj*)object)->Actual_group(res);
     }
   }
