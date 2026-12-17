@@ -72,7 +72,10 @@ class ElaboratorListener final : public VpiListener {
   any* bindNet(std::string_view name) const;
 
   // Bind to a net or parameter in the current instance
-  any* bindAny(std::string_view name) const;
+  // `ref`: the reference being bound.  A variable a block or subprogram
+  // scope declares after it is not visible there yet, and the name is
+  // looked up in the enclosing scopes instead.
+  any* bindAny(std::string_view name, const any* ref = nullptr) const;
   // The instance being elaborated (top of the instance stack), or null.
   const any* currentInstance() const {
     return instStack_.empty() ? nullptr
