@@ -495,6 +495,15 @@ void SynthSubset::dropVhdlStmt(const any* object, const std::string& why) {
   for (const any* p = object->VpiParent(); p != nullptr;
        child = p, p = p->VpiParent()) {
     switch (p->UhdmType()) {
+      // A waveform element's delay, or a value after the first (whose value
+      // IS the assignment's vpiRhs, parented by the assignment), or an
+      // assignment's reject time: all simulation-only, and synthesis keeps
+      // the assignment (`q <= d after t` with t a time object).
+      case uhdmwaveform_elem:
+        return;
+      case uhdmassignment:
+        if (static_cast<const assignment*>(p)->Reject_time() == child) return;
+        continue;
       case uhdmalways:
         if (static_cast<const always*>(p)->Stmt() == child || isWait) {
           if (vhdlDroppedProcesses_.insert(p).second)
