@@ -39,8 +39,8 @@ def generate(models):
       '  vpiFile @2 : UInt64;',
       '  vpiLineNo @3 : UInt32;',
       '  vpiEndLineNo @4 : UInt32;',
-      '  vpiColumnNo @5 : UInt16;',
-      '  vpiEndColumnNo @6 : UInt16;',
+      '  vpiColumnNo @5 : UInt32;',
+      '  vpiEndColumnNo @6 : UInt32;',
       '}',
       ''
     ]

@@ -186,8 +186,8 @@ class BaseClass : public RTTI {
     return true;
   }
 
-  uint16_t VpiColumnNo() const { return vpiColumnNo_; }
-  bool VpiColumnNo(uint16_t data) {
+  uint32_t VpiColumnNo() const { return vpiColumnNo_; }
+  bool VpiColumnNo(uint32_t data) {
     vpiColumnNo_ = data;
     return true;
   }
@@ -198,8 +198,8 @@ class BaseClass : public RTTI {
     return true;
   }
 
-  uint16_t VpiEndColumnNo() const { return vpiEndColumnNo_; }
-  bool VpiEndColumnNo(uint16_t data) {
+  uint32_t VpiEndColumnNo() const { return vpiEndColumnNo_; }
+  bool VpiEndColumnNo(uint32_t data) {
     vpiEndColumnNo_ = data;
     return true;
   }
@@ -283,14 +283,17 @@ class BaseClass : public RTTI {
   Serializer* serializer_ = nullptr;
   ClientData* clientData_ = nullptr;
 
-  uint32_t uhdmId_ = 0;
   BaseClass* vpiParent_ = nullptr;
+  // uhdmId_ beside vpiFile_ (both 32 bits in a release build): the 32-bit
+  // columns then fit the size the 16-bit ones had.
+  uint32_t uhdmId_ = 0;
   SymbolId vpiFile_;
 
   uint32_t vpiLineNo_ = 0;
   uint32_t vpiEndLineNo_ = 0;
-  uint16_t vpiColumnNo_ = 0;
-  uint16_t vpiEndColumnNo_ = 0;
+  // 32 bits: generated RTL writes lines far longer than 65535 bytes.
+  uint32_t vpiColumnNo_ = 0;
+  uint32_t vpiEndColumnNo_ = 0;
 };
 
 template <typename T>
