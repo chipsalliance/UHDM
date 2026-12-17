@@ -632,18 +632,61 @@ void ElaboratorListener::elabClass_defn(const class_defn* object,
 <CLASS_ELABORATOR_LISTENER>
 }
 
+// Whether `a` and `b` are the same declaration: one may be the other's
+// elaborated clone.
+static bool sameDeclaration(const any* a, const any* b) {
+  return a->VpiName() == b->VpiName() && a->VpiFile() == b->VpiFile() &&
+         a->VpiLineNo() == b->VpiLineNo() &&
+         a->VpiColumnNo() == b->VpiColumnNo();
+}
+
+// The subprogram a call of a VHDL unit, bound to `orig` before elaboration,
+// designates among the declarations of that name: `found`, the one the
+// lookup by name returned, when it is `orig` or its clone; else the clone
+// of `orig` declared next to `found`; else `orig` itself.  VHDL overloads
+// subprograms (LRM 4.5.2) and the builder resolved the call to its overload;
+// rebinding it by name picked whichever overload the lookup met.  VUnit's
+// get_logger(id) calls the nested get_logger(lineage, parent), which calls
+// itself on a shorter lineage: both were rebound to get_logger(name,
+// parent), and the evaluation of those calls never ended.
+template <typename T>
+static T* sameOverload(T* found, T* orig) {
+  if (found == nullptr || orig == nullptr || found == orig) return found;
+  if (sameDeclaration(found, orig)) return found;
+  const instance* unit = nullptr;
+  for (const any* p = orig->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    if ((unit = any_cast<const instance*>(p)) != nullptr) break;
+  }
+  if (unit == nullptr || unit->VpiLanguage() != vpiVhdlLanguage) return found;
+  if (const instance* scope = any_cast<const instance*>(found->VpiParent())) {
+    if (scope->Task_funcs()) {
+      for (task_func* tf : *scope->Task_funcs()) {
+        if (T* t = any_cast<T*>(tf)) {
+          if (sameDeclaration(t, orig)) return t;
+        }
+      }
+    }
+  }
+  return orig;
+}
+
 void ElaboratorListener::bindScheduledTaskFunc() {
   for (auto& call_prefix : scheduledTfCallBinding_) {
     tf_call* call = call_prefix.first;
     const class_var* prefix = call_prefix.second;
     if (call->UhdmType() == UHDM_OBJECT_TYPE::uhdmfunc_call) {
-      if (function* f =
-              any_cast<function*>(bindTaskFunc(call->VpiName(), prefix))) {
-        ((func_call*)call)->Function(f);
+      func_call* fc = (func_call*)call;
+      if (function* f = sameOverload(
+              any_cast<function*>(bindTaskFunc(call->VpiName(), prefix)),
+              fc->Function())) {
+        fc->Function(f);
       }
     } else if (call->UhdmType() == UHDM_OBJECT_TYPE::uhdmtask_call) {
-      if (task* f = any_cast<task*>(bindTaskFunc(call->VpiName(), prefix))) {
-        ((task_call*)call)->Task(f);
+      task_call* tc = (task_call*)call;
+      if (task* f = sameOverload(
+              any_cast<task*>(bindTaskFunc(call->VpiName(), prefix)),
+              tc->Task())) {
+        tc->Task(f);
       }
     } else if (call->UhdmType() == UHDM_OBJECT_TYPE::uhdmmethod_func_call) {
       if (function* f =
