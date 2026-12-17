@@ -34,4 +34,7 @@
   - obj_ref: gen_scope_array
   - obj_ref: attribute
   - obj_ref: def_param
+  - obj_ref: enum_const
+  - obj_ref: typespec_member
+  - obj_ref: modport
   - obj_ref: design

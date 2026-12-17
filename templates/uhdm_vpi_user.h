@@ -259,6 +259,7 @@
 #define vpiSrcFormal            300 // the formal part of an association
 #define vpiSrcActual            301 // the actual part of an association (`open` included)
 #define vpiSrcName              302 // the identifier a declaration or instance is named by
+#define vpiSrcReference         303 // an identifier that refers to a declaration (a use, not the declaration)
 // vpiSourceKind values of a source_region
 #define vpiSrcDirective         400 // a compiler directive
 #define vpiSrcCondDirective     401 // `ifdef / `elsif / `else / `endif, VHDL `if / `elsif / `else / `end
