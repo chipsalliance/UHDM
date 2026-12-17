@@ -91,6 +91,7 @@ in the model.
 | floating type | `real_typespec` with its range |
 | physical type (`physTypeDecl`) | NEW `physical_typespec`: range, and the units as `enum_const` (name, value in base units) |
 | array type, constrained or not (`arrayTypeDecl`) | `array_typespec` (`ranges`, `elem_typespec`); `vhpiIsUnconstrainedP`; NEW `index_typespecs` for one index type per dimension |
+| `string`, and a subtype of it (`string(1 to 5)`) | `string_typespec`; a constrained one has its index range as `ranges` (NEW for VHDL: a SystemVerilog string is dynamic and has none) |
 | discrete or array range (`l to r`, `l downto r`) | `range` (left, right); `vhpiIsUpP` true for `to`, false for `downto` -- left and right alone cannot order a null range such as `0 downto 7` |
 | `std_logic_vector(7 downto 0)` and other one-dimensional arrays of an enumeration | `array_typespec` over the element `enum_typespec` (the compiler may lower `std_ulogic` arrays to `logic_typespec`) |
 | record (`recordTypeDecl`) | `struct_typespec`, `vpiPacked` false, members `typespec_member` |

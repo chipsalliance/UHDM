@@ -128,6 +128,7 @@ struct VhdlDesign {
   port* bus_port = nullptr;
   mode_view* view = nullptr;
   physical_typespec* distance = nullptr;
+  string_typespec* str5 = nullptr;
   range* distance_range = nullptr;
   access_typespec* int_ptr = nullptr;
   file_typespec* int_file = nullptr;
@@ -224,10 +225,19 @@ VhdlDesign BuildVhdlDesign(Serializer* s) {
   }
   r.distance->Units(units);
 
+  // subtype str5 is string(1 to 5);  a constrained string has its range.
+  r.str5 = s->MakeString_typespec();
+  r.str5->VpiName("str5");
+  range* srange = s->MakeRange();
+  srange->Left_expr(Int(s, 1));
+  srange->Right_expr(Int(s, 5));
+  srange->VhpiIsUpP(true);
+  r.str5->Ranges(Push(s->MakeRangeVec(), srange));
+
   VectorOftypespec* typespecs = s->MakeTypespecVec();
   for (typespec* ts :
        std::vector<typespec*>{std_ulogic, std_logic, slv, natural, bus_rec,
-                              r.distance, r.int_ptr, r.int_file}) {
+                              r.distance, r.int_ptr, r.int_file, r.str5}) {
     ts->VpiParent(m);
     typespecs->push_back(ts);
   }
@@ -515,6 +525,16 @@ TEST(Vhdl, VpiAccess) {
     vpi_release_handle(u);
   }
   EXPECT_EQ(n_units, 2);
+
+  // A constrained string subtype: string(1 to 5).
+  int32_t n_ranges = 0;
+  it = vpi_iterate(vpiRange, H(&s, r.str5));
+  while (vpiHandle rg = vpi_scan(it)) {
+    ++n_ranges;
+    EXPECT_EQ(vpi_get(vhpiIsUpP, rg), 1);
+    vpi_release_handle(rg);
+  }
+  EXPECT_EQ(n_ranges, 1);
 
   vpiHandle ev = H(&s, r.event_attr);
   EXPECT_EQ(vpi_get(vpiType, ev), vhpiSimpAttrNameK);

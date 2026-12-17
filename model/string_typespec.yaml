@@ -17,3 +17,11 @@
 - obj_def: string_typespec
   - extends: typespec
 
+  # VHDL: the index range of a constrained string subtype
+  # (string(1 to 5)); none for an unconstrained one, and none in
+  # SystemVerilog, whose strings are dynamic.
+  - obj_ref: ranges
+    name: ranges
+    vpi: vpiRange
+    type: range
+    card: any
