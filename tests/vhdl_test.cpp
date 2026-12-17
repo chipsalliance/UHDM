@@ -128,6 +128,7 @@ struct VhdlDesign {
   port* bus_port = nullptr;
   mode_view* view = nullptr;
   physical_typespec* distance = nullptr;
+  range* distance_range = nullptr;
   access_typespec* int_ptr = nullptr;
   file_typespec* int_file = nullptr;
   comp_decl* sub_comp = nullptr;
@@ -210,7 +211,9 @@ VhdlDesign BuildVhdlDesign(Serializer* s) {
   range* drange = s->MakeRange();
   drange->Left_expr(Int(s, 0));
   drange->Right_expr(Int(s, 1000000));
+  drange->VhpiIsUpP(true);  // `0 to 1000000`
   r.distance->Ranges(Push(s->MakeRangeVec(), drange));
+  r.distance_range = drange;
   VectorOfenum_const* units = s->MakeEnum_constVec();
   for (auto [name, value] : {std::pair{"um", 1}, std::pair{"mm", 1000}}) {
     enum_const* u = s->MakeEnum_const();
@@ -483,6 +486,9 @@ TEST(Vhdl, VpiAccess) {
   EXPECT_EQ(vpi_get(vhpiIsPostponedP, proc), 1);
   EXPECT_EQ(vpi_get(vhpiIsPassiveP, proc), 0);
 
+  // The written direction of a range: `0 to 1000000`.
+  EXPECT_EQ(vpi_get(vhpiIsUpP, H(&s, r.distance_range)), 1);
+
   vpiHandle bus = H(&s, r.bus_port);
   vpiHandle view = vpi_handle(vpiModeView, bus);
   ASSERT_NE(view, nullptr);
@@ -577,7 +583,7 @@ TEST(Vhdl, Visitor) {
         "\\_attribute_name", "\\_waveform_elem", "vpiArchitectureName:rtl",
         "vpiLanguage:1", "vhpiIsPostponedP:1", "vhpiIsTransportP:1",
         "vhpiIsUnconstrainedP:1", "vhpiIsSharedP:1", "vhpiIsDeferredP:1",
-        "vhpiLoopLabelNameP:outer", "vpiExternalName:1"}) {
+        "vhpiLoopLabelNameP:outer", "vpiExternalName:1", "vhpiIsUpP:1"}) {
     EXPECT_NE(dump.find(expected), std::string::npos)
         << "missing " << expected << " in\n" << dump;
   }
