@@ -30,4 +30,11 @@
     vpi: vpiRightRange
     type: expr
     card: 1
-
+  # VHDL (docs/vhdl.md): the written direction, true for `to`, false for
+  # `downto`.  Left and right alone cannot tell `0 downto 7` from `0 to 7`
+  # (both null) or order bounds that are not static.
+  - property: is_up
+    name: is_up
+    vpi: vhpiIsUpP
+    type: bool
+    card: 1
