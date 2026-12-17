@@ -37,7 +37,8 @@
 
 namespace UHDM {
 
-const uint32_t Serializer::kVersion = 1;
+// 2: 32-bit columns (vpiColumnNo, vpiEndColumnNo were 16 bits).
+const uint32_t Serializer::kVersion = 2;
 
 void Serializer::GarbageCollect() {
   if (!m_enableGC) return;
