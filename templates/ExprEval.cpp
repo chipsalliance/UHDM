@@ -53,6 +53,50 @@
 namespace UHDM {
 
 namespace {
+// The scopes evalFunc() builds for the calls it is evaluating, innermost
+// last.  A subprogram's locals and formals have a value only in such a scope.
+thread_local std::vector<const any *> t_funcFrames;
+
+struct FuncFrameGuard {
+  explicit FuncFrameGuard(const any *frame) { t_funcFrames.push_back(frame); }
+  ~FuncFrameGuard() { t_funcFrames.pop_back(); }
+  FuncFrameGuard(const FuncFrameGuard &) = delete;
+  FuncFrameGuard &operator=(const FuncFrameGuard &) = delete;
+};
+
+// Whether `inst` is, or is inside, a scope evalFunc() is evaluating a call in.
+bool inFuncFrame(const any *inst) {
+  if (t_funcFrames.empty()) return false;
+  for (const any *p = inst; p != nullptr; p = p->VpiParent())
+    if (std::find(t_funcFrames.begin(), t_funcFrames.end(), p) !=
+        t_funcFrames.end())
+      return true;
+  return false;
+}
+
+// Whether `decl` is a variable or a formal declared in a task or function:
+// such a declaration hides an outer parameter of the same name (VHDL LRM
+// 12.3, IEEE 1800-2023 23.9).
+bool isSubprogramLocal(const any *decl) {
+  if (decl == nullptr) return false;
+  if (any_cast<const variables *>(decl) == nullptr &&
+      decl->UhdmType() != UHDM_OBJECT_TYPE::uhdmio_decl)
+    return false;
+  for (const any *p = decl->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    if (any_cast<const task_func *>(p) != nullptr) return true;
+    switch (p->UhdmType()) {
+      case UHDM_OBJECT_TYPE::uhdmbegin:
+      case UHDM_OBJECT_TYPE::uhdmnamed_begin:
+        continue;
+      default:
+        return false;
+    }
+  }
+  return false;
+}
+}  // namespace
+
+namespace {
 // getValue() resolves a name by scanning the param_assigns / parameters of
 // every enclosing scope up to the design.  A scope that imports packages
 // carries every imported parameter, so a name that is NOT a parameter (a loop
@@ -7085,6 +7129,12 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmref_obj) {
     ref_obj *ref = (ref_obj *)result;
     const std::string_view name = ref->VpiName();
+    // A local or formal of a subprogram has no value outside the evaluation
+    // of a call: looking its name up would find an outer parameter it hides
+    // (VHDL `constant params : T := f(x)` next to f's `variable params`
+    // turned f's `return params` into `return f(x)`).
+    if (isSubprogramLocal(ref->Actual_group()) && !inFuncFrame(inst))
+      return (expr *)result;
     if (any *tmp = getValue(name, inst, pexpr, muteError)) {
       result = tmp;
     } else if (const any *actual = ref->Actual_group()) {
@@ -9070,6 +9120,8 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
   Scopes scopes;
   module_inst *modinst = s.MakeModule_inst();
   modinst->VpiParent((any *)inst);
+  // The locals and formals of `func` have their values in `modinst`.
+  const FuncFrameGuard frame(modinst);
   if (const instance *pack = func->Instance()) {
     modinst->Task_funcs(pack->Task_funcs());
     modinst->Parameters(pack->Parameters());
