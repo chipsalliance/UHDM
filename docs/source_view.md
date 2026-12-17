@@ -48,12 +48,22 @@ stored as Cap'n Proto `Data`.  The getter returns a `std::string_view`.
 
 An object with no link has no text a tool may edit.
 
+## Names
+
+Every identifier is a node, spelled as written (an escaped SystemVerilog
+identifier with its backslash, a VHDL name in its own case): `vpiSrcName`
+where it declares or names a construct, `vpiSrcReference` everywhere it is
+used.  A reference located exactly at its identifier (a `ref_obj`, the base of
+a select) links to that node, so the links to the objects that refer to a
+declaration give every span a rename edits.
+
 ## Tools
 
 `uhdm-source-emit FILE.uhdm` reads the view back from the database alone:
 `--out DIR` writes every file (byte for byte), `--check` compares each
 non-synthetic file with the file on disk at its physical path, checks that the
-nodes nest inside their file and that a name node is its name as written, and
+nodes nest inside their file and that a name or reference node is its name
+as written, and
 that the text no node, region or occurrence covers is whitespace and comments
 only; `--list` prints every record with the text it covers, `--stats` the
 counts of links by origin and role.

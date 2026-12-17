@@ -44,6 +44,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 using namespace UHDM;  // NOLINT
@@ -119,7 +120,9 @@ int checkNodes(const VectorOfsource_node* nodes, Span parent,
     }
     last = e;
     // A name node is the name as written.
-    if (n->VpiSourceKind() == vpiSrcName && s <= e && e <= text.size() &&
+    if ((n->VpiSourceKind() == vpiSrcName ||
+         n->VpiSourceKind() == vpiSrcReference) &&
+        s <= e && e <= text.size() &&
         text.substr(s, e - s) != n->VpiName()) {
       std::cerr << file << ": name node '" << n->VpiName() << "' at " << s
                 << " covers '" << text.substr(s, e - s) << "'\n";
@@ -200,14 +203,19 @@ int main(int argc, char** argv) {
     } else if (!a.empty() && a[0] != '-') {
       input = a;
     } else {
-      std::cerr << "usage: uhdm-source-emit [--out DIR] [--check] [--stats] "
-                   "FILE.uhdm\n";
+      std::cerr << "usage: uhdm-source-emit [--out DIR] [--check] [--list] "
+                   "[--stats] FILE.uhdm\n";
       return 2;
     }
   }
   if (input.empty()) {
-    std::cerr << "usage: uhdm-source-emit [--out DIR] [--check] [--stats] "
-                 "FILE.uhdm\n";
+    std::cerr << "usage: uhdm-source-emit [--out DIR] [--check] [--list] "
+                 "[--stats] FILE.uhdm\n";
+    return 2;
+  }
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(input, ec)) {
+    std::cerr << input << ": no such file\n";
     return 2;
   }
   Serializer serializer;
