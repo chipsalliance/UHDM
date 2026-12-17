@@ -97,7 +97,7 @@ in the model.
 | subtype (`subtypeDecl`) | a typespec of the base kind with its constraint, `typedef_alias` to the base; `resolution_func` (NEW on `enum_typespec`) |
 | access type (`accessTypeDecl`) | NEW `access_typespec`: `elem_typespec` is the designated subtype; an object of the type is a `chandle_var` |
 | file type (`fileTypeDecl`) | NEW `file_typespec`: `elem_typespec` is the type of the values; a file object is a `chandle_var` |
-| protected types | not modeled yet (not synthesizable) |
+| protected type (`protectedTypeDecl`) | `class_defn` (its variables and methods); a variable of the type is a `class_var`, a method call a `method_task_call` / `method_func_call` |
 
 ### Concurrent statements
 
@@ -116,8 +116,8 @@ in the model.
 | variable assignment `:=` | `assignment`, `vpiBlocking` true |
 | if / elsif / else | `if_else` chain |
 | case, matching case `case?` (2008) | `case_stmt` / `case_item` (no expression = `others`); NEW `vpiCaseMatching` case type; a range choice is a `range` in the item |
-| for loop (`forLoop`) | `for_stmt` with NEW `loop_var` and `loop_range` (the discrete range, or an `attribute_name` for `x'range`) |
-| while loop / plain loop | `while_stmt` / `forever_stmt` |
+| for loop (`forLoop`) | `for_stmt` with NEW `loop_var` and `loop_range` (the discrete range, or an `attribute_name` for `x'range`); `vpiName` = the loop label |
+| while loop / plain loop | `while_stmt` / `forever_stmt`; `vpiName` = the loop label |
 | exit / next | `break_stmt` / `continue_stmt`, NEW `vpiCondition` and `vhpiLoopLabelNameP` |
 | wait | `wait_stmt` with its condition, NEW `sensitivities` and `timeout` |
 | assert / report | `immediate_assert` whose fail statement is a `sys_task_call` `$info` / `$warning` / `$error` / `$fatal` with the report message |
@@ -140,6 +140,7 @@ in the model.
 | function call, including an overloaded operator | `func_call`; `vhpiIsOperatorP` |
 | conditional expression (2019) | `operation` `vpiConditionOp` chain |
 | operators | VPI operation types; NEW for those SystemVerilog lacks: `mod` `rem`... see below |
+| `and` `or` `nand` `nor` `xor` `xnor` `not` on `boolean` | logical operations: `vpiLogAndOp`, `vpiLogOrOp`, `vpiNotOp` (`nand` / `nor` as a `vpiNotOp` over them), `xor` = `vpiNeqOp`, `xnor` = `vpiEqOp`; on bits and arrays they are the bitwise operations |
 | allocator `new t` / `new t'(v)` | `operation` NEW `vpiVhdlNewOp` with the designated subtype as its typespec; the operand, if any, is the initial value |
 | dereference `p.all` | `operation` NEW `vpiVhdlDerefOp` on the access value |
 | literals | `constant`: integer, real, based (hex, octal, binary), bit string, string, physical (`vpiTimeConst` and others); `null` is a `constant` of `vpiConstType` `vpiNullConst` |
@@ -151,16 +152,18 @@ Operators SystemVerilog has no operation type for (all values in
 the condition operator `??` and the matching relational operators `?=`
 `?/=` `?<` `?<=` `?>` `?>=` (2008).
 
-## Milestones
+## Status
 
-1. **UHDM model** (this branch): the header, the new classes, properties and
-   constants above, unit tests that build a VHDL design in memory, serialize
-   it, read it back and walk it with the visitor and the listener.
-2. **Surelog: analysis**.  A VHDL-2019 grammar and parse tree, design-unit
-   libraries, analysis of the IEEE / std packages.
-3. **Surelog: elaboration** to the UHDM above, for the synthesizable subset
-   first: entities, architectures, processes, signals, `std_logic` /
-   `numeric_std`, generate, component and entity instantiation.
-4. **uhdm2rtlil**: read the VHDL hierarchy; check it against GHDL
-   (ghdl-yosys-plugin) the way read_uhdm is checked against read_verilog and
-   read_slang.  First target: a NEORV32 submodule.
+1. **UHDM model**: done -- the classes, properties and constants above, with
+   `tests/vhdl_test.cpp`.
+2. **Surelog: analysis**: done -- a VHDL-2019 grammar, design-unit libraries,
+   the IEEE / std / Synopsys packages precompiled into `bin/pkg/ieee`.
+3. **Surelog: elaboration** to this model: done for the language as the GHDL,
+   nvc and VESTs corpora exercise it (about 11,400 cases, plus their `*Cob`
+   variants).  What Surelog does not lower yet is listed in its
+   [docs/VHDL.md](https://github.com/chipsalliance/Surelog/blob/master/docs/VHDL.md).
+4. **uhdm2rtlil**: reads the VHDL hierarchy into Yosys and checks it against
+   GHDL's synthesis; its `test/VHDL` sweep runs every Surelog VHDL case.
+
+The source text behind a VHDL design (files, names as written, conditional
+analysis regions) is in the source view: [source_view.md](source_view.md).
