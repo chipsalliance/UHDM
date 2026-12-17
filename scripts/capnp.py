@@ -19,6 +19,7 @@ def _get_schema(type, vpi, card):
       'bool': 'Bool',
       'value': 'UInt64',
       'delay': 'UInt64',
+      'blob': 'Data',
     }
 
     type = mapping.get(type, type)

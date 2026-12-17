@@ -98,3 +98,9 @@
     vpi_obj: vpiModule
     vpi: uhdmtopModules
     card: any
+  # Source view (docs/source_view.md): null unless the compiler retains it.
+  - obj_ref: source_view
+    name: source view
+    vpi: vpiSourceView
+    type: source_view
+    card: 1

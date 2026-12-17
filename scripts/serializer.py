@@ -88,6 +88,9 @@ def generate(models):
                     # every reference at save time was 8% of a large run.
                     saves_adapters.append(f'    builder.set{Vpi}((RawSymbolId)obj->{Vpi_}SymbolId());')
                     restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
+                elif type == 'blob':
+                    saves_adapters.append(f'    {{ const std::string_view v = obj->{Vpi_}(); builder.set{Vpi}(::capnp::Data::Reader(reinterpret_cast<const kj::byte*>(v.data()), v.size())); }}')
+                    restore_adapters.append(f'    {{ const ::capnp::Data::Reader v = reader.get{Vpi}(); obj->{Vpi_}(std::string_view(reinterpret_cast<const char*>(v.begin()), v.size())); }}')
                 elif type in ['string', 'value', 'delay']:
                     saves_adapters.append(f'    {{ const std::string_view v = obj->{Vpi_}(); builder.set{Vpi}((RawSymbolId)serializer->SaveSymbol(obj->{Vpi_}SymbolId(), v)); }}')
                     restore_adapters.append(f'    obj->{Vpi_}(serializer->RestoreSymbol(reader.get{Vpi}()));')
