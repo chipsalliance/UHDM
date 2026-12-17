@@ -424,6 +424,10 @@ void SynthSubset::leaveVhdl(const any* object) {
           case uhdmnamed_begin:
           case uhdmtask:
           case uhdmfunction:
+          // A protected body's variable (VHDL-2019 also `private variable`)
+          // is a member of the enclosing protected object: it is shared
+          // only when that object is.
+          case uhdmclass_defn:
             return;
           default:
             break;
