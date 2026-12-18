@@ -138,6 +138,11 @@ def _get_DeepClone_implementation(model, models):
     content = []
     content.append(f'void {classname}::DeepCopy({classname}* clone, BaseClass* parent, CloneContext* context) const {{')
     content.append( '  [[maybe_unused]] ElaboratorContext* const elaboratorContext = clonecontext_cast<ElaboratorContext*>(context);')
+    if classname == 'for_stmt':
+        # The loop's own parameter (a VHDL `for i in r loop`) first: the
+        # refs in the loop are bound to it, not to the parameter of the loop
+        # copied, while they are cloned.
+        content.append('  if (auto obj = Loop_var()) clone->Loop_var(obj->DeepClone(clone, context));')
     if modeltype != 'class_def':
         content.append(f'  elaboratorContext->m_elaborator.enter{Classname}(clone, nullptr);')
 
@@ -246,6 +251,9 @@ def _get_DeepClone_implementation(model, models):
                     content.append(f'  if (auto obj = {method}()) clone->{method}((instance*) obj);')
                     content.append( '  if (instance* inst = any_cast<instance*>(parent))')
                     content.append( '    clone->Instance(inst);')
+
+                elif (classname == 'for_stmt') and (method == 'Loop_var'):
+                    pass  # Cloned first, above
 
                 elif method == 'Mode_view':
                     # A VHDL mode view is a declaration, shared like a typespec.
