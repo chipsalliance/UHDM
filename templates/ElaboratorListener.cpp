@@ -930,13 +930,30 @@ void ElaboratorListener::leaveInterface_inst(const interface_inst* object,
 
 // Hardcoded implementations
 
+// Whether the scope `frame` of the stack is a VHDL design unit: a name in
+// it, or in a scope nested in it, never designates a declaration of the
+// instance above it.  A VHDL entity sees only its own declarations and those
+// it imports from packages (LRM 12.1-12.4); the instantiating architecture,
+// with its signals and its generate parameters, is not visible in it.  The
+// stack is the INSTANCE hierarchy: walking past the unit found, in a
+// function of an entity instantiated under `gen: for i`, the generate
+// parameter `i` of the instantiating architecture instead of the function's
+// own loop index (Surelog #4692).  A Verilog module keeps the upward walk.
+static bool vhdlUnitScope(const BaseClass* frame) {
+  const instance* inst = any_cast<const instance*>(frame);
+  return inst != nullptr && inst->VpiLanguage() == vpiVhdlLanguage;
+}
+
 any* ElaboratorListener::bindNet(std::string_view name) const {
   if (name.empty()) return nullptr;
+  bool stop = false;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
     if (ignoreLastInstance_) {
       if (i == instStack_.rbegin()) continue;
     }
+    if (stop) break;
+    stop = vhdlUnitScope(std::get<0>(*i));
     const ComponentMap& netMap = std::get<1>(*i);
     ComponentMap::const_iterator netItr = netMap.find(name);
     if (netItr != netMap.end()) {
@@ -992,11 +1009,14 @@ static bool declaredAfter(const BaseClass* frame, const any* decl,
 
 any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
   if (name.empty()) return nullptr;
+  bool stop = false;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
     if (ignoreLastInstance_) {
       if (i == instStack_.rbegin()) continue;
     }
+    if (stop) break;
+    stop = vhdlUnitScope(std::get<0>(*i));
     const ComponentMap& netMap = std::get<1>(*i);
     ComponentMap::const_iterator netItr = netMap.find(name);
     if (netItr != netMap.end()) {
@@ -1034,11 +1054,14 @@ any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
 // Bind to a param in the current instance
 any* ElaboratorListener::bindParam(std::string_view name) const {
   if (name.empty()) return nullptr;
+  bool stop = false;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
     if (ignoreLastInstance_) {
       if (i == instStack_.rbegin()) continue;
     }
+    if (stop) break;
+    stop = vhdlUnitScope(std::get<0>(*i));
     const ComponentMap& paramMap = std::get<2>(*i);
     ComponentMap::const_iterator paramItr = paramMap.find(name);
     if (paramItr != paramMap.end()) {
@@ -1056,11 +1079,14 @@ any* ElaboratorListener::bindParam(std::string_view name) const {
 any* ElaboratorListener::bindTaskFunc(std::string_view name,
                                       const class_var* prefix) const {
   if (name.empty()) return nullptr;
+  bool stop = false;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
     if (ignoreLastInstance_) {
       if (i == instStack_.rbegin()) continue;
     }
+    if (stop) break;
+    stop = vhdlUnitScope(std::get<0>(*i));
     const ComponentMap& funcMap = std::get<3>(*i);
     ComponentMap::const_iterator funcItr = funcMap.find(name);
     if (funcItr != funcMap.end()) {
@@ -1220,6 +1246,12 @@ void ElaboratorListener::enterFor_stmt(const for_stmt* object,
         varMap.emplace(var->VpiName(), var);
       }
     }
+  }
+  // A VHDL loop's parameter (`for i in r loop`): it hides any outer `i`
+  // in the loop (LRM 12.3).  A clone of a loop clones its parameter before
+  // anything else.
+  if (const any* lv = object->Loop_var()) {
+    if (!lv->VpiName().empty()) varMap.emplace(lv->VpiName(), lv);
   }
   if (object->VpiForInitStmts()) {
     for (any* stmt : *object->VpiForInitStmts()) {
