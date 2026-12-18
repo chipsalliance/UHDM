@@ -48,8 +48,10 @@ class SynthSubset final : public VpiListener {
   // $fatal, $finish) are kept.  In a VHDL design unit, a process with a timed
   // or bare wait, file, access, real and time objects, shared variables and
   // every statement using one of them, now or a non-synthesizable system
-  // call are dropped.  allowFormal is accepted for compatibility: assertions
-  // are always kept.
+  // call are dropped.  A statement writing anything else (a signal, a port,
+  // a variable, a function's result) is kept instead, with the objects it
+  // uses and their other uses: dropping it would leave its target undriven.
+  // allowFormal is accepted for compatibility: assertions are always kept.
   SynthSubset(Serializer* serializer,
               std::set<const any*>& nonSynthesizableObjects, design* des,
               bool reportErrors, bool allowFormal);
@@ -97,7 +99,13 @@ class SynthSubset final : public VpiListener {
   bool inVhdlDesignUnit(const any* object);
   bool inVhdlLibraryUnit(const any* object);
   void leaveVhdl(const any* object);
+  struct VhdlDrop {
+    enum Kind { None, Process, Stmt, Assign } kind = None;
+    const any* target = nullptr;
+  };
+  VhdlDrop vhdlDropTarget(const any* object);
   void dropVhdlStmt(const any* object, const std::string& why);
+  bool inDroppedProcess(const any* object) const;
   void reportDropped(const any* object, const std::string& why);
   void filterVhdl();
   void leaveDesign(const design* object, vpiHandle handle) override;
@@ -107,6 +115,9 @@ class SynthSubset final : public VpiListener {
   std::vector<const any*> vhdlDeclOrder_;
   std::vector<const ref_obj*> vhdlRefs_;
   std::vector<const any*> vhdlScopes_;
+  // The subprograms the VHDL calls name.
+  std::vector<const any*> vhdlCalled_;
+  std::set<std::string> vhdlReported_;
   std::set<const any*> vhdlDroppedProcesses_;
   std::set<const any*> vhdlDroppedAssigns_;
   std::set<const any*> vhdlDroppedStmts_;
