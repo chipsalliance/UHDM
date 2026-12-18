@@ -345,6 +345,7 @@ if (UHDM_BUILD_TESTS)
     tests/symbol_factory_test.cpp
     tests/vhdl_test.cpp
     tests/source_view_test.cpp
+    tests/source_emit_test.cpp
     tests/tf_call_test.cpp
     tests/uhdm_listener_test.cpp
     tests/vpi_get_test.cpp
@@ -352,6 +353,11 @@ if (UHDM_BUILD_TESTS)
     tests/vpi_value_conversion_test.cpp
     tests/expr_prettyPrint_test.cpp
   )
+  # uhdm-source-emit --out: the path rule, and the executable itself.
+  target_include_directories(source_emit_test PRIVATE ${PROJECT_SOURCE_DIR}/util)
+  add_dependencies(source_emit_test uhdm-source-emit)
+  target_compile_definitions(source_emit_test PRIVATE
+    UHDM_SOURCE_EMIT_EXE="$<TARGET_FILE:uhdm-source-emit>")
 endif()
 
 # Useful utilities

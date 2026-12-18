@@ -19,8 +19,9 @@
 //
 //   uhdm-source-emit [--out DIR] [--check] [--list] [--stats] FILE.uhdm
 //
-// --out DIR  writes every file under DIR, at its name with any leading '/'
-//            dropped.
+// --out DIR  writes every file under DIR, at its name without its root
+//            ('/', or a drive such as C:\ on Windows); a name that would
+//            leave DIR (`../a.sv`) is an error, not written.
 // --check    compares every non-synthetic file with the file on disk at its
 //            physical path (byte for byte), checks that the nodes nest and
 //            stay inside their file, and that the text no node, region or
@@ -46,6 +47,8 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
+
+#include "uhdm-source-emit-path.h"
 
 using namespace UHDM;  // NOLINT
 
@@ -234,12 +237,16 @@ int main(int argc, char** argv) {
     for (const source_file* f : *v->Source_files()) {
       const std::string_view text = f->VpiSourceContent();
       if (!out.empty()) {
-        std::string name(f->VpiName());
-        while (!name.empty() && name.front() == '/') name.erase(0, 1);
-        const std::filesystem::path p = std::filesystem::path(out) / name;
-        std::filesystem::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary)
-            .write(text.data(), static_cast<std::streamsize>(text.size()));
+        const std::filesystem::path p = sourceEmitPath(out, f->VpiName());
+        if (p.empty()) {
+          std::cerr << f->VpiName() << ": not written, the name leaves "
+                    << out << "\n";
+          ++errors;
+        } else {
+          std::filesystem::create_directories(p.parent_path());
+          std::ofstream(p, std::ios::binary)
+              .write(text.data(), static_cast<std::streamsize>(text.size()));
+        }
       }
       if (list) {
         std::cout << "file " << f->VpiName() << " language "
