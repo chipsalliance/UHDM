@@ -47,10 +47,13 @@ TEST(SourceEmitPath, DropsTheRoot) {
   EXPECT_EQ(sourceEmitPath(dir, "rtl/m.sv"), dir / "rtl" / "m.sv");
   EXPECT_EQ(sourceEmitPath(dir, "/abs/rtl/m.sv"), dir / "abs" / "rtl" / "m.sv");
   EXPECT_EQ(sourceEmitPath(dir, "rtl/./x/../m.sv"), dir / "rtl" / "m.sv");
-#ifdef _WIN32
+  // Windows names, on every platform (a database built on Windows is read
+  // anywhere; MSYS2 and Cygwin see no root in them).
   EXPECT_EQ(sourceEmitPath(dir, "C:\\abs\\m.sv"), dir / "abs" / "m.sv");
   EXPECT_EQ(sourceEmitPath(dir, "C:/abs/m.sv"), dir / "abs" / "m.sv");
-#endif
+  EXPECT_EQ(sourceEmitPath(dir, "c:abs\\m.sv"), dir / "abs" / "m.sv");
+  EXPECT_EQ(sourceEmitPath(dir, "\\\\server\\share\\m.sv"),
+            dir / "server" / "share" / "m.sv");
 }
 
 TEST(SourceEmitPath, NeverLeavesDir) {
@@ -64,6 +67,8 @@ TEST(SourceEmitPath, NeverLeavesDir) {
   EXPECT_TRUE(sourceEmitPath(dir, "../m.sv").empty());
   EXPECT_TRUE(sourceEmitPath(dir, "a/../../m.sv").empty());
   EXPECT_TRUE(sourceEmitPath(dir, "a/..").empty());
+  EXPECT_TRUE(sourceEmitPath(dir, "C:\\..\\m.sv").empty());
+  EXPECT_TRUE(sourceEmitPath(dir, "C:\\").empty());
 }
 
 #ifdef UHDM_SOURCE_EMIT_EXE
@@ -110,7 +115,10 @@ int runEmit(const fs::path& out, const fs::path& uhdm) {
 class SourceEmitOut : public ::testing::Test {
  protected:
   void SetUp() override {
-    m_dir = fs::absolute(fs::path(testing::TempDir())) /
+    // The runtime's own temporary directory: under MSYS2 and Cygwin,
+    // testing::TempDir() is the Windows %TEMP% (C:\temp\), which the POSIX
+    // runtime takes for a relative name.
+    m_dir = fs::temp_directory_path() /
             ("SourceEmitOut-" +
              std::to_string(
                  std::chrono::steady_clock::now().time_since_epoch().count()));
