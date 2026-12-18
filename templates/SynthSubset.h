@@ -95,6 +95,7 @@ class SynthSubset final : public VpiListener {
   // non-synthesizable system call.  Collected while listening, applied by
   // filterNonSynthesizable().
   bool inVhdlDesignUnit(const any* object);
+  bool inVhdlLibraryUnit(const any* object);
   void leaveVhdl(const any* object);
   void dropVhdlStmt(const any* object, const std::string& why);
   void reportDropped(const any* object, const std::string& why);
