@@ -471,8 +471,8 @@ void SynthSubset::leaveVhdl(const any* object) {
       readNames(ca->Rhs(), rhs);
       for (std::string_view n : lhs) {
         if (rhs.count(n) == 0) continue;
-        if (vhdlDroppedAssigns_.insert(ca).second)
-          reportDropped(ca, "delayed self-assignment of " + std::string(n));
+        vhdlOscillators_.emplace_back(
+            ca, "delayed self-assignment of " + std::string(n));
         return;
       }
       return;
@@ -480,10 +480,10 @@ void SynthSubset::leaveVhdl(const any* object) {
     case uhdmsys_func_call:
     case uhdmsys_task_call:
       if (nonSynthSysCalls_.find(object->VpiName()) != nonSynthSysCalls_.end())
-        dropVhdlStmt(object, std::string(object->VpiName()));
+        vhdlEvents_.emplace_back(object, std::string(object->VpiName()));
       return;
     case uhdmfunc_call:
-      if (object->VpiName() == "now") dropVhdlStmt(object, "now");
+      if (object->VpiName() == "now") vhdlEvents_.emplace_back(object, "now");
       if (const function* f = static_cast<const func_call*>(object)->Function())
         vhdlCalled_.push_back(f);
       return;
@@ -499,7 +499,7 @@ void SynthSubset::leaveVhdl(const any* object) {
                             w->Sensitivities()->empty()) &&
                            !timed;
       if (timed || forever)
-        dropVhdlStmt(object, timed ? "wait for" : "wait");
+        vhdlEvents_.emplace_back(object, timed ? "wait for" : "wait");
       return;
     }
     default:
@@ -568,9 +568,18 @@ SynthSubset::VhdlDrop SynthSubset::vhdlDropTarget(const any* object) {
         }
         continue;
       case uhdmbegin:
-      case uhdmnamed_begin:
+      case uhdmnamed_begin: {
         if (isWait) continue;  // up to the process
+        // A declaration's initial value (variable t : time := now): the
+        // declaration is not a statement of the block.
+        const VectorOfany* stmts = p->UhdmType() == uhdmbegin
+                                       ? static_cast<const begin*>(p)->Stmts()
+                                       : static_cast<const named_begin*>(p)->Stmts();
+        if (stmts == nullptr ||
+            std::find(stmts->begin(), stmts->end(), child) == stmts->end())
+          return {};
         return {VhdlDrop::Stmt, child};
+      }
       case uhdmif_stmt:
       case uhdmif_else:
       case uhdmcase_item:
@@ -653,6 +662,25 @@ static const any* targetRoot(const any* lhs) {
     return nullptr;
   }
   return nullptr;
+}
+
+// True when r names the target of an assignment (s <= ..., s(3) <= ...,
+// s.f <= ...), not a value it reads.
+static bool isWriteRef(const ref_obj* r) {
+  const any* c = r;
+  const any* p = r->VpiParent();
+  if (const hier_path* h = any_cast<const hier_path*>(p)) {
+    if (h->Path_elems() == nullptr || h->Path_elems()->empty() ||
+        h->Path_elems()->front() != r)
+      return false;
+    c = p;
+    p = p->VpiParent();
+  }
+  if (const assignment* a = any_cast<const assignment*>(p))
+    return a->Lhs() == c;
+  if (const cont_assign* a = any_cast<const cont_assign*>(p))
+    return a->Lhs() == c;
+  return false;
 }
 
 // An object holding simulation-only state whatever its declaration: a
@@ -747,7 +775,10 @@ class VhdlWrites final : public VpiListener {
 // that the consumer sees what the design computes and reports it (as the
 // elaborated model, whose subprogram bodies are copies, always did).  Only a
 // statement writing nothing but simulation-only state (an access, file,
-// shared, real or time object that is dropped) is dropped.
+// shared, real or time object that is dropped) is dropped.  The same holds
+// for a statement using `now`, a non-synthesizable system call or a wait in
+// a procedure, and, at the level of the process, for a process with a timed
+// or bare wait and for an oscillator.
 void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
   // The elaborated model calls copies of the subprograms, which no scope
   // lists: filter them as the definitions are.
@@ -758,43 +789,125 @@ void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
     listenAny(h);
     vpi_release_handle(h);
   }
-  // Every statement a simulation-only object would take with it.
+  for (const ref_obj* r : vhdlRefs_)
+    if (r->Actual_group() == nullptr && r->VpiName() == "now")
+      vhdlEvents_.emplace_back(r, "now");
+
+  // What a statement, a process or a concurrent assignment writes.
+  std::map<const any*, std::vector<std::pair<const any*, std::string>>>
+      writesOf;
+  auto writes = [&](const any* t)
+      -> const std::vector<std::pair<const any*, std::string>>& {
+    auto [it, inserted] = writesOf.emplace(t, decltype(writesOf)::mapped_type{});
+    if (inserted) {
+      VhdlWrites finder;
+      vpiHandle h = serializer_->MakeUhdmHandle(t->UhdmType(), t);
+      finder.listenAny(h);
+      vpi_release_handle(h);
+      it->second = std::move(finder.writes);
+    }
+    return it->second;
+  };
+
+  // A process with a timed or bare wait, and an oscillator, are test bench
+  // constructs: dropped, unless the design observes what they write (a port,
+  // or a signal something kept reads).  Then dropping them would leave that
+  // signal undriven: they are kept, for the consumer to report.  To a fixed
+  // point: a kept process's reads are live too.
+  std::map<const any*, std::string> procs;  // process or oscillator -> why
+  std::vector<const any*> procOrder;
+  for (const auto& [obj, why] : vhdlEvents_) {
+    if (obj->UhdmType() != uhdmwait_stmt) continue;
+    const VhdlDrop d = vhdlDropTarget(obj);
+    if (d.kind != VhdlDrop::Process) continue;
+    if (procs.emplace(d.target, why).second) procOrder.push_back(d.target);
+  }
+  for (const auto& [ca, why] : vhdlOscillators_)
+    if (procs.emplace(ca, why).second) procOrder.push_back(ca);
+  std::set<const any*> droppedProcs(procOrder.begin(), procOrder.end());
+  std::map<const any*, std::string> keptProcs;
+  auto inDropped = [&droppedProcs](const any* o) {
+    for (const any* p = o; p != nullptr; p = p->VpiParent())
+      if (droppedProcs.count(p)) return true;
+    return false;
+  };
+  for (bool changed = !droppedProcs.empty(); changed;) {
+    changed = false;
+    std::set<const any*> liveReads;
+    for (const ref_obj* r : vhdlRefs_) {
+      const any* a = r->Actual_group();
+      if (a == nullptr || isWriteRef(r) || inDropped(r)) continue;
+      liveReads.insert(a);
+    }
+    for (const any* p : procOrder) {
+      if (!droppedProcs.count(p)) continue;
+      for (const auto& [target, name] : writes(p)) {
+        const bool observed = target == nullptr || isPortNet(target) ||
+                              any_cast<const io_decl*>(target) != nullptr ||
+                              liveReads.count(target) != 0;
+        if (!observed) continue;
+        std::string driven = name;
+        if (target != nullptr && isPortNet(target) &&
+            driven.rfind("signal ", 0) == 0)
+          driven.replace(0, 6, "port");
+        keptProcs.emplace(p, driven);
+        droppedProcs.erase(p);
+        changed = true;
+        break;
+      }
+    }
+  }
+  for (const any* p : procOrder) {
+    const std::string& why = procs[p];
+    const bool assign = p->UhdmType() == uhdmcont_assign;
+    const std::string what = assign ? why : "process with " + why;
+    auto k = keptProcs.find(p);
+    if (k != keptProcs.end()) {
+      reportDropped(p, what + ", kept: it drives " + k->second);
+    } else if (assign) {
+      if (vhdlDroppedAssigns_.insert(p).second) reportDropped(p, what);
+    } else {
+      if (vhdlDroppedProcesses_.insert(p).second) reportDropped(p, what);
+    }
+  }
+
+  // Every statement a simulation-only object, `now`, a non-synthesizable
+  // system call or a wait in a procedure would take with it.
   struct Use {
-    VhdlDrop drop;
     std::set<const any*> decls;
-    std::vector<std::pair<const any*, std::string>> writes;
+    std::vector<std::pair<const any*, std::string>> events;
     bool kept = false;
   };
   std::map<const any*, Use> uses;
   std::vector<const any*> useOrder;
+  auto use = [&](const any* object) -> Use* {
+    const VhdlDrop d = vhdlDropTarget(object);
+    if (d.kind == VhdlDrop::None || d.kind == VhdlDrop::Process ||
+        inDroppedProcess(d.target))
+      return nullptr;
+    auto [it, inserted] = uses.emplace(d.target, Use{});
+    if (inserted) useOrder.push_back(d.target);
+    return &it->second;
+  };
   for (const ref_obj* r : vhdlRefs_) {
     const any* a = r->Actual_group();
     if (a == nullptr || !vhdlDecls_.count(a)) continue;
-    const VhdlDrop d = vhdlDropTarget(r);
-    if (d.kind == VhdlDrop::None || inDroppedProcess(d.target)) continue;
-    auto [it, inserted] = uses.emplace(d.target, Use{d, {}, {}, false});
-    it->second.decls.insert(a);
-    if (inserted) {
-      useOrder.push_back(d.target);
-      VhdlWrites finder;
-      vpiHandle h = serializer_->MakeUhdmHandle(d.target->UhdmType(),
-                                                d.target);
-      finder.listenAny(h);
-      vpi_release_handle(h);
-      it->second.writes = std::move(finder.writes);
-    }
+    if (Use* u = use(r)) u->decls.insert(a);
   }
+  for (const auto& [obj, why] : vhdlEvents_)
+    if (Use* u = use(obj)) u->events.emplace_back(obj, why);
   // Keep the statements writing what stays (not itself a dropped object),
   // the objects they use, and every statement using those, to a fixed point.
   // The kept objects remember what they feed.
   std::map<const any*, std::string> keptDecls;
+  std::map<const any*, std::string> keptUses;
   for (bool changed = true; changed;) {
     changed = false;
     for (const any* t : useOrder) {
       Use& u = uses[t];
       if (u.kept) continue;
       std::string signal;
-      for (const auto& [target, name] : u.writes) {
+      for (const auto& [target, name] : writes(t)) {
         if (target == nullptr || !vhdlDecls_.count(target) ||
             keptDecls.count(target)) {
           signal = name;
@@ -813,6 +926,7 @@ void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
       if (signal.empty()) continue;
       u.kept = true;
       changed = true;
+      keptUses.emplace(t, signal);
       for (const any* d : u.decls) keptDecls.emplace(d, signal);
     }
   }
@@ -831,11 +945,19 @@ void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
   }
   for (const auto& k : keptDecls) vhdlDecls_.erase(k.first);
   for (const ref_obj* r : vhdlRefs_) {
-    if (const any* a = r->Actual_group()) {
+    if (const any* a = r->Actual_group())
       if (vhdlDecls_.count(a)) dropVhdlStmt(r, std::string(a->VpiName()));
-    } else if (r->VpiName() == "now") {
-      dropVhdlStmt(r, "now");
-    }
+  }
+  for (const auto& [obj, why] : vhdlEvents_) {
+    const VhdlDrop d = vhdlDropTarget(obj);
+    if (d.kind == VhdlDrop::None || d.kind == VhdlDrop::Process ||
+        inDroppedProcess(d.target))
+      continue;
+    auto k = keptUses.find(d.target);
+    if (k == keptUses.end())
+      dropVhdlStmt(obj, why);
+    else
+      reportDropped(obj, why + ", kept: it drives " + k->second);
   }
 }
 

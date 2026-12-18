@@ -51,7 +51,9 @@ class SynthSubset final : public VpiListener {
   // call are dropped.  A statement writing anything else (a signal, a port,
   // a variable, a function's result) is kept instead, with the objects it
   // uses and their other uses: dropping it would leave its target undriven.
-  // allowFormal is accepted for compatibility: assertions are always kept.
+  // A process with a timed or bare wait, or an oscillator, is kept when it
+  // drives a port or a signal something kept reads.  allowFormal is accepted
+  // for compatibility: assertions are always kept.
   SynthSubset(Serializer* serializer,
               std::set<const any*>& nonSynthesizableObjects, design* des,
               bool reportErrors, bool allowFormal);
@@ -118,6 +120,10 @@ class SynthSubset final : public VpiListener {
   // The subprograms the VHDL calls name.
   std::vector<const any*> vhdlCalled_;
   std::set<std::string> vhdlReported_;
+  // `now`, a non-synthesizable system call or a timed or bare wait, and
+  // why; an oscillator (a delayed self-assignment), and why.
+  std::vector<std::pair<const any*, std::string>> vhdlEvents_;
+  std::vector<std::pair<const any*, std::string>> vhdlOscillators_;
   std::set<const any*> vhdlDroppedProcesses_;
   std::set<const any*> vhdlDroppedAssigns_;
   std::set<const any*> vhdlDroppedStmts_;
