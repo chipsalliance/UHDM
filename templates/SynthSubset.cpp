@@ -134,6 +134,12 @@ void SynthSubset::leaveAny(const any* object, vpiHandle handle) {
     leaveVhdl(object);
     return;
   }
+  // A protected type an IEEE / STD package declares (std.reflection's
+  // mirrors): a declaration only.  A variable of it the design declares is
+  // reported where it is.
+  if (object->UhdmType() == UHDM_OBJECT_TYPE::uhdmclass_defn &&
+      inVhdlLibraryUnit(object))
+    return;
   switch (object->UhdmType()) {
     case UHDM_OBJECT_TYPE::uhdmfinal_stmt:
     case UHDM_OBJECT_TYPE::uhdmdelay_control:
@@ -337,6 +343,16 @@ bool SynthSubset::inVhdlDesignUnit(const any* object) {
       }
       return it->second;
     }
+    if (p->UhdmType() == uhdmdesign) return false;
+  }
+  return false;
+}
+
+// True for an object of one of the IEEE / STD libraries' VHDL units.
+bool SynthSubset::inVhdlLibraryUnit(const any* object) {
+  for (const any* p = object; p != nullptr; p = p->VpiParent()) {
+    if (const instance* inst = any_cast<const instance*>(p))
+      return inst->VpiLanguage() == vpiVhdlLanguage && !inVhdlDesignUnit(inst);
     if (p->UhdmType() == uhdmdesign) return false;
   }
   return false;
@@ -718,7 +734,7 @@ void SynthSubset::leaveSys_func_call(const sys_func_call* object,
 void SynthSubset::leaveClass_typespec(const class_typespec* object,
                                       vpiHandle handle) {
   // A VHDL protected type: its shared variables are dropped (leaveVhdl).
-  if (inVhdlDesignUnit(object)) return;
+  if (inVhdlDesignUnit(object) || inVhdlLibraryUnit(object)) return;
   if (const any* def = object->Class_defn())
     reportError(def);
   else
