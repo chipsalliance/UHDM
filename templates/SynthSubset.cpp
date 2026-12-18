@@ -794,11 +794,10 @@ void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
       vhdlEvents_.emplace_back(r, "now");
 
   // What a statement, a process or a concurrent assignment writes.
-  std::map<const any*, std::vector<std::pair<const any*, std::string>>>
-      writesOf;
-  auto writes = [&](const any* t)
-      -> const std::vector<std::pair<const any*, std::string>>& {
-    auto [it, inserted] = writesOf.emplace(t, decltype(writesOf)::mapped_type{});
+  using Writes = std::vector<std::pair<const any*, std::string>>;
+  std::map<const any*, Writes> writesOf;
+  auto writes = [&](const any* t) -> const Writes& {
+    auto [it, inserted] = writesOf.emplace(t, Writes{});
     if (inserted) {
       VhdlWrites finder;
       vpiHandle h = serializer_->MakeUhdmHandle(t->UhdmType(), t);
