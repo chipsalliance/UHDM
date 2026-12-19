@@ -3205,6 +3205,39 @@ static constant *foldPatternToConstant(const any *val, const typespec *ts,
   return c;
 }
 
+// A typedef's elaborated copy (`typedef ut_e [0:2] row_t` used in
+// `row_t [0:1]`) can carry the typedef's ranges AND, as its element, the
+// typedef's unnamed body with the same ranges: those ranges would count
+// twice (an 18-bit row of 6 bits, a select of 6-bit rows of it).  The body
+// is the type.
+static const typespec *unaliasPacked(const typespec *ts, ExprEval *ev,
+                                     const any *inst, const any *pexpr,
+                                     bool muteError) {
+  const logic_typespec *alt = any_cast<const logic_typespec *>(ts);
+  const logic_typespec *inner =
+      alt && alt->Elem_typespec()
+          ? any_cast<const logic_typespec *>(
+                alt->Elem_typespec()->Actual_typespec())
+          : nullptr;
+  // Only a named copy over the typedef's unnamed body: `row_t [0:2]` of a
+  // `typedef ut_e [0:2] row_t` (unnamed, element row_t) is a real 2-D type.
+  if (!inner || alt->VpiName().empty() || !inner->VpiName().empty() ||
+      !alt->Ranges() || !inner->Ranges() ||
+      alt->Ranges()->size() != inner->Ranges()->size())
+    return ts;
+  bool iv = false;
+  auto val = [&](const expr *e) {
+    return ev->get_value(iv, ev->reduceExpr(e, iv, inst, pexpr, muteError));
+  };
+  for (size_t i = 0; i < alt->Ranges()->size(); i++) {
+    const range *ra = alt->Ranges()->at(i), *rb = inner->Ranges()->at(i);
+    if (val(ra->Left_expr()) != val(rb->Left_expr()) ||
+        val(ra->Right_expr()) != val(rb->Right_expr()) || iv)
+      return ts;
+  }
+  return inner;
+}
+
 // Element select `[N]` on a PACKED-ARRAY-typed constant: slice the whole
 // element, not bit N.  The constant's VpiSize can be misrecorded (a pattern
 // reduce can size operands by a wrong context), so the geometry trusts the
@@ -3232,6 +3265,7 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
     rgs = nullptr;
   }
   if (cts) {
+    cts = unaliasPacked(cts, ev, inst, pexpr, muteError);
     if (const packed_array_typespec *pt =
             any_cast<const packed_array_typespec *>(cts)) {
       if (pt->Elem_typespec()) ets = pt->Elem_typespec()->Actual_typespec();
@@ -3325,7 +3359,9 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
   // `logic [1:0][3:0]` was cut into two 32-bit elements.
   {
     bool iv3 = false;
-    const uint64_t declEw = ev->size(ets, iv3, inst, pexpr, true, true);
+    const uint64_t declEw =
+        ev->size(unaliasPacked(ets, ev, inst, pexpr, muteError), iv3, inst,
+                 pexpr, true, true);
     if (!iv3 && declEw > 0) {
       const uint64_t total = declEw * n;
       if (bits.size() > total) {
