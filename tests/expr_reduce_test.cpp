@@ -442,6 +442,81 @@ TEST(ExprReduceTest, BoundQueriesWalkTheRequestedDimension) {
   EXPECT_EQ(query("$low", 2), 0);
 }
 
+// `$bits`, `$size` and `$high` of a data type operand (`$bits(logic [N-1:0])`, which
+// Surelog passes as one ref_typespec, Surelog#4719), sized in the instance
+// that holds N.
+TEST(ExprReduceTest, BitsOfATypespecOperand) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  // module top; parameter N = 5;
+  module_inst* top = s.MakeModule_inst();
+  top->VpiName("top");
+  parameter* n = s.MakeParameter();
+  n->VpiName("N");
+  n->VpiParent(top);
+  top->Parameters(s.MakeAnyVec());
+  top->Parameters()->push_back(n);
+  param_assign* pa = s.MakeParam_assign();
+  pa->VpiParent(top);
+  pa->Lhs(n);
+  pa->Rhs(make_const("UINT:5", 32, vpiUIntConst));
+  top->Param_assigns(s.MakeParam_assignVec());
+  top->Param_assigns()->push_back(pa);
+  // [N-1:0], then [3:0]
+  auto n_minus_1 = [&]() {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(vpiSubOp);
+    ref_obj* ref = s.MakeRef_obj();
+    ref->VpiName("N");
+    ref->Actual_group(n);
+    op->Operands(s.MakeAnyVec());
+    op->Operands()->push_back(ref);
+    op->Operands()->push_back(make_const("UINT:1", 32, vpiUIntConst));
+    return op;
+  };
+  auto query = [&](const std::string& fn, bool twoDims) -> int64_t {
+    logic_typespec* ts = s.MakeLogic_typespec();
+    VectorOfrange* ranges = s.MakeRangeVec();
+    range* r1 = s.MakeRange();
+    r1->Left_expr(n_minus_1());
+    r1->Right_expr(make_const("UINT:0", 32, vpiUIntConst));
+    ranges->push_back(r1);
+    if (twoDims) {
+      range* r2 = s.MakeRange();
+      r2->Left_expr(make_const("UINT:3", 32, vpiUIntConst));
+      r2->Right_expr(make_const("UINT:0", 32, vpiUIntConst));
+      ranges->push_back(r2);
+    }
+    ts->Ranges(ranges);
+    sys_func_call* call = s.MakeSys_func_call();
+    call->VpiName(fn);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->VpiParent(call);
+    rt->Actual_typespec(ts);
+    VectorOfany* args = s.MakeAnyVec();
+    args->push_back(rt);
+    call->Tf_call_args(args);
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(call, invalidValue, top, nullptr);
+    if (r == nullptr || invalidValue || r->UhdmType() != uhdmconstant)
+      return -999;
+    return eval.get_value(invalidValue, r);
+  };
+  EXPECT_EQ(query("$bits", false), 5);
+  EXPECT_EQ(query("$bits", true), 20);
+  EXPECT_EQ(query("$size", false), 5);
+  EXPECT_EQ(query("$size", true), 5);
+  EXPECT_EQ(query("$high", true), 4);
+  EXPECT_EQ(query("$low", true), 0);
+}
+
 // An element select of a packed table whose folded value is spelled HEX:
 // (or UINT:) must still be an ELEMENT select: `T[10]` on a
 // `logic [15:0][3:0] T = 64'h21748F3EDA09B65C` is 4'hF, not bit 10 (1'b1).

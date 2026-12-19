@@ -42,6 +42,7 @@
 #include <iostream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -137,8 +138,10 @@ int checkNodes(const VectorOfsource_node* nodes, Span parent,
 }
 
 // The text not covered by a root node, a region or an occurrence: only
-// whitespace and comments.
-int checkTiling(const source_file* f) {
+// whitespace and comments.  In a file read through `include, also a list
+// separator: a fragment such as `.a(x),` holds the comma of a list (ports,
+// parameters, arguments) whose node lies in the including file.
+int checkTiling(const source_file* f, bool included) {
   const std::string_view text = f->VpiSourceContent();
   std::vector<bool> covered(text.size(), false);
   auto cover = [&](uint32_t s, uint32_t e) {
@@ -158,7 +161,8 @@ int checkTiling(const source_file* f) {
   // A UTF-8 byte order mark.
   if (text.substr(0, 3) == "\xEF\xBB\xBF") i = 3;
   while (i < text.size()) {
-    if (covered[i] || isspace(static_cast<unsigned char>(text[i]))) {
+    if (covered[i] || isspace(static_cast<unsigned char>(text[i])) ||
+        (included && text[i] == ',')) {
       ++i;
       continue;
     }
@@ -234,6 +238,12 @@ int main(int argc, char** argv) {
     size_t nodes = 0;
     size_t regions = 0;
     size_t occurrences = 0;
+    std::set<const source_file*> included;
+    for (const source_file* f : *v->Source_files())
+      if (f->Source_occurrences())
+        for (const source_occurrence* o : *f->Source_occurrences())
+          if (o->VpiSourceKind() == vpiSrcInclude && o->Target_file())
+            included.insert(o->Target_file());
     for (const source_file* f : *v->Source_files()) {
       const std::string_view text = f->VpiSourceContent();
       if (!out.empty()) {
@@ -295,7 +305,7 @@ int main(int argc, char** argv) {
         errors += checkNodes(f->Source_nodes(),
                              {0, static_cast<uint32_t>(text.size())},
                              text, f->VpiName());
-        errors += checkTiling(f);
+        errors += checkTiling(f, included.count(f) != 0);
       }
       std::vector<const source_node*> stack;
       if (f->Source_nodes())

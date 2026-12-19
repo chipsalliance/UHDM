@@ -112,6 +112,75 @@ int runEmit(const fs::path& out, const fs::path& uhdm) {
   return std::system(cmd.c_str());
 }
 
+int runCheck(const fs::path& uhdm) {
+  std::string cmd = std::string("\"") + UHDM_SOURCE_EMIT_EXE + "\" --check \"" +
+                    uhdm.string() + "\"";
+#ifdef _WIN32
+  cmd = "\"" + cmd + " > NUL 2>&1\"";
+#else
+  cmd += " > /dev/null 2>&1";
+#endif
+  return std::system(cmd.c_str());
+}
+
+// A view of `top.sv` including `pin.svh` (both synthetic, so --check does
+// not compare them with the disk), saved to `uhdm`.  `pin.svh` holds one
+// named connection, a root node [0, 5), followed by `pinTail`.  With
+// `include` false, no occurrence names `pin.svh` as an included file.
+void saveIncludeView(const fs::path& uhdm, const std::string& pinTail,
+                     bool include = true) {
+  Serializer s;
+  design* d = s.MakeDesign();
+  d->VpiName("d");
+  source_view* v = s.MakeSource_view();
+  v->VpiParent(d);
+  v->VpiSourceFormatVersion(1);
+  d->Source_view(v);
+  v->Source_files(s.MakeSource_fileVec());
+  auto file = [&](const std::string& name, const std::string& bytes) {
+    source_file* f = s.MakeSource_file();
+    f->VpiParent(v);
+    f->VpiName(name);
+    f->VpiPhysicalPath(name);
+    f->VpiLanguage(vpiSystemVerilogLanguage);
+    f->VpiSynthetic(true);
+    f->VpiSourceContent(bytes);
+    v->Source_files()->push_back(f);
+    return f;
+  };
+  auto node = [&](source_file* f, int32_t kind, uint32_t start, uint32_t end) {
+    source_node* n = s.MakeSource_node();
+    n->VpiSourceKind(kind);
+    n->VpiStartOffset(start);
+    n->VpiEndOffset(end);
+    n->Source_file(f);
+    n->VpiParent(f);
+    if (f->Source_nodes() == nullptr) f->Source_nodes(s.MakeSource_nodeVec());
+    f->Source_nodes()->push_back(n);
+  };
+  // `m u (` + include + `.y(z));`: the instance covers the whole line.
+  const std::string inc = "`include \"pin.svh\"";
+  const std::string top = "m u (" + inc + " .y(z));\n";
+  source_file* t = file("top.sv", top);
+  node(t, vpiSrcSvInstantiation, 0, static_cast<uint32_t>(top.size() - 1));
+  source_file* p = file("pin.svh", ".a(x)" + pinTail);
+  node(p, vpiSrcSvNamedConn, 0, 5);
+  if (include) {
+    source_occurrence* o = s.MakeSource_occurrence();
+    o->VpiSourceKind(vpiSrcInclude);
+    o->VpiName("pin.svh");
+    o->VpiStartOffset(5);
+    o->VpiEndOffset(static_cast<uint32_t>(5 + inc.size()));
+    o->Source_file(t);
+    o->VpiParent(t);
+    o->Target_file(p);
+    t->Source_occurrences(s.MakeSource_occurrenceVec());
+    t->Source_occurrences()->push_back(o);
+  }
+  s.MakeUhdmHandle(uhdmdesign, d);
+  s.Save(uhdm);
+}
+
 class SourceEmitOut : public ::testing::Test {
  protected:
   void SetUp() override {
@@ -154,6 +223,27 @@ TEST_F(SourceEmitOut, EscapingNameIsNotWritten) {
   const fs::path out = m_dir / "out";
   EXPECT_NE(runEmit(out, uhdm), 0);
   EXPECT_FALSE(fs::exists(m_dir / "escaped.sv"));
+}
+
+// An included fragment `.a(x),` holds the comma of the including file's
+// port list: a separator, not uncovered text.
+TEST_F(SourceEmitOut, IncludedListSeparatorIsCovered) {
+  const fs::path uhdm = m_dir / "d.uhdm";
+  for (const std::string tail : {",", " ,\n", ", .b(y),"}) {
+    SCOPED_TRACE(tail);
+    // `.b(y)` has no node: only the separators are accepted.
+    saveIncludeView(uhdm, tail);
+    EXPECT_EQ(runCheck(uhdm) != 0, tail == ", .b(y),");
+  }
+  saveIncludeView(uhdm, "");
+  EXPECT_EQ(runCheck(uhdm), 0);
+}
+
+// The same comma in a file nothing includes is still uncovered text.
+TEST_F(SourceEmitOut, SeparatorOutsideAnIncludeIsReported) {
+  const fs::path uhdm = m_dir / "d.uhdm";
+  saveIncludeView(uhdm, ",", false);
+  EXPECT_NE(runCheck(uhdm), 0);
 }
 
 #endif
