@@ -3265,13 +3265,29 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
         rgs = bt->Ranges();
       } else if (bt->Ranges() && bt->Ranges()->size() >= 2) {
         rgs = bt->Ranges();
-        ElaboratorContext elemCtx(&s, false, muteError);
-        bit_typespec *elt = (bit_typespec *)clone_tree(bt, &elemCtx);
-        if (elt->Ranges() && !elt->Ranges()->empty())
-          elt->Ranges()->erase(elt->Ranges()->begin());
-        // An element of a signed packed array is unsigned (IEEE 1800-2023
-        // 7.4.1).
-        elt->VpiSigned(false);
+        // Made once per array type: a select in a loop or a function made
+        // one copy per evaluation (131k, +165 MB, for rggen).  The copy is
+        // checked to still be the one of `bt` (same serializer, same
+        // place), not of a type made since at the same address.
+        static thread_local std::map<const bit_typespec *, bit_typespec *>
+            elemOf;
+        bit_typespec *&elt = elemOf[bt];
+        if (elt && (elt->GetSerializer() != &s ||
+                    elt->VpiFile() != bt->VpiFile() ||
+                    elt->VpiLineNo() != bt->VpiLineNo() ||
+                    elt->VpiColumnNo() != bt->VpiColumnNo() ||
+                    elt->Ranges() == nullptr ||
+                    elt->Ranges()->size() + 1 != bt->Ranges()->size()))
+          elt = nullptr;
+        if (elt == nullptr) {
+          ElaboratorContext elemCtx(&s, false, muteError);
+          elt = (bit_typespec *)clone_tree(bt, &elemCtx);
+          if (elt->Ranges() && !elt->Ranges()->empty())
+            elt->Ranges()->erase(elt->Ranges()->begin());
+          // An element of a signed packed array is unsigned (IEEE 1800-2023
+          // 7.4.1).
+          elt->VpiSigned(false);
+        }
         ets = elt;
       }
     }
