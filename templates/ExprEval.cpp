@@ -3257,6 +3257,23 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
           elt->Ranges()->erase(elt->Ranges()->begin());
         ets = elt;
       }
+    } else if (const bit_typespec *bt = any_cast<const bit_typespec *>(cts)) {
+      // The same shapes of a 2-state vector: `bit signed [1:-1][0:3] P`
+      // selected as `P[1]` is a row, not bit 1 of the value (Surelog#4725).
+      if (bt->Bit_typespec()) {
+        ets = bt->Bit_typespec()->Actual_typespec();
+        rgs = bt->Ranges();
+      } else if (bt->Ranges() && bt->Ranges()->size() >= 2) {
+        rgs = bt->Ranges();
+        ElaboratorContext elemCtx(&s, false, muteError);
+        bit_typespec *elt = (bit_typespec *)clone_tree(bt, &elemCtx);
+        if (elt->Ranges() && !elt->Ranges()->empty())
+          elt->Ranges()->erase(elt->Ranges()->begin());
+        // An element of a signed packed array is unsigned (IEEE 1800-2023
+        // 7.4.1).
+        elt->VpiSigned(false);
+        ets = elt;
+      }
     }
   }
   }
@@ -3286,6 +3303,26 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
   if (iv2) return nullptr;
   int64_t lo = std::min(l, r);
   uint64_t n = (uint64_t)(std::abs(l - r) + 1);
+  // The value sized to the declared type, when the element's width is known:
+  // a value wider than the type is truncated to its low bits, a narrower
+  // one zero-extended.  Without it, a 64-bit integer value of a
+  // `logic [1:0][3:0]` was cut into two 32-bit elements.
+  {
+    bool iv3 = false;
+    const uint64_t declEw = ev->size(ets, iv3, inst, pexpr, true, true);
+    if (!iv3 && declEw > 0) {
+      const uint64_t total = declEw * n;
+      if (bits.size() > total) {
+        bits = bits.substr(bits.size() - total);
+      } else if (bits.size() < total) {
+        // A signed value is sign-extended: not known here, left alone.
+        if (c->VpiConstType() == vpiIntConst ||
+            v.rfind("INT:", 0) == 0)
+          return nullptr;
+        bits.insert(0, total - bits.size(), '0');
+      }
+    }
+  }
   if (n < 1 || bits.size() % n != 0) return nullptr;
   uint64_t ew = bits.size() / n;
   if (ew < 2) return nullptr;
@@ -4811,6 +4848,19 @@ static const typespec *boundParameterTypespec(const any *ref) {
                                   : nullptr;
 }
 
+// Whether `ts` is a packed array of more than one dimension, or of
+// elements of a declared type: a select of it is an element, not a bit.
+static bool packedMultiDim(const typespec *ts) {
+  if (ts == nullptr) return false;
+  if (any_cast<const packed_array_typespec *>(ts)) return true;
+  if (const logic_typespec *lt = any_cast<const logic_typespec *>(ts))
+    return lt->Elem_typespec() ||
+           (lt->Ranges() && lt->Ranges()->size() >= 2);
+  if (const bit_typespec *bt = any_cast<const bit_typespec *>(ts))
+    return bt->Bit_typespec() || (bt->Ranges() && bt->Ranges()->size() >= 2);
+  return false;
+}
+
 // The declared bounds of the first dimension of `ts`, an array type
 // (`g : t_vec(1 to 3)`, `int n [2:4]`).  False for any other type.
 static bool arrayBounds(ExprEval &eval, const typespec *ts, const any *inst,
@@ -4899,6 +4949,23 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       rs = bt->Ranges();
     } else if (const int_typespec *it = any_cast<const int_typespec *>(tsobj)) {
       rs = it->Ranges();
+    } else if (const array_typespec *at =
+                   any_cast<const array_typespec *>(tsobj)) {
+      // A one-dimensional array of single bits (VHDL `type t is array
+      // (integer range <>) of bit`, constrained `t(-2 to 1)`): its value is
+      // a vector, one bit per element.
+      const typespec *ets =
+          at->Elem_typespec() ? at->Elem_typespec()->Actual_typespec()
+                              : nullptr;
+      const bool scalarBit =
+          ets &&
+          ((any_cast<const bit_typespec *>(ets) &&
+            (((const bit_typespec *)ets)->Ranges() == nullptr ||
+             ((const bit_typespec *)ets)->Ranges()->empty())) ||
+           (any_cast<const logic_typespec *>(ets) &&
+            (((const logic_typespec *)ets)->Ranges() == nullptr ||
+             ((const logic_typespec *)ets)->Ranges()->empty())));
+      if (scalarBit) rs = at->Ranges();
     }
     if (!rs || rs->size() != 1) return dr;
     bool iv = false;
@@ -7624,6 +7691,13 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   (constant *)object, (int64_t)index_val, this, s,
                   invalidValue, inst, pexpr, muteError, bsel_param_ts)) {
             result = ec;
+          } else if (packedMultiDim(bsel_param_ts
+                                        ? bsel_param_ts
+                                        : boundParameterTypespec(sel))) {
+            // An element of a packed array whose value could not be sliced
+            // through its declared ranges: left unfolded.  A bit select of
+            // the value read `P[1]` of `bit [1:-1][0:3] P` as one bit
+            // (Surelog#4725).
           } else if (DeclRange dr = declaredRange(name, sel); dr.width > 0) {
             // A bit of a vector of one declared range (a function's local
             // one included): its position from the left (most significant)
@@ -7856,8 +7930,30 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           if (!img.empty() && rsz > 0) {
             if ((int32_t)img.size() < rsz) img.insert(0, rsz - img.size(), '0');
             else if ((int32_t)img.size() > rsz) img.erase(0, img.size() - rsz);
-            if (index_val < (uint64_t)rsz) {
-              char b = img[img.size() - 1 - index_val];
+            // The bit's position from the LSB, through the row's declared
+            // range when its type is known: `P[1][0]` of `bit [1:-1][0:3] P`
+            // is the row's most significant bit (Surelog#4725).
+            int64_t lsb = (int64_t)index_val;
+            if (const typespec *rts =
+                    rc->Typespec() ? rc->Typespec()->Actual_typespec()
+                                   : nullptr) {
+              VectorOfrange *rrg = nullptr;
+              if (const logic_typespec *lt = any_cast<const logic_typespec *>(rts))
+                rrg = lt->Ranges();
+              else if (const bit_typespec *bt = any_cast<const bit_typespec *>(rts))
+                rrg = bt->Ranges();
+              if (rrg && rrg->size() == 1) {
+                bool iv3 = false;
+                const int64_t l = get_value(iv3, reduceExpr(rrg->at(0)->Left_expr(), iv3, inst, pexpr, true));
+                const int64_t r = get_value(iv3, reduceExpr(rrg->at(0)->Right_expr(), iv3, inst, pexpr, true));
+                if (!iv3 && std::abs(l - r) + 1 == rsz)
+                  lsb = l < r ? r - (int64_t)index_val : (int64_t)index_val - r;
+                else
+                  lsb = -1;
+              }
+            }
+            if (lsb >= 0 && lsb < rsz) {
+              char b = img[img.size() - 1 - lsb];
               constant *bc = s.MakeConstant();
               bc->VpiValue(std::string("BIN:") + b);
               bc->VpiSize(1);
@@ -9278,6 +9374,9 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
     }
     args = &argsWithDefaults;
   }
+  // The values of the arguments, while each is a constant or a reference.
+  std::string callKey;
+  bool callKeyed = true;
   // set args
   if (func->Io_decls()) {
     uint32_t index = 0;
@@ -9383,15 +9482,59 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
               }
             }
           }
+          if (callKeyed) {
+            if (const constant *ck = any_cast<const constant *>(exparg)) {
+              callKey.append("c:").append(ck->VpiValue()).append(":");
+              callKey.append(std::to_string(ck->VpiSize()));
+            } else if (const ref_obj *rk = any_cast<const ref_obj *>(exparg)) {
+              callKey.append("r:").append(rk->VpiFullName().empty()
+                                              ? rk->VpiName()
+                                              : rk->VpiFullName());
+              callKey.append(":").append(std::to_string(
+                  reinterpret_cast<uintptr_t>(rk->Actual_group())));
+            } else {
+              callKeyed = false;
+            }
+            callKey.push_back(';');
+          }
           std::map<std::string, const typespec *> local_vars;
           invalidValue =
               setValueInInstance(ioname, io, exparg, invalidValue, s, modinst,
                                  func, local_vars, 0, muteError);
+        } else {
+          callKeyed = false;
         }
       }
       index++;
     }
   }
+  // A call of a function with the arguments of a call of it still being
+  // evaluated recurses without end: its evaluation is that call's again.
+  // `if L /= R` inside `function "/=" (L, R : std_logic) return std_logic`,
+  // bound to the function itself, went ~1000 levels deep for each use of
+  // the operator, 3 GB for GHDL's perf02 (Surelog#4717).  Arguments are
+  // compared when each is a constant or a reference to an object.
+  struct ActiveCall {
+    const function *func;
+    std::string key;
+  };
+  static thread_local std::vector<ActiveCall> activeCalls;
+  if (callKeyed) {
+    for (const ActiveCall &ac : activeCalls) {
+      if (ac.func == func && ac.key == callKey) {
+        invalidValue = true;
+        return nullptr;
+      }
+    }
+  }
+  struct ActiveCallGuard {
+    bool pushed;
+    explicit ActiveCallGuard(bool p) : pushed(p) {}
+    ~ActiveCallGuard() {
+      if (pushed) activeCalls.pop_back();
+    }
+  } activeCallGuard(callKeyed);
+  if (callKeyed) activeCalls.push_back({func, callKey});
   if (func->Variables()) {
     for (auto var : *func->Variables()) {
       if (const ref_typespec *rt = var->Typespec()) {
