@@ -9487,9 +9487,9 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
               callKey.append("c:").append(ck->VpiValue()).append(":");
               callKey.append(std::to_string(ck->VpiSize()));
             } else if (const ref_obj *rk = any_cast<const ref_obj *>(exparg)) {
-              callKey.append("r:").append(rk->VpiFullName().empty()
-                                              ? rk->VpiName()
-                                              : rk->VpiFullName());
+              // VpiName, not VpiFullName: that one is computed and kept on
+              // first read, from wherever the reference hangs at that time.
+              callKey.append("r:").append(rk->VpiName());
               callKey.append(":").append(std::to_string(
                   reinterpret_cast<uintptr_t>(rk->Actual_group())));
             } else {
