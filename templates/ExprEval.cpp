@@ -4801,6 +4801,33 @@ static bool sizedUnsignedFoldOverflows(const expr *e0, const expr *e1,
   return exact >= (long double)(UINT64_C(1) << w);
 }
 
+// The type of the parameter a select (or a reference) is bound to, else
+// null.
+static const typespec *boundParameterTypespec(const any *ref) {
+  const ref_obj *ro = any_cast<const ref_obj *>(ref);
+  const parameter *par =
+      ro ? any_cast<const parameter *>(ro->Actual_group()) : nullptr;
+  return (par && par->Typespec()) ? par->Typespec()->Actual_typespec()
+                                  : nullptr;
+}
+
+// The declared bounds of the first dimension of `ts`, an array type
+// (`g : t_vec(1 to 3)`, `int n [2:4]`).  False for any other type.
+static bool arrayBounds(ExprEval &eval, const typespec *ts, const any *inst,
+                        const any *pexpr, bool muteError, int64_t &left,
+                        int64_t &right) {
+  const array_typespec *at = any_cast<const array_typespec *>(ts);
+  if (at == nullptr || at->Ranges() == nullptr || at->Ranges()->empty())
+    return false;
+  const range *r = at->Ranges()->at(0);
+  bool inv = false;
+  left = (int64_t)eval.get_value(
+      inv, eval.reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError));
+  right = (int64_t)eval.get_value(
+      inv, eval.reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError));
+  return !inv;
+}
+
 expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                            const any *inst, const any *pexpr, bool muteError) {
   if (!result) return nullptr;
@@ -4859,10 +4886,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       }
       break;
     }
-    if (!tsobj) {
-      if (!getTypespecFunctor) return dr;
+    if (!tsobj && getTypespecFunctor)
       tsobj = getTypespecFunctor(name, inst, pexpr);
-    }
+    // The parameter the select is bound to: the functor knows no VHDL
+    // constant (`u : std_logic_vector(4 to 7)`).
+    if (!tsobj) tsobj = (any *)boundParameterTypespec(from);
     if (!tsobj) return dr;
     VectorOfrange *rs = nullptr;
     if (const logic_typespec *lt = any_cast<const logic_typespec *>(tsobj)) {
@@ -7365,6 +7393,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           (object && object->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_var)
               ? object
               : nullptr;
+      // The DECLARED bounds of a selected array: element `index` is the
+      // operand `index - left` (ascending) or `left - index` (descending) of
+      // a positional pattern.  Taking the operand at the raw index read
+      // `g(1)` of `g : t_vec(1 to 3) := (xa, xb, xc)` as xb.
+      int64_t selLeft = 0, selRight = 0;
+      const bool selArray = arrayBounds(
+          *this, bsel_param_ts ? bsel_param_ts : boundParameterTypespec(sel),
+          inst, pexpr, muteError, selLeft, selRight);
+      const int64_t selWidth =
+          selArray ? std::abs(selLeft - selRight) + 1 : 0;
       if (object) {
         if (param_assign *passign = any_cast<param_assign *>(object)) {
           object = (any *)passign->Rhs();
@@ -7463,6 +7501,20 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               result = b;
           } else if (opType == vpiAssignmentPatternOp) {
             VectorOfany *ops = op->Operands();
+            // A positional pattern of as many elements as the declared
+            // range: the element at its position from the left (operands
+            // reversed when Surelog reordered them).  Out of the range: no
+            // element, as an index past the operands.
+            if (ops && selArray && selWidth == (int64_t)ops->size() &&
+                std::none_of(ops->begin(), ops->end(), [](const any *o) {
+                  return o->UhdmType() == UHDM_OBJECT_TYPE::uhdmtagged_pattern;
+                })) {
+              const int64_t idx = (int64_t)index_val;
+              int64_t pos = selLeft <= selRight ? idx - selLeft : selLeft - idx;
+              if (pos >= selWidth) pos = -1;
+              if (pos >= 0 && op->VpiReordered()) pos = selWidth - 1 - pos;
+              index_val = pos >= 0 ? (uint64_t)pos : ops->size();
+            }
             if (ops && (index_val < ops->size())) {
               result = ops->at(index_val);
               if (result->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation) {
@@ -7557,7 +7609,37 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   (constant *)object, (int64_t)index_val, this, s,
                   invalidValue, inst, pexpr, muteError, bsel_param_ts)) {
             result = ec;
-                  } else {
+          } else if (DeclRange dr = declaredRange(name, sel); dr.width > 0) {
+            // A bit of a vector of one declared range (a function's local
+            // one included): its position from the left (most significant)
+            // bit.  Out of the range, or a value whose bits are not known:
+            // left unfolded.
+            const int64_t selWidth = dr.width;
+            const int64_t lsb = dr.lsbOf((int64_t)index_val);
+            const int64_t pos =
+                (lsb < 0 || lsb >= selWidth) ? -1 : selWidth - 1 - lsb;
+            std::string bin = toBinary((constant *)object);
+            if (!bin.empty() && (int64_t)bin.size() < selWidth)
+              bin.insert(0, selWidth - bin.size(), '0');
+            else if ((int64_t)bin.size() > selWidth)
+              bin = bin.substr(bin.size() - selWidth);
+            if (pos >= 0 && (int64_t)bin.size() == selWidth) {
+              const std::string v(1, bin[pos]);
+              constant *c = s.MakeConstant();
+              c->VpiValue("BIN:" + v);
+              c->VpiDecompile("1'b" + v);
+              c->VpiSize(1);
+              c->VpiConstType(vpiBinaryConst);
+              // Located as reduceBitSelect() locates the bit: at the value.
+              const constant *val = (const constant *)object;
+              c->VpiFile(val->VpiFile());
+              c->VpiLineNo(val->VpiLineNo());
+              c->VpiColumnNo(val->VpiColumnNo());
+              c->VpiEndLineNo(val->VpiEndLineNo());
+              c->VpiEndColumnNo(val->VpiColumnNo() + 1);
+              result = c;
+            }
+          } else {
             result = reduceBitSelect((constant *)object,
                                      static_cast<uint32_t>(index_val),
                                      invalidValue, inst, pexpr);
