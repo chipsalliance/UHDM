@@ -509,11 +509,13 @@ void UhdmLint::checkScopeNameClashes(const module_inst* mi) {
 
 void UhdmLint::checkMultiContAssign(
     const std::vector<UHDM::cont_assign*>* assigns) {
-  for (uint32_t i = 0; i < assigns->size() - 1; i++) {
+  // `i + 1 < size()`: `size() - 1` wraps around on an empty list.
+  for (size_t i = 0; i + 1 < assigns->size(); i++) {
     const cont_assign* cassign = assigns->at(i);
     if (cassign->VpiStrength0() || cassign->VpiStrength1()) continue;
 
     const expr* lhs_exp = cassign->Lhs();
+    if (lhs_exp == nullptr) continue;
     if (const operation* op = cassign->Rhs<operation>()) {
       bool triStatedOp = false;
       if (op->Operands()) {
@@ -529,7 +531,7 @@ void UhdmLint::checkMultiContAssign(
       }
       if (triStatedOp) continue;
     }
-    for (uint32_t j = i + 1; j < assigns->size(); j++) {
+    for (size_t j = i + 1; j < assigns->size(); j++) {
       const cont_assign* as = assigns->at(j);
       if (as->VpiStrength0() || as->VpiStrength1()) continue;
 

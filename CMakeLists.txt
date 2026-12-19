@@ -343,6 +343,7 @@ if (UHDM_BUILD_TESTS)
     tests/restore_append_test.cpp
     tests/statement_test.cpp
     tests/symbol_factory_test.cpp
+    tests/lint_test.cpp
     tests/vhdl_test.cpp
     tests/source_view_test.cpp
     tests/source_emit_test.cpp

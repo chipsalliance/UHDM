@@ -6713,6 +6713,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           } else {
             walk_obj(obj);
           }
+        } else if (at == uhdmref_typespec) {
+          // A data type operand: `$size(logic [N-1:0])`.
+          walk_ts(arg0);
         } else {
           dim_ok = false;
         }
@@ -6895,6 +6898,18 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             } else {
               invalidValue = true;
             }
+          }
+        } else if (argtype == UHDM_OBJECT_TYPE::uhdmref_typespec &&
+                   (name == "$bits")) {
+          // A data type operand (`$bits(logic [N-1:0])`), sized in this
+          // instance.  (`$size` and the bound queries walk its dimensions
+          // above.)
+          bool invalid = false;
+          const uint64_t tbits =
+              size(arg, invalid, inst, pexpr, true, muteError);
+          if (!invalid && tbits != 0) {
+            bits += tbits;
+            found = true;
           }
         } else if (argtype == UHDM_OBJECT_TYPE::uhdmoperation) {
           operation *oper = (operation *)arg;
