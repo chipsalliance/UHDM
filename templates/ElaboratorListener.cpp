@@ -648,7 +648,10 @@ static bool sameDeclaration(const any* a, const any* b) {
 // rebinding it by name picked whichever overload the lookup met.  VUnit's
 // get_logger(id) calls the nested get_logger(lineage, parent), which calls
 // itself on a shorter lineage: both were rebound to get_logger(name,
-// parent), and the evaluation of those calls never ended.
+// parent), and the evaluation of those calls never ended.  A method call
+// too: `c2.get` in the body of a protected type's own `get` (an alias of
+// the method of a private variable) was rebound to the enclosing `get`,
+// a call of itself.
 template <typename T>
 static T* sameOverload(T* found, T* orig) {
   if (found == nullptr || orig == nullptr || found == orig) return found;
@@ -689,13 +692,18 @@ void ElaboratorListener::bindScheduledTaskFunc() {
         tc->Task(f);
       }
     } else if (call->UhdmType() == UHDM_OBJECT_TYPE::uhdmmethod_func_call) {
-      if (function* f =
-              any_cast<function*>(bindTaskFunc(call->VpiName(), prefix))) {
-        ((method_func_call*)call)->Function(f);
+      method_func_call* fc = (method_func_call*)call;
+      if (function* f = sameOverload(
+              any_cast<function*>(bindTaskFunc(call->VpiName(), prefix)),
+              fc->Function())) {
+        fc->Function(f);
       }
     } else if (call->UhdmType() == UHDM_OBJECT_TYPE::uhdmmethod_task_call) {
-      if (task* f = any_cast<task*>(bindTaskFunc(call->VpiName(), prefix))) {
-        ((method_task_call*)call)->Task(f);
+      method_task_call* tc = (method_task_call*)call;
+      if (task* f = sameOverload(
+              any_cast<task*>(bindTaskFunc(call->VpiName(), prefix)),
+              tc->Task())) {
+        tc->Task(f);
       }
     }
   }
