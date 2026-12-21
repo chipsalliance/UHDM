@@ -1630,8 +1630,25 @@ void ElaboratorListener::leaveMethod_func_call(const method_func_call* object,
   }
 }
 
+const enum_const* ElaboratorListener::boundEnumLiteral(const ref_obj* ref) {
+  if (ref == nullptr || any_cast<const enum_const*>(ref->Actual_group()) == nullptr ||
+      ref->Typespec() == nullptr)
+    return nullptr;
+  const enum_typespec* et =
+      any_cast<const enum_typespec*>(ref->Typespec()->Actual_typespec());
+  if (et == nullptr || et->Enum_consts() == nullptr) return nullptr;
+  for (const enum_const* ec : *et->Enum_consts())
+    if (ec->VpiName() == ref->VpiName()) return ec;
+  return nullptr;
+}
+
 void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
   const any* actual = (any_cast<ref_obj*>(object))->Actual_group();
+  // An overloaded enumeration literal keeps the type it was resolved to.
+  if (const enum_const* ec = boundEnumLiteral(object)) {
+    ((ref_obj*)object)->Actual_group((any*)ec);
+    return;
+  }
   const any* parent = object->VpiParent();
   // A reference inside a UDP definition (its `initial q = 1'b0;`) names the
   // UDP's own port: the instance stack below is the INSTANTIATING module's,

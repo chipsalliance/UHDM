@@ -193,6 +193,9 @@ def _get_DeepClone_implementation(model, models):
             if card == '1':
                 if (classname in ['ref_obj', 'ref_var']) and (method == 'Actual_group'):
                     includes.add('ElaboratorListener')
+                    if classname == 'ref_obj':
+                        # An overloaded enumeration literal keeps the type it was resolved to.
+                        content.append(f'  if (const enum_const* ec = ElaboratorListener::boundEnumLiteral(this)) clone->{method}((any*) ec);')
                     content.append(f'  if (!clone->{method}()) clone->{method}(elaboratorContext->m_elaborator.bindAny(VpiName()));')
                     content.append(f'  if (!clone->{method}()) clone->{method}((any*) {method}());')
 
