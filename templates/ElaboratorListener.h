@@ -76,6 +76,12 @@ class ElaboratorListener final : public VpiListener {
   // scope declares after it is not visible there yet, and the name is
   // looked up in the enclosing scopes instead.
   any* bindAny(std::string_view name, const any* ref = nullptr) const;
+  // The enumeration literal `ref` names, of the type the front-end resolved
+  // it to: `ref` is bound to a literal and typed by an enumeration type
+  // with a literal of that name; null otherwise.  A VHDL literal several
+  // types declare (LRM 4.5.3) is the one of the type its context requires;
+  // binding the name again would select the first literal so spelled.
+  static const enum_const* boundEnumLiteral(const ref_obj* ref);
   // The instance being elaborated (top of the instance stack), or null.
   const any* currentInstance() const {
     return instStack_.empty() ? nullptr
