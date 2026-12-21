@@ -94,6 +94,21 @@ bool isSubprogramLocal(const any *decl) {
   }
   return false;
 }
+
+// The block a VHDL process declares `decl` in, a constant of the process
+// (a parameter of the process's begin): null for any other declaration.
+const scope *processDeclaration(const any *decl) {
+  if (decl == nullptr || decl->UhdmType() != UHDM_OBJECT_TYPE::uhdmparameter)
+    return nullptr;
+  const any *blk = decl->VpiParent();
+  if (blk == nullptr || (blk->UhdmType() != UHDM_OBJECT_TYPE::uhdmbegin &&
+                         blk->UhdmType() != UHDM_OBJECT_TYPE::uhdmnamed_begin))
+    return nullptr;
+  if (blk->VpiParent() == nullptr ||
+      any_cast<const process_stmt *>(blk->VpiParent()) == nullptr)
+    return nullptr;
+  return any_cast<const scope *>(blk);
+}
 }  // namespace
 
 namespace {
@@ -6461,6 +6476,44 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               c->VpiSize(64);
               c->VpiConstType(vpiUIntConst);
               result = c;
+            } else if (ttps == UHDM_OBJECT_TYPE::uhdmbit_typespec &&
+                       (((const bit_typespec *)tps)->VpiVector() ||
+                        (((const bit_typespec *)tps)->Ranges() &&
+                         !((const bit_typespec *)tps)->Ranges()->empty()))) {
+              // A conversion to an array of bits (VHDL `bit_vector(f)`,
+              // Surelog #4794) keeps the operand's bits: a constant of a
+              // known size stays that constant; anything else is not
+              // folded here -- a one-bit image dropped all but the low bit.
+              const bit_typespec *btps = (const bit_typespec *)tps;
+              if (btps->Ranges() && !btps->Ranges()->empty()) {
+                // A constrained array of bits (`bit [3:0]'(x)`): x at that
+                // width.
+                bool sizeInvalid = false;
+                uint64_t w =
+                    size(tps, sizeInvalid, inst, pexpr, true, muteError);
+                if (sizeInvalid || w == 0 || w > 64) break;
+                std::string bits;
+                for (uint64_t i = w; i-- > 0;)
+                  bits += ((val0 >> i) & 1) ? '1' : '0';
+                constant *c = s.MakeConstant();
+                c->VpiValue("BIN:" + bits);
+                c->VpiDecompile(bits);
+                c->VpiSize(static_cast<int32_t>(w));
+                c->VpiConstType(vpiBinaryConst);
+                result = c;
+                break;
+              }
+              const constant *oc = any_cast<const constant *>(oper);
+              if (oc == nullptr || oc->VpiSize() <= 0) break;
+              // An unconstrained one is as wide as its operand.  A copy: the
+              // operand may be an object of the model (the value a function
+              // body returns), which the caller relocates.
+              constant *c = s.MakeConstant();
+              c->VpiValue(oc->VpiValue());
+              c->VpiDecompile(oc->VpiDecompile());
+              c->VpiSize(oc->VpiSize());
+              c->VpiConstType(oc->VpiConstType());
+              result = c;
             } else if (ttps == UHDM_OBJECT_TYPE::uhdmbit_typespec) {
               constant *c = s.MakeConstant();
               c->VpiValue("BIN:" + std::to_string((int64_t)val0 & 1));
@@ -7297,6 +7350,28 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     // turned f's `return params` into `return f(x)`).
     if (isSubprogramLocal(ref->Actual_group()) && !inFuncFrame(inst))
       return (expr *)result;
+    // A constant of a VHDL process, named in a subprogram the process
+    // declares: its value is the process's, not that of the instance's
+    // object of the same name (Surelog #4783).
+    if (const scope *blk = processDeclaration(ref->Actual_group())) {
+      if (blk->Param_assigns()) {
+        for (const param_assign *pa : *blk->Param_assigns()) {
+          if (pa->Lhs() != ref->Actual_group() || pa->Rhs() == nullptr)
+            continue;
+          bool iv = false;
+          expr *v = reduceExpr(pa->Rhs(), iv, inst, pexpr, muteError);
+          const constant *c = any_cast<const constant *>(v);
+          if (iv || c == nullptr) break;
+          constant *copy = s.MakeConstant();
+          copy->VpiValue(c->VpiValue());
+          copy->VpiDecompile(c->VpiDecompile());
+          copy->VpiSize(c->VpiSize());
+          copy->VpiConstType(c->VpiConstType());
+          return copy;
+        }
+      }
+      return (expr *)result;
+    }
     if (any *tmp = getValue(name, inst, pexpr, muteError)) {
       result = tmp;
     } else if (const any *actual = ref->Actual_group()) {
@@ -7322,6 +7397,32 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     return (expr *)result;
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmhier_path) {
     hier_path *path = (hier_path *)result;
+    // A VHDL external constant (`<< constant .top.b1.k : natural >>`),
+    // its leaf bound: the value of that constant (Surelog #4787).
+    if (path->VpiExternalName() && path->Path_elems() &&
+        !path->Path_elems()->empty()) {
+      const ref_obj *leaf =
+          any_cast<const ref_obj *>(path->Path_elems()->back());
+      const parameter *k =
+          leaf ? any_cast<const parameter *>(leaf->Actual_group()) : nullptr;
+      const scope *sc = k ? any_cast<const scope *>(k->VpiParent()) : nullptr;
+      if (sc != nullptr && sc->Param_assigns()) {
+        for (const param_assign *pa : *sc->Param_assigns()) {
+          if (pa->Lhs() != k || pa->Rhs() == nullptr) continue;
+          bool iv = false;
+          expr *v = reduceExpr(pa->Rhs(), iv, inst, pexpr, muteError);
+          if (const constant *c = any_cast<const constant *>(v); c && !iv) {
+            constant *copy = s.MakeConstant();
+            copy->VpiValue(c->VpiValue());
+            copy->VpiDecompile(c->VpiDecompile());
+            copy->VpiSize(c->VpiSize());
+            copy->VpiConstType(c->VpiConstType());
+            return copy;
+          }
+          break;
+        }
+      }
+    }
     return (expr *)decodeHierPath(path, invalidValue, inst, pexpr, ReturnType::VALUE);
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmstruct_var) {
     // A struct value computed by a constant function keeps its member values
@@ -9739,6 +9840,13 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
             constant *c = (constant *)p->Rhs();
             ElaboratorContext elaboratorContext(&s, false, muteError);
             c = (constant *)clone_tree(c, &elaboratorContext);
+            // An unconstrained vector result (VHDL `return unsigned`) is
+            // as wide as the value returned: its typespec, rangeless,
+            // measures one bit and cut "0011" down to "1" (Surelog #4794).
+            if (ltps->VpiVector() &&
+                (ltps->Ranges() == nullptr || ltps->Ranges()->empty()) &&
+                c->VpiSize() > 0)
+              return c;
             if (c->VpiConstType() == vpiBinaryConst) {
               std::string_view val = c->VpiValue();
               val.remove_prefix(std::string_view("BIN:").length());

@@ -710,3 +710,128 @@ TEST(Vhdl, LintSkipsVhdlUnits) {
   EXPECT_EQ(undefinedCalls(0), 1);  // SystemVerilog: reported
   EXPECT_EQ(undefinedCalls(vpiVhdlLanguage), 0);
 }
+
+namespace {
+// A VHDL architecture work@m:
+//   constant x : integer := 5;              -- m's parameter x
+//   b1 : block is constant k : natural; ... -- gen_scope b1, parameter k
+//   process  -- begin with parameter x (10), and function f, hoisted into
+//            -- m's task_funcs, whose `return x` the front end bound to it
+//   ... << constant ^.b1.k : natural >> ... -- an external name
+struct ElabDesign {
+  design* d = nullptr;
+  module_inst* m = nullptr;
+  parameter* processX = nullptr;
+  parameter* k = nullptr;
+  ref_obj* fx = nullptr;
+  ref_obj* leaf = nullptr;
+};
+
+parameter* Param(Serializer* s, any* parent, std::string_view name) {
+  parameter* p = s->MakeParameter();
+  p->VpiName(name);
+  p->VpiParent(parent);
+  return p;
+}
+
+ElabDesign BuildElabDesign(Serializer* s) {
+  ElabDesign r;
+  r.d = s->MakeDesign();
+  r.d->VpiName("d");
+  module_inst* m = r.m = s->MakeModule_inst();
+  m->VpiName("work@m");
+  m->VpiDefName("work@m");
+  m->VpiFullName("work@m");
+  m->VpiTop(true);
+  m->VpiTopModule(true);
+  m->VpiLanguage(vpiVhdlLanguage);
+  m->VpiParent(r.d);
+  r.d->TopModules(Push(s->MakeModule_instVec(), m));
+  m->Parameters(Push(s->MakeAnyVec(), Param(s, m, "x")));
+  // b1 : block, with its constant k.
+  gen_scope_array* gsa = s->MakeGen_scope_array();
+  gsa->VpiName("b1");
+  gsa->VpiParent(m);
+  gen_scope* b1 = s->MakeGen_scope();
+  b1->VpiName("b1");
+  b1->VpiParent(gsa);
+  gsa->Gen_scopes(Push(s->MakeGen_scopeVec(), b1));
+  m->Gen_scope_arrays(Push(s->MakeGen_scope_arrayVec(), gsa));
+  r.k = Param(s, b1, "k");
+  b1->Parameters(Push(s->MakeAnyVec(), r.k));
+  // The process and its constant x.
+  always* proc = s->MakeAlways();
+  proc->VpiParent(m);
+  begin* body = s->MakeBegin();
+  body->VpiParent(proc);
+  proc->Stmt(body);
+  r.processX = Param(s, body, "x");
+  body->Parameters(Push(s->MakeAnyVec(), r.processX));
+  m->Process(Push(s->MakeProcess_stmtVec(), (process_stmt*)proc));
+  // function f return integer is begin return x; end;
+  function* f = s->MakeFunction();
+  f->VpiName("f");
+  f->VpiParent(m);
+  begin* fb = s->MakeBegin();
+  fb->VpiParent(f);
+  f->Stmt(fb);
+  return_stmt* ret = s->MakeReturn_stmt();
+  ret->VpiParent(fb);
+  fb->Stmts(Push(s->MakeAnyVec(), ret));
+  r.fx = s->MakeRef_obj();
+  r.fx->VpiName("x");
+  r.fx->VpiParent(ret);
+  r.fx->Actual_group(r.processX);
+  ret->VpiCondition(r.fx);
+  m->Task_funcs(Push(s->MakeTask_funcVec(), (task_func*)f));
+  // o <= << constant ^.b1.k : natural >>;
+  cont_assign* ca = s->MakeCont_assign();
+  ca->VpiParent(m);
+  m->Cont_assigns(Push(s->MakeCont_assignVec(), ca));
+  hier_path* hp = s->MakeHier_path();
+  hp->VpiName("^.b1.k");
+  hp->VpiExternalName(true);
+  hp->VpiParent(ca);
+  ca->Rhs(hp);
+  hp->Path_elems(s->MakeAnyVec());
+  for (std::string_view n : {"^", "b1", "k"}) {
+    ref_obj* e = s->MakeRef_obj();
+    e->VpiName(n);
+    e->VpiParent(hp);
+    hp->Path_elems()->push_back(e);
+    r.leaf = e;
+  }
+  any_cast<ref_obj*>(hp->Path_elems()->at(1))->Actual_group(b1);
+  return r;
+}
+}  // namespace
+
+// A name in a subprogram declared in a process keeps the process's
+// declaration the front end bound (Surelog #4783), and the leaf of an
+// external name is bound in the region its path names (Surelog #4787).
+TEST(Vhdl, ElaborationBindsProcessAndExternalNames) {
+  Serializer s;
+  ElabDesign r = BuildElabDesign(&s);
+  ElaboratorContext ctx(&s, /*debug=*/false, /*muteErrors=*/true);
+  std::vector<vpiHandle> designs{s.MakeUhdmHandle(uhdmdesign, r.d)};
+  ctx.m_elaborator.listenDesigns(designs);
+  const module_inst* top = r.d->TopModules()->front();
+  ASSERT_NE(top->Task_funcs(), nullptr);
+  const function* f = any_cast<const function*>(top->Task_funcs()->front());
+  ASSERT_NE(f, nullptr);
+  const begin* fb = any_cast<const begin*>(f->Stmt());
+  ASSERT_NE(fb, nullptr);
+  const return_stmt* ret = any_cast<const return_stmt*>(fb->Stmts()->front());
+  const ref_obj* x = any_cast<const ref_obj*>(ret->VpiCondition());
+  ASSERT_NE(x, nullptr);
+  const any* xa = x->Actual_group();
+  ASSERT_NE(xa, nullptr);
+  EXPECT_NE(xa, top->Parameters()->front());  // not the architecture's x
+  EXPECT_EQ(xa->VpiParent()->UhdmType(), uhdmbegin);
+  const hier_path* hp = any_cast<const hier_path*>(top->Cont_assigns()->front()->Rhs());
+  ASSERT_NE(hp, nullptr);
+  const ref_obj* leaf = any_cast<const ref_obj*>(hp->Path_elems()->back());
+  ASSERT_NE(leaf->Actual_group(), nullptr);
+  EXPECT_EQ(leaf->Actual_group()->VpiName(), "k");
+  EXPECT_EQ(leaf->Actual_group()->UhdmType(), uhdmparameter);
+}

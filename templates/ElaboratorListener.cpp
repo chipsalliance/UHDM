@@ -1642,6 +1642,85 @@ const enum_const* ElaboratorListener::boundEnumLiteral(const ref_obj* ref) {
   return nullptr;
 }
 
+// `top.g[0]`'s last name, g[0].
+static std::string_view lastName(std::string_view n) {
+  const size_t dot = n.rfind('.');
+  return dot == std::string_view::npos ? n : n.substr(dot + 1);
+}
+
+// The member `elem` names of the region the element before it in the
+// external name `hp` denotes: a block or generate scope, an instance.
+static any* externalNameMember(const hier_path* hp, const ref_obj* elem) {
+  const VectorOfany* elems = hp->Path_elems();
+  if (elems == nullptr) return nullptr;
+  const any* prev = nullptr;
+  for (const any* e : *elems) {
+    if (e == elem) break;
+    prev = e;
+  }
+  const ref_obj* pr = any_cast<const ref_obj*>(prev);
+  if (pr == nullptr || pr->Actual_group() == nullptr) return nullptr;
+  const any* region = pr->Actual_group();
+  std::string name(elem->VpiName());
+  // g(0): the generate scope g[0].
+  if (const bit_select* bs = any_cast<const bit_select*>(elem)) {
+    const constant* c = any_cast<const constant*>(bs->VpiIndex());
+    if (c == nullptr) return nullptr;
+    std::string_view v = c->VpiValue();
+    const size_t colon = v.find(':');
+    if (colon == std::string_view::npos) return nullptr;
+    name.append("[").append(v.substr(colon + 1)).append("]");
+  }
+  auto find = [&](auto* members) -> any* {
+    if (members != nullptr)
+      for (any* m : *members)
+        if (m->VpiName() == name) return m;
+    return nullptr;
+  };
+  any* m = nullptr;
+  // r.f: the member f of the record object r.
+  if (const any* tsHolder = region;
+      tsHolder->UhdmType() == uhdmstruct_net ||
+      tsHolder->UhdmType() == uhdmstruct_var ||
+      tsHolder->UhdmType() == uhdmparameter) {
+    const ref_typespec* rt = nullptr;
+    if (const expr* ex = any_cast<const expr*>(tsHolder))
+      rt = ex->Typespec();
+    if (const parameter* pa = any_cast<const parameter*>(tsHolder))
+      rt = pa->Typespec();
+    if (const typespec* ts = rt ? rt->Actual_typespec() : nullptr)
+      if (const struct_typespec* st = any_cast<const struct_typespec*>(ts))
+        if (st->Members())
+          for (typespec_member* tm : *st->Members())
+            if (tm->VpiName() == name) return tm;
+    return nullptr;
+  }
+  if (const scope* sc = any_cast<const scope*>(region)) {
+    if ((m = find(sc->Parameters())) || (m = find(sc->Variables()))) return m;
+  }
+  if (const gen_scope* gs = any_cast<const gen_scope*>(region)) {
+    if ((m = find(gs->Nets())) || (m = find(gs->Array_nets())) ||
+        (m = find(gs->Modules())))
+      return m;
+    if (gs->Gen_scope_arrays())
+      for (gen_scope_array* ga : *gs->Gen_scope_arrays())
+        if (lastName(ga->VpiName()) == name && ga->Gen_scopes() &&
+            !ga->Gen_scopes()->empty())
+          return ga->Gen_scopes()->front();
+  } else if (const instance* in = any_cast<const instance*>(region)) {
+    if ((m = find(in->Nets())) || (m = find(in->Array_nets()))) return m;
+    if (const module_inst* mi = any_cast<const module_inst*>(in)) {
+      if ((m = find(mi->Modules()))) return m;
+      if (mi->Gen_scope_arrays())
+        for (gen_scope_array* ga : *mi->Gen_scope_arrays())
+          if (lastName(ga->VpiName()) == name && ga->Gen_scopes() &&
+              !ga->Gen_scopes()->empty())
+            return ga->Gen_scopes()->front();
+    }
+  }
+  return nullptr;
+}
+
 void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
   const any* actual = (any_cast<ref_obj*>(object))->Actual_group();
   // An overloaded enumeration literal keeps the type it was resolved to.
@@ -1667,6 +1746,67 @@ void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
       }
     }
     return;
+  }
+  // An element of a VHDL external name (`<< constant ^.b1.k : natural >>`)
+  // after a region: a declaration of that region (Surelog #4787).
+  if (actual == nullptr && parent != nullptr &&
+      parent->UhdmType() == uhdmhier_path &&
+      any_cast<const hier_path*>(parent)->VpiExternalName()) {
+    if (any* m = externalNameMember(any_cast<const hier_path*>(parent),
+                                    object)) {
+      ((ref_obj*)object)->Actual_group(m);
+      return;
+    }
+  }
+  // A subprogram declared in a VHDL process is elaborated with the
+  // instance's subprograms, outside the process: a name in it that the
+  // front end bound to a declaration of that process (`x`, a constant of
+  // the process) keeps that binding -- the instance's `x` is another
+  // object (Surelog #4783).
+  if (actual != nullptr) {
+    const any* decl = actual->VpiParent();
+    if (decl != nullptr &&
+        (decl->UhdmType() == uhdmbegin ||
+         decl->UhdmType() == uhdmnamed_begin) &&
+        decl->VpiParent() != nullptr &&
+        any_cast<const process_stmt*>(decl->VpiParent()) != nullptr) {
+      bool inTaskFunc = false;
+      bool inDecl = false;
+      const module_inst* inst = nullptr;
+      for (const any* p = parent; p != nullptr; p = p->VpiParent()) {
+        if (p == decl) inDecl = true;
+        if (p->UhdmType() == uhdmfunction || p->UhdmType() == uhdmtask)
+          inTaskFunc = true;
+        if (inst == nullptr && p->UhdmType() == uhdmmodule_inst)
+          inst = any_cast<const module_inst*>(p);
+      }
+      if (inTaskFunc && !inDecl) {
+        // The same declaration in this instance's copy of the process.
+        if (inst != nullptr && inst->Process()) {
+          for (const process_stmt* ps : *inst->Process()) {
+            const scope* blk = any_cast<const scope*>(ps->Stmt());
+            if (blk == nullptr || blk == decl ||
+                blk->VpiLineNo() != decl->VpiLineNo() ||
+                blk->VpiColumnNo() != decl->VpiColumnNo() ||
+                blk->VpiFile() != decl->VpiFile())
+              continue;
+            auto bind = [&](auto* members) {
+              if (members == nullptr) return false;
+              for (any* m : *members) {
+                if (m->VpiName() == object->VpiName() &&
+                    m->UhdmType() == actual->UhdmType()) {
+                  ((ref_obj*)object)->Actual_group(m);
+                  return true;
+                }
+              }
+              return false;
+            };
+            if (bind(blk->Parameters()) || bind(blk->Variables())) return;
+          }
+        }
+        return;
+      }
+    }
   }
   // Last call binding happens here.
   // Logic net are the default binding (When no proper binding was found).

@@ -796,3 +796,137 @@ TEST(ExprReduceTest, FunctionWithEmptyBodyDoesNotCrash) {
     eval.evalFunc(fn, &args, invalidValue, top, nullptr, /*muteError=*/true);
   }
 }
+
+// A conversion to an array of bits keeps its operand's bits: VHDL's
+// `bit_vector(f)`, f returning "0011", is the 4-bit "0011" -- not the
+// one-bit image of its low bit (Surelog #4794).  A conversion to a scalar
+// bit is still one bit.
+TEST(ExprReduceTest, CastToBitVectorKeepsWidth) {
+  Serializer s;
+  auto cast = [&](bool vector) {
+    constant* c = s.MakeConstant();
+    c->VpiValue("BIN:0011");
+    c->VpiSize(4);
+    c->VpiConstType(vpiBinaryConst);
+    bit_typespec* bt = s.MakeBit_typespec();
+    bt->VpiVector(vector);
+    operation* op = s.MakeOperation();
+    op->VpiOpType(vpiCastOp);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->VpiParent(op);
+    rt->Actual_typespec(bt);
+    op->Typespec(rt);
+    VectorOfany* operands = s.MakeAnyVec();
+    operands->push_back(c);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r = eval.reduceExpr(cast(true), invalidValue, nullptr, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(r->VpiSize(), 4);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 3);
+  invalidValue = false;
+  r = eval.reduceExpr(cast(false), invalidValue, nullptr, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_EQ(r->VpiSize(), 1);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 1);
+  // bit [1:0]'(4'b0011): the range's width, 2'b11.
+  operation* sized = cast(true);
+  bit_typespec* bt = (bit_typespec*)sized->Typespec()->Actual_typespec();
+  range* rg = s.MakeRange();
+  constant* l = s.MakeConstant();
+  l->VpiValue("UINT:1");
+  l->VpiConstType(vpiUIntConst);
+  l->VpiSize(64);
+  constant* rr = s.MakeConstant();
+  rr->VpiValue("UINT:0");
+  rr->VpiConstType(vpiUIntConst);
+  rr->VpiSize(64);
+  rg->Left_expr(l);
+  rg->Right_expr(rr);
+  bt->Ranges(s.MakeRangeVec());
+  bt->Ranges()->push_back(rg);
+  invalidValue = false;
+  r = eval.reduceExpr(sized, invalidValue, nullptr, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_EQ(r->VpiSize(), 2);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 3);
+}
+
+namespace {
+constant* IntConst(Serializer& s, int v) {
+  constant* c = s.MakeConstant();
+  c->VpiValue("UINT:" + std::to_string(v));
+  c->VpiDecompile(std::to_string(v));
+  c->VpiSize(64);
+  c->VpiConstType(vpiUIntConst);
+  return c;
+}
+
+// `constant name : integer := v;` declared in `sc`.
+parameter* ConstantIn(Serializer& s, scope* sc, std::string_view name, int v) {
+  parameter* p = s.MakeParameter();
+  p->VpiName(name);
+  p->VpiParent(sc);
+  if (sc->Parameters() == nullptr) sc->Parameters(s.MakeAnyVec());
+  sc->Parameters()->push_back(p);
+  param_assign* pa = s.MakeParam_assign();
+  pa->VpiParent(sc);
+  pa->Lhs(p);
+  pa->Rhs(IntConst(s, v));
+  if (sc->Param_assigns() == nullptr) sc->Param_assigns(s.MakeParam_assignVec());
+  sc->Param_assigns()->push_back(pa);
+  return p;
+}
+}  // namespace
+
+// x, bound to the constant x of a VHDL process, has that constant's value:
+// not the value of the instance's x (Surelog #4783).  A VHDL external
+// constant whose leaf is bound has the value of the constant it names
+// (Surelog #4787).
+TEST(ExprReduceTest, ProcessConstantAndExternalConstant) {
+  Serializer s;
+  module_inst* m = s.MakeModule_inst();
+  m->VpiName("work@m");
+  ConstantIn(s, m, "x", 5);
+  always* proc = s.MakeAlways();
+  proc->VpiParent(m);
+  begin* body = s.MakeBegin();
+  body->VpiParent(proc);
+  proc->Stmt(body);
+  parameter* px = ConstantIn(s, body, "x", 10);
+  ref_obj* x = s.MakeRef_obj();
+  x->VpiName("x");
+  x->Actual_group(px);
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r = eval.reduceExpr(x, invalidValue, m, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 10);
+
+  gen_scope* b1 = s.MakeGen_scope();
+  b1->VpiName("b1");
+  b1->VpiParent(m);
+  parameter* k = ConstantIn(s, b1, "k", 42);
+  hier_path* hp = s.MakeHier_path();
+  hp->VpiName("^.b1.k");
+  hp->VpiExternalName(true);
+  hp->Path_elems(s.MakeAnyVec());
+  for (std::string_view n : {"^", "b1", "k"}) {
+    ref_obj* e = s.MakeRef_obj();
+    e->VpiName(n);
+    e->VpiParent(hp);
+    hp->Path_elems()->push_back(e);
+  }
+  any_cast<ref_obj*>(hp->Path_elems()->at(1))->Actual_group(b1);
+  any_cast<ref_obj*>(hp->Path_elems()->back())->Actual_group(k);
+  invalidValue = false;
+  r = eval.reduceExpr(hp, invalidValue, m, nullptr);
+  ASSERT_NE(r, nullptr);
+  EXPECT_FALSE(invalidValue);
+  EXPECT_EQ(eval.get_value(invalidValue, r), 42);
+}
