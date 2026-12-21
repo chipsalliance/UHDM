@@ -716,6 +716,19 @@ class VhdlWrites final : public VpiListener {
 
  private:
   void add(const any* lhs, std::string_view what) {
+    // An aggregate target, or the actual of an individual association
+    // (`p(x(1 to 4) => a, x(0) => b)`): each element is a target of its own.
+    if (const operation* op = any_cast<const operation*>(lhs)) {
+      if (op->VpiOpType() == vpiAssignmentPatternOp &&
+          op->Operands() != nullptr) {
+        for (const any* o : *op->Operands()) {
+          if (const tagged_pattern* tp = any_cast<const tagged_pattern*>(o))
+            o = tp->Pattern();
+          add(o, what);
+        }
+        return;
+      }
+    }
     std::string name;
     const any* l = lhs;
     if (const hier_path* h = any_cast<const hier_path*>(l)) {
