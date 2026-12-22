@@ -38,6 +38,7 @@
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <locale>
 #include <map>
 #include <regex>
@@ -2086,6 +2087,199 @@ void resize(expr *resizedExp, int32_t size) {
   }
 }
 
+// ---------------------------------------------------------------- VHDL TIME
+// A VHDL physical literal of type TIME (`1 ns`, `1000 ps`, `T` bound to
+// `10 ns`) is a constant of type vpiTimeConst: its value is the number
+// written, its decompile ends with the unit.  Folding such operands by their
+// raw numbers ignores the unit (`1 ns = 1000 ps` folded to false, Surelog
+// #4805).  TIME values are scaled to femtoseconds, the primary unit (LRM
+// 16.3), before they are compared, added, subtracted or divided.  A value
+// that cannot be scaled is not folded.
+namespace {
+struct TimeUnit {
+  const char *name;
+  int64_t fs;
+};
+constexpr TimeUnit kTimeUnits[] = {{"fs", 1LL},
+                                   {"ps", 1000LL},
+                                   {"ns", 1000000LL},
+                                   {"us", 1000000000LL},
+                                   {"ms", 1000000000000LL},
+                                   {"sec", 1000000000000000LL},
+                                   {"min", 60000000000000000LL},
+                                   {"hr", 3600000000000000000LL}};
+
+bool isTimeConst(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  return c != nullptr && c->VpiConstType() == vpiTimeConst;
+}
+
+// The value of a TIME constant in femtoseconds, and the femtoseconds of the
+// unit it is written in.
+bool timeConstFs(const any *e, int64_t &fs, int64_t &unitFs) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr || c->VpiConstType() != vpiTimeConst) return false;
+  std::string unit;
+  for (char ch : c->VpiDecompile()) {
+    if (std::isalpha((unsigned char)ch))
+      unit += (char)std::tolower((unsigned char)ch);
+    else
+      unit.clear();
+  }
+  const TimeUnit *u = nullptr;
+  for (const TimeUnit &t : kTimeUnits)
+    if (unit == t.name) u = &t;
+  if (u == nullptr) return false;
+  std::string_view v = c->VpiValue();
+  const size_t colon = v.find(':');
+  if (colon == std::string_view::npos) return false;
+  std::string num;
+  for (char ch : v.substr(colon + 1))
+    if (ch != '_') num += ch;
+  if (num.empty() ||
+      num.find_first_not_of("0123456789.eE+") != std::string::npos)
+    return false;
+  char *end = nullptr;
+  const long double n = std::strtold(num.c_str(), &end);
+  if (end == nullptr || *end != 0 || !std::isfinite((double)n) || n < 0)
+    return false;
+  // Rounded to the resolution limit, the femtosecond.
+  const long double f = std::nearbyint(n * (long double)u->fs);
+  if (f >= 9.2e18L) return false;
+  fs = (int64_t)f;
+  unitFs = u->fs;
+  return true;
+}
+
+// A TIME constant of `fs` femtoseconds, written in the unit of `unitFs` when
+// it is a whole number of it, else in femtoseconds.  Negative: none (a TIME
+// literal is not negative; the operation is kept).
+constant *makeTimeConst(Serializer &s, int64_t fs, int64_t unitFs) {
+  if (fs < 0) return nullptr;
+  const TimeUnit *u = &kTimeUnits[0];
+  for (const TimeUnit &t : kTimeUnits)
+    if (t.fs == unitFs && fs % t.fs == 0) u = &t;
+  const std::string n = std::to_string(fs / u->fs);
+  constant *c = s.MakeConstant();
+  c->VpiValue("UINT:" + n);
+  c->VpiDecompile(n + u->name);
+  c->VpiSize(64);
+  c->VpiConstType(vpiTimeConst);
+  return c;
+}
+
+// An integer operand of a TIME operation (`T * 2`, `T / 4`): an integer
+// constant, not a real.
+bool timeIntOperand(ExprEval &eval, const any *e, int64_t &v) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr) return false;
+  switch (c->VpiConstType()) {
+    case vpiTimeConst:
+    case vpiRealConst:
+    case vpiStringConst:
+      return false;
+    default:
+      break;
+  }
+  if (c->VpiValue().find("REAL:") == 0) return false;
+  bool invalid = false;
+  v = eval.get_value(invalid, c);
+  return !invalid;
+}
+}  // namespace
+
+// An operation of `op`'s type on the reduced operands `r0` (and `r1`), when
+// one of them is a TIME constant: `isTime` is then set, and the result is
+// the folded constant, or `op` itself when it does not fold.
+static expr *foldTimeOp(ExprEval &eval, operation *op, expr *r0, expr *r1,
+                        bool &isTime) {
+  isTime = isTimeConst(r0) || isTimeConst(r1);
+  if (!isTime) return nullptr;
+  Serializer &s = *op->GetSerializer();
+  const int32_t optype = op->VpiOpType();
+  int64_t f0 = 0, u0 = 0, f1 = 0, u1 = 0;
+  const bool t0 = timeConstFs(r0, f0, u0);
+  const bool t1 = r1 != nullptr && timeConstFs(r1, f1, u1);
+  auto boolConst = [&](bool val) {
+    constant *c = s.MakeConstant();
+    c->VpiValue(std::string("BIN:") + (val ? "1" : "0"));
+    c->VpiDecompile(val ? "1" : "0");
+    c->VpiSize(1);
+    c->VpiConstType(vpiBinaryConst);
+    return c;
+  };
+  if (r1 == nullptr) {
+    // Unary minus of a TIME value: negative, not a TIME constant.
+    return op;
+  }
+  if (t0 && t1) {
+    const int64_t unit = std::min(u0, u1);
+    switch (optype) {
+      case vpiEqOp:
+        return boolConst(f0 == f1);
+      case vpiNeqOp:
+        return boolConst(f0 != f1);
+      case vpiLtOp:
+        return boolConst(f0 < f1);
+      case vpiLeOp:
+        return boolConst(f0 <= f1);
+      case vpiGtOp:
+        return boolConst(f0 > f1);
+      case vpiGeOp:
+        return boolConst(f0 >= f1);
+      case vpiAddOp:
+        if (f0 > std::numeric_limits<int64_t>::max() - f1) return op;
+        if (constant *c = makeTimeConst(s, f0 + f1, unit)) return c;
+        return op;
+      case vpiSubOp:
+        if (constant *c = makeTimeConst(s, f0 - f1, unit)) return c;
+        return op;
+      case vpiDivOp: {
+        // TIME / TIME: a universal integer.
+        if (f1 == 0) return op;
+        const int64_t q = f0 / f1;
+        constant *c = s.MakeConstant();
+        c->VpiValue("INT:" + std::to_string(q));
+        c->VpiDecompile(std::to_string(q));
+        c->VpiSize(64);
+        c->VpiConstType(vpiIntConst);
+        return c;
+      }
+      case vpiModOp:  // rem; both operands are not negative
+        if (f1 == 0) return op;
+        if (constant *c = makeTimeConst(s, f0 % f1, unit)) return c;
+        return op;
+      default:
+        return op;
+    }
+  }
+  int64_t k = 0;
+  if (t0 && !isTimeConst(r1) && timeIntOperand(eval, r1, k)) {
+    switch (optype) {
+      case vpiMultOp: {
+        if (k < 0) return op;
+        if (k != 0 && f0 > std::numeric_limits<int64_t>::max() / k) return op;
+        if (constant *c = makeTimeConst(s, f0 * k, u0)) return c;
+        return op;
+      }
+      case vpiDivOp:
+        if (k <= 0) return op;
+        if (constant *c = makeTimeConst(s, f0 / k, u0)) return c;
+        return op;
+      default:
+        return op;
+    }
+  }
+  if (t1 && !isTimeConst(r0) && timeIntOperand(eval, r0, k) &&
+      optype == vpiMultOp) {
+    if (k < 0) return op;
+    if (k != 0 && f1 > std::numeric_limits<int64_t>::max() / k) return op;
+    if (constant *c = makeTimeConst(s, f1 * k, u1)) return c;
+    return op;
+  }
+  return op;
+}
+
 expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
                              const any *pexpr, bool muteError) {
   expr *result = op;
@@ -2101,6 +2295,11 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   }
   if (reduc0 == nullptr || reduc1 == nullptr) {
     return result;
+  }
+  // VHDL TIME operands: compared in femtoseconds.
+  if (bool isTime = false;
+      expr *t = foldTimeOp(*this, op, reduc0, reduc1, isTime)) {
+    return t;
   }
   // A packed STRUCT assignment pattern (a struct parameter / localparam, or
   // an element of an array of them) compares as its packed bit vector
@@ -5235,6 +5434,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
               expr *expr1 =
                   reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, expr0, expr1, isTime)) {
+                result = t;
+                break;
+              }
               bool unsignedOperation = true;
               for (auto exp : {expr0, expr1}) {
                 if (exp) {
@@ -5437,6 +5641,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueD = false;
               expr *expr0 =
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, expr0, nullptr, isTime)) {
+                result = t;
+                break;
+              }
               int64_t val0 = get_value(invalidValueI, expr0);
               if ((invalidValue == false) && (invalidValueI == false)) {
                 int64_t val = -val0;
@@ -5473,6 +5682,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
               expr *expr1 =
                   reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, expr0, expr1, isTime)) {
+                result = t;
+                break;
+              }
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
@@ -5513,6 +5727,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
               expr *expr1 =
                   reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, expr0, expr1, isTime)) {
+                result = t;
+                break;
+              }
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
@@ -5747,6 +5966,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
               expr *expr1 =
                   reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, expr0, expr1, isTime)) {
+                result = t;
+                break;
+              }
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
@@ -5842,6 +6066,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
               expr *num_expr =
                   reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
+              if (bool isTime = false;
+                  expr *t = foldTimeOp(*this, op, num_expr, div_expr, isTime)) {
+                result = t;
+                break;
+              }
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t divisor = get_value(invalidValueI, div_expr);
@@ -6058,6 +6287,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             std::string cval;
             int32_t csize = 0;
             bool stringVal = false;
+            std::vector<std::pair<size_t, bool>> segs;
             // A packed-array-typed concat (`logic [N-1:0][W-1:0] P = {eN, ...,
             // e0}`) whose operands are unfolded arithmetic (`{Width{1'b1}} -
             // ResetValue`) reduces each element to a DEFAULT-width 64-bit int.
@@ -6102,6 +6332,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 int32_t size = c2->VpiSize();
                 csize += size;
                 int32_t type = c2->VpiConstType();
+                // Where this operand starts in `cval`, and whether it is a
+                // string.
+                const size_t segStart = cval.size();
                 switch (type) {
                   case vpiBinaryConst: {
                     sv.remove_prefix(std::string_view("BIN:").length());
@@ -6324,12 +6557,45 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                     break;
                   }
                 }
+                segs.emplace_back(segStart, type == vpiStringConst);
               } else {
                 c1 = nullptr;
                 break;
               }
             }
             if (c1) {
+              // A string concatenated with other values (VHDL `SOH & "ab"`,
+              // Surelog #4804): each 8 bits of a non-string operand are one
+              // character, not eight '0' / '1' characters.  An operand whose
+              // bits are not whole characters, or not all 0 / 1, or NUL,
+              // does not fold.
+              if (stringVal && !op->VpiReordered()) {
+                std::string str;
+                for (size_t g = 0; g < segs.size() && c1; g++) {
+                  const size_t from = segs[g].first;
+                  const size_t to =
+                      g + 1 < segs.size() ? segs[g + 1].first : cval.size();
+                  std::string_view seg(cval.data() + from, to - from);
+                  if (segs[g].second) {
+                    str += seg;
+                    continue;
+                  }
+                  if (seg.size() % 8 != 0 ||
+                      seg.find_first_not_of("01") != std::string_view::npos) {
+                    c1 = nullptr;
+                    break;
+                  }
+                  for (size_t b = 0; b < seg.size() && c1; b += 8) {
+                    const int ch =
+                        std::stoi(std::string(seg.substr(b, 8)), nullptr, 2);
+                    // NUL: a string value does not hold it.
+                    if (ch == 0) c1 = nullptr;
+                    str += (char)ch;
+                  }
+                }
+                if (c1 == nullptr) break;
+                cval = str;
+              }
               if (stringVal) {
                 c1->VpiValue("STRING:" + cval);
                 c1->VpiSize(static_cast<int32_t>(cval.size() * 8));
