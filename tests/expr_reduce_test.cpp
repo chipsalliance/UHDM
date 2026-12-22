@@ -930,3 +930,132 @@ TEST(ExprReduceTest, ProcessConstantAndExternalConstant) {
   EXPECT_FALSE(invalidValue);
   EXPECT_EQ(eval.get_value(invalidValue, r), 42);
 }
+
+// VHDL TIME literals (vpiTimeConst) are scaled to femtoseconds before they
+// are folded: `1 ns = 1000 ps` is TRUE, `10 ns / 1 ps` is 10000 (Surelog
+// #4805).  A TIME value that is not a TIME constant is not folded.
+TEST(ExprReduceTest, VhdlTimeOperandsScaledToFemtoseconds) {
+  Serializer s;
+  auto time = [&](const std::string& n, const std::string& unit) {
+    constant* c = s.MakeConstant();
+    c->VpiValue("UINT:" + n);
+    c->VpiDecompile(n + unit);
+    c->VpiSize(64);
+    c->VpiConstType(vpiTimeConst);
+    return c;
+  };
+  auto integer = [&](int64_t v) {
+    constant* c = s.MakeConstant();
+    c->VpiValue("INT:" + std::to_string(v));
+    c->VpiDecompile(std::to_string(v));
+    c->VpiSize(64);
+    c->VpiConstType(vpiIntConst);
+    return c;
+  };
+  auto op = [&](int type, std::vector<any*> ops) {
+    operation* o = s.MakeOperation();
+    o->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* x : ops) operands->push_back(x);
+    o->Operands(operands);
+    return o;
+  };
+  ExprEval eval;
+  auto value = [&](any* e) {
+    bool invalid = false;
+    expr* r = eval.reduceExpr(e, invalid, nullptr, nullptr);
+    EXPECT_FALSE(invalid);
+    const constant* c = any_cast<const constant*>(r);
+    return c ? std::string(c->VpiValue()) + " " + std::string(c->VpiDecompile())
+             : std::string("not folded");
+  };
+  EXPECT_EQ(value(op(vpiEqOp, {time("1", "ns"), time("1000", "ps")})),
+            "BIN:1 1");
+  EXPECT_EQ(value(op(vpiNeqOp, {time("1", "ns"), time("1000", "ps")})),
+            "BIN:0 0");
+  EXPECT_EQ(value(op(vpiGtOp, {time("1", "us"), time("999", "ns")})),
+            "BIN:1 1");
+  EXPECT_EQ(value(op(vpiLtOp, {time("1", "us"), time("999", "ns")})),
+            "BIN:0 0");
+  EXPECT_EQ(value(op(vpiDivOp, {time("10", "ns"), time("1", "ps")})),
+            "INT:10000 10000");
+  EXPECT_EQ(value(op(vpiAddOp, {time("1", "ns"), time("2", "ps")})),
+            "UINT:1002 1002ps");
+  EXPECT_EQ(value(op(vpiSubOp, {time("1", "ns"), time("1", "ps")})),
+            "UINT:999 999ps");
+  EXPECT_EQ(value(op(vpiMultOp, {time("3", "ns"), integer(2)})), "UINT:6 6ns");
+  EXPECT_EQ(value(op(vpiMultOp, {integer(2), time("3", "ns")})), "UINT:6 6ns");
+  EXPECT_EQ(value(op(vpiDivOp, {time("1", "ns"), integer(3)})),
+            "UINT:333333 333333fs");
+  EXPECT_EQ(value(op(vpiModOp, {time("1", "ns"), time("300", "ps")})),
+            "UINT:100 100ps");
+  EXPECT_EQ(value(op(vpiEqOp, {op(vpiAddOp, {time("1", "ns"), time("1", "ps")}),
+                               time("1001", "ps")})),
+            "BIN:1 1");
+  // A real literal: 1.5 ns is 1500 ps.
+  constant* r15 = time("1.5", "ns");
+  r15->VpiValue("REAL:1.5");
+  EXPECT_EQ(value(op(vpiEqOp, {r15, time("1500", "ps")})), "BIN:1 1");
+  // A negative result, an unknown unit: not folded.
+  EXPECT_EQ(value(op(vpiSubOp, {time("1", "ps"), time("1", "ns")})),
+            "not folded");
+  EXPECT_EQ(value(op(vpiMinusOp, {time("1", "ns")})), "not folded");
+  EXPECT_EQ(value(op(vpiEqOp, {time("1", "xs"), time("1", "ns")})),
+            "not folded");
+}
+
+// A string concatenated with an 8-bit value (VHDL `SOH & "ab"`): the value
+// is one character, not eight '0' / '1' characters (Surelog #4804).
+TEST(ExprReduceTest, CharacterAndStringConcatenation) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto concat = [&](std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(vpiConcatOp);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r =
+      eval.reduceExpr(concat({make_const("UINT:1", 8, vpiUIntConst),
+                              make_const("STRING:ab", 16, vpiStringConst)}),
+                      invalidValue, nullptr, nullptr);
+  const constant* c = any_cast<const constant*>(r);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiConstType(), vpiStringConst);
+  EXPECT_EQ(c->VpiValue(), std::string("STRING:") + '\x01' + "ab");
+  EXPECT_EQ(c->VpiSize(), 24);
+
+  // "ab" & 'c' & "d"
+  invalidValue = false;
+  r = eval.reduceExpr(concat({make_const("STRING:ab", 16, vpiStringConst),
+                              make_const("UINT:99", 8, vpiUIntConst),
+                              make_const("STRING:d", 8, vpiStringConst)}),
+                      invalidValue, nullptr, nullptr);
+  c = any_cast<const constant*>(r);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiValue(), std::string("STRING:abcd"));
+
+  // NUL & "": not folded (a string value does not hold NUL).
+  invalidValue = false;
+  r = eval.reduceExpr(concat({make_const("UINT:0", 8, vpiUIntConst),
+                              make_const("STRING:ab", 16, vpiStringConst)}),
+                      invalidValue, nullptr, nullptr);
+  EXPECT_EQ(any_cast<const constant*>(r), nullptr);
+
+  // Bits that are not whole characters: not folded.
+  invalidValue = false;
+  r = eval.reduceExpr(concat({make_const("BIN:101", 3, vpiBinaryConst),
+                              make_const("STRING:ab", 16, vpiStringConst)}),
+                      invalidValue, nullptr, nullptr);
+  EXPECT_EQ(any_cast<const constant*>(r), nullptr);
+}
