@@ -640,6 +640,15 @@ static bool sameDeclaration(const any* a, const any* b) {
          a->VpiColumnNo() == b->VpiColumnNo();
 }
 
+// Whether `a` and `b` have the same full name, both set.  The stored names
+// only: VpiFullName() computes and keeps one when none is set, which made a
+// clone keep its definition's name (work@Example.flip, not
+// work@top.e2.flip).
+static bool sameFullName(const scope* a, const scope* b) {
+  const SymbolId id = a->VpiFullNameSymbolId();
+  return static_cast<bool>(id) && id == b->VpiFullNameSymbolId();
+}
+
 // The subprogram a call of a VHDL unit, bound to `orig` before elaboration,
 // designates among the declarations of that name: `found`, the one the
 // lookup by name returned, when it is `orig` or its clone; else the clone
@@ -651,22 +660,34 @@ static bool sameDeclaration(const any* a, const any* b) {
 // parent), and the evaluation of those calls never ended.  A method call
 // too: `c2.get` in the body of a protected type's own `get` (an alias of
 // the method of a private variable) was rebound to the enclosing `get`,
-// a call of itself.
+// a call of itself.  One declaration in a for generate declares one
+// subprogram per iteration (`g : for i in 0 to 3 generate function f is new
+// affine generic map (M => i + 1)`), all of one name and place: the one of
+// the call's own iteration, `u.g[1].f`, has its full name, and the lookup
+// by name met `u.g[0].f` first (#4816).
 template <typename T>
 static T* sameOverload(T* found, T* orig) {
   if (found == nullptr || orig == nullptr || found == orig) return found;
-  if (sameDeclaration(found, orig)) return found;
+  const bool same = sameDeclaration(found, orig);
+  if (same && sameFullName(found, orig)) return found;
   const instance* unit = nullptr;
   for (const any* p = orig->VpiParent(); p != nullptr; p = p->VpiParent()) {
     if ((unit = any_cast<const instance*>(p)) != nullptr) break;
   }
   if (unit == nullptr || unit->VpiLanguage() != vpiVhdlLanguage) return found;
-  if (const instance* scope = any_cast<const instance*>(found->VpiParent())) {
-    if (scope->Task_funcs()) {
-      for (task_func* tf : *scope->Task_funcs()) {
-        if (T* t = any_cast<T*>(tf)) {
-          if (sameDeclaration(t, orig)) return t;
-        }
+  const instance* scope = any_cast<const instance*>(found->VpiParent());
+  if (scope != nullptr && scope->Task_funcs() && orig->VpiFullNameSymbolId()) {
+    for (task_func* tf : *scope->Task_funcs()) {
+      if (T* t = any_cast<T*>(tf)) {
+        if (sameDeclaration(t, orig) && sameFullName(t, orig)) return t;
+      }
+    }
+  }
+  if (same) return found;
+  if (scope != nullptr && scope->Task_funcs()) {
+    for (task_func* tf : *scope->Task_funcs()) {
+      if (T* t = any_cast<T*>(tf)) {
+        if (sameDeclaration(t, orig)) return t;
       }
     }
   }
