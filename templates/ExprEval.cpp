@@ -2280,6 +2280,29 @@ static expr *foldTimeOp(ExprEval &eval, operation *op, expr *r0, expr *r1,
   return op;
 }
 
+// Whether `c` is the value of a VHDL character literal: its decompiled
+// text is `'x'` (CHARACTER's 'a', a literal of a character enumeration of
+// the design, an element of a string folded by stringElement).
+static bool isCharLiteralConst(const any *e, char &ch) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr) return false;
+  std::string_view d = c->VpiDecompile();
+  if (d.size() != 3 || d[0] != '\'' || d[2] != '\'') return false;
+  ch = d[1];
+  return true;
+}
+
+// The type a character literal constant is of, for an ordering compare:
+// the name of its enumeration type, empty for CHARACTER (whose value is the
+// character's code).
+static std::string_view charLiteralType(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr || c->Typespec() == nullptr) return {};
+  if (const enum_typespec *et = c->Typespec()->Actual_typespec<enum_typespec>())
+    return et->VpiName();
+  return {};
+}
+
 expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
                              const any *pexpr, bool muteError) {
   expr *result = op;
@@ -2344,6 +2367,24 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
       c->VpiConstType(vpiBinaryConst);
       return c;
     }
+  }
+  // Two VHDL character literals (an element of a string folded by
+  // stringElement, the literal 'a'): equal when they are the same
+  // character, whatever their values -- the code of a CHARACTER, the
+  // position in a character enumeration -- which compare only within one
+  // type.  An ordering folds only when both are of the same type.
+  if (char ch0 = 0, ch1 = 0;
+      isCharLiteralConst(reduc0, ch0) && isCharLiteralConst(reduc1, ch1)) {
+    if (optype == vpiEqOp || optype == vpiNeqOp) {
+      const bool val = (optype == vpiEqOp) == (ch0 == ch1);
+      constant *c = s.MakeConstant();
+      c->VpiValue(std::string("BIN:") + (val ? "1" : "0"));
+      c->VpiDecompile(val ? "1" : "0");
+      c->VpiSize(1);
+      c->VpiConstType(vpiBinaryConst);
+      return c;
+    }
+    if (charLiteralType(reduc0) != charLiteralType(reduc1)) return result;
   }
   int32_t size0 = reduc0->VpiSize();
   int32_t size1 = reduc1->VpiSize();
@@ -5144,6 +5185,126 @@ static bool arrayBounds(ExprEval &eval, const typespec *ts, const any *inst,
   return !inv;
 }
 
+// The type a select of `ts` yields, one dimension of it selected: the
+// remaining dimensions of an array type of several (`int R [0:1][2:1]`),
+// else its element type (VHDL `int_vec2(1 to 3)(1 to 2)`, an array of
+// integer_vector).  `rng` counts the dimensions of `ts` already selected; it
+// is advanced, or reset when the element type is returned.  Null when that
+// type is not known.
+static const typespec *selectedTypespec(const typespec *ts, uint32_t &rng) {
+  const array_typespec *at = any_cast<const array_typespec *>(ts);
+  if (at == nullptr) return nullptr;
+  if (at->Ranges() && rng + 1 < at->Ranges()->size()) {
+    ++rng;
+    return ts;
+  }
+  rng = 0;
+  const ref_typespec *ert = at->Elem_typespec();
+  return ert ? ert->Actual_typespec() : nullptr;
+}
+
+// The bounds of the range `r`, folded.
+static bool rangeBounds(ExprEval &eval, const range *r, const any *inst,
+                        const any *pexpr, bool muteError, int64_t &left,
+                        int64_t &right) {
+  bool inv = false;
+  left = (int64_t)eval.get_value(
+      inv, eval.reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError));
+  right = (int64_t)eval.get_value(
+      inv, eval.reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError));
+  return !inv;
+}
+
+// The declared bounds of dimension `rng` of `ts`, an array type.
+static bool arrayDimBounds(ExprEval &eval, const typespec *ts, uint32_t rng,
+                           const any *inst, const any *pexpr, bool muteError,
+                           int64_t &left, int64_t &right) {
+  const array_typespec *at = any_cast<const array_typespec *>(ts);
+  if (at == nullptr || at->Ranges() == nullptr || rng >= at->Ranges()->size())
+    return false;
+  return rangeBounds(eval, at->Ranges()->at(rng), inst, pexpr, muteError, left,
+                     right);
+}
+
+// The value of a VHDL character literal `name` ('a') that names the
+// enumeration literal `ec`: its position, typed by its enumeration.
+static constant *charLiteralValue(Serializer &s, const enum_const *ec,
+                                  std::string_view name) {
+  std::string_view v = ec->VpiValue();
+  if (v.find("UINT:") != 0 && v.find("INT:") != 0) return nullptr;
+  constant *c = s.MakeConstant();
+  c->VpiValue(v);
+  c->VpiDecompile(name);
+  c->VpiSize(ec->VpiSize() > 0 ? ec->VpiSize() : 32);
+  c->VpiConstType(v.find("UINT:") == 0 ? vpiUIntConst : vpiIntConst);
+  if (enum_typespec *et = any_cast<enum_typespec *>((any *)ec->VpiParent())) {
+    ref_typespec *rt = s.MakeRef_typespec();
+    rt->Actual_typespec(et);
+    rt->VpiParent(c);
+    c->Typespec(rt);
+  }
+  return c;
+}
+
+// Whether `ts` is an array type a VHDL string value can be of: an array
+// type, or a constrained STRING (an SV string has no range).
+static bool charArrayTypespec(const typespec *ts) {
+  if (any_cast<const array_typespec *>(ts)) return true;
+  const string_typespec *st = any_cast<const string_typespec *>(ts);
+  return st && st->Ranges() && !st->Ranges()->empty();
+}
+
+// Element `index` of a VHDL string value (`STRING:abc`) of the
+// one-dimensional array type `ts`, whose elements are characters: the
+// character at its position from the left of the declared range.  Its
+// value is the character's code for CHARACTER (as the literal 'a' is
+// read), the position of the enumeration literal for a character
+// enumeration of the design (`type t_abc is ('a', 'b', 'c')`: 'a' is 0).
+// A bit of the string's ASCII image is neither (Surelog#4822: `f(1) = 'a'`
+// folded to false).  Null when the element cannot be told.
+static constant *stringElement(ExprEval &eval, Serializer &s,
+                               const constant *str, const typespec *ts,
+                               int64_t index, const any *inst,
+                               const any *pexpr, bool muteError) {
+  if (str == nullptr || str->VpiConstType() != vpiStringConst) return nullptr;
+  std::string_view v = str->VpiValue();
+  if (v.find("STRING:") != 0) return nullptr;
+  v.remove_prefix(std::string_view("STRING:").size());
+  // A constrained VHDL STRING (`string(1 to 3)`): of CHARACTERs.
+  const string_typespec *st = any_cast<const string_typespec *>(ts);
+  const array_typespec *at = any_cast<const array_typespec *>(ts);
+  const VectorOfrange *rgs =
+      st ? st->Ranges() : (at ? at->Ranges() : nullptr);
+  if (rgs == nullptr || rgs->size() != 1) return nullptr;
+  int64_t left = 0, right = 0;
+  if (!rangeBounds(eval, rgs->at(0), inst, pexpr, muteError, left, right))
+    return nullptr;
+  const int64_t width = std::abs(left - right) + 1;
+  if (width != (int64_t)v.size()) return nullptr;
+  const int64_t pos = left <= right ? index - left : left - index;
+  if (pos < 0 || pos >= width) return nullptr;
+  const char ch = v[pos];
+  const std::string lit = std::string("'") + ch + "'";
+  const typespec *ets = (at && at->Elem_typespec())
+                            ? at->Elem_typespec()->Actual_typespec()
+                            : nullptr;
+  if (st == nullptr && ets == nullptr) return nullptr;
+  if (st || ets->UhdmType() == UHDM_OBJECT_TYPE::uhdmbyte_typespec) {
+    constant *c = s.MakeConstant();
+    c->VpiValue("UINT:" + std::to_string((uint8_t)ch));
+    c->VpiDecompile(lit);
+    c->VpiSize(8);
+    c->VpiConstType(vpiUIntConst);
+    return c;
+  }
+  if (const enum_typespec *et = any_cast<const enum_typespec *>(ets)) {
+    if (et->Enum_consts() == nullptr) return nullptr;
+    for (const enum_const *ec : *et->Enum_consts())
+      if (ec->VpiName() == lit) return charLiteralValue(s, ec, lit);
+  }
+  return nullptr;
+}
+
 expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                            const any *inst, const any *pexpr, bool muteError) {
   if (!result) return nullptr;
@@ -7638,6 +7799,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       }
       return (expr *)result;
     }
+    // A VHDL character literal ('a') bound to the enumeration literal it
+    // names: that literal's position.  Looked up by its name, it was the
+    // literal of whichever enumeration of the scope has one of that name
+    // (`type t_mix is (x, 'b', y, 'a')` next to t_abc: 'a' read as 3).
+    if (!name.empty() && name.front() == '\'') {
+      if (const enum_const *ec =
+              any_cast<const enum_const *>(ref->Actual_group())) {
+        if (constant *c = charLiteralValue(s, ec, name)) return c;
+      }
+    }
     if (any *tmp = getValue(name, inst, pexpr, muteError)) {
       result = tmp;
     } else if (const any *actual = ref->Actual_group()) {
@@ -8104,9 +8275,20 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                                      invalidValue, inst, pexpr);
           }
         } else if (otype == UHDM_OBJECT_TYPE::uhdmconstant) {
+          const typespec *sts =
+              bsel_param_ts ? bsel_param_ts : boundParameterTypespec(sel);
           // Element select on a packed-array-typed constant first (see
           // reducePackedElemSelect) — bit select only for scalar vectors.
-          if (constant *ec = reducePackedElemSelect(
+          if (((constant *)object)->VpiConstType() == vpiStringConst &&
+              charArrayTypespec(sts)) {
+            // A character of a string of an array type (VHDL `f(1)` of
+            // `constant f : t_abc_vec(1 to 3) := "abc"`): the element, or
+            // left unfolded -- never a bit of the string's image.
+            if (constant *ec = stringElement(*this, s, (constant *)object,
+                                             sts, (int64_t)index_val, inst,
+                                             pexpr, muteError))
+              result = ec;
+          } else if (constant *ec = reducePackedElemSelect(
                   (constant *)object, (int64_t)index_val, this, s,
                   invalidValue, inst, pexpr, muteError, bsel_param_ts)) {
             result = ec;
@@ -8296,11 +8478,42 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       if (any *tsobj = getTypespecFunctor(name, inst, pexpr))
         decl_tts = any_cast<const typespec *>(tsobj);
     }
+    // The declared type of the dimension the next index selects, and how
+    // many dimensions of it are already selected (see selectedTypespec).
+    const typespec *dim_ts = decl_tts;
+    uint32_t dim_rng = 0;
     for (auto index : *sel->Exprs()) {
       uint64_t index_val = get_value(
           invalidValue,
           reduceExpr((expr *)index, invalidValue, inst, pexpr, muteError));
       const uint32_t this_dim = sel_dim++;
+      // The declared bounds of this dimension: element `index` of a
+      // positional aggregate is its operand `index - left` (ascending),
+      // `left - index` (descending), as for a bit select.  Taking the
+      // operand at the raw index read `a(1)(1)` of `a : int_vec2(1 to 3)(1
+      // to 2) := ((1, 2), (3, 4), (5, 6))` as 4 (Surelog#4821).
+      const typespec *this_ts = dim_ts;
+      const uint32_t this_rng = dim_rng;
+      int64_t dimLeft = 0, dimRight = 0;
+      const bool dimKnown =
+          !range_tail && arrayDimBounds(*this, this_ts, dim_rng, inst, pexpr,
+                                        muteError, dimLeft, dimRight);
+      dim_ts = selectedTypespec(dim_ts, dim_rng);
+      if (object && !range_tail &&
+          object->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
+          ((constant *)object)->VpiConstType() == vpiStringConst &&
+          charArrayTypespec(this_ts)) {
+        // A character of a string (see stringElement), or left unfolded.
+        if (constant *ec = stringElement(*this, s, (constant *)object, this_ts,
+                                         (int64_t)index_val, inst, pexpr,
+                                         muteError)) {
+          object = ec;
+          selection = true;
+        } else {
+          invalidValue = true;
+        }
+        continue;
+      }
       if (object) {
         UHDM_OBJECT_TYPE otype = object->UhdmType();
         if (otype == UHDM_OBJECT_TYPE::uhdmconstant && !selection && !range_tail) {
@@ -8353,23 +8566,39 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             // range when its type is known: `P[1][0]` of `bit [1:-1][0:3] P`
             // is the row's most significant bit (Surelog#4725).
             int64_t lsb = (int64_t)index_val;
+            // The row's own type, else the declared type of the dimension
+            // this index selects (a VHDL `p(1)(0)` of an array of
+            // bit_vector(0 to 3), `md(1, 0)` of an `array (1 downto -1, 0
+            // to 3) of bit`): the row constant of an aggregate has none.
+            const range *rowRange = nullptr;
+            auto singleRange = [](const typespec *ts) -> const range * {
+              VectorOfrange *rrg = nullptr;
+              if (const logic_typespec *lt = any_cast<const logic_typespec *>(ts))
+                rrg = lt->Ranges();
+              else if (const bit_typespec *bt = any_cast<const bit_typespec *>(ts))
+                rrg = bt->Ranges();
+              return (rrg && rrg->size() == 1) ? rrg->at(0) : nullptr;
+            };
             if (const typespec *rts =
                     rc->Typespec() ? rc->Typespec()->Actual_typespec()
-                                   : nullptr) {
-              VectorOfrange *rrg = nullptr;
-              if (const logic_typespec *lt = any_cast<const logic_typespec *>(rts))
-                rrg = lt->Ranges();
-              else if (const bit_typespec *bt = any_cast<const bit_typespec *>(rts))
-                rrg = bt->Ranges();
-              if (rrg && rrg->size() == 1) {
-                bool iv3 = false;
-                const int64_t l = get_value(iv3, reduceExpr(rrg->at(0)->Left_expr(), iv3, inst, pexpr, true));
-                const int64_t r = get_value(iv3, reduceExpr(rrg->at(0)->Right_expr(), iv3, inst, pexpr, true));
-                if (!iv3 && std::abs(l - r) + 1 == rsz)
-                  lsb = l < r ? r - (int64_t)index_val : (int64_t)index_val - r;
-                else
-                  lsb = -1;
+                                   : nullptr)
+              rowRange = singleRange(rts);
+            if (rowRange == nullptr && this_ts != nullptr) {
+              if (const array_typespec *at =
+                      any_cast<const array_typespec *>(this_ts)) {
+                if (at->Ranges() && this_rng < at->Ranges()->size())
+                  rowRange = at->Ranges()->at(this_rng);
+              } else {
+                rowRange = singleRange(this_ts);
               }
+            }
+            if (rowRange) {
+              int64_t l = 0, r = 0;
+              if (rangeBounds(*this, rowRange, inst, pexpr, true, l, r) &&
+                  std::abs(l - r) + 1 == rsz)
+                lsb = l < r ? r - (int64_t)index_val : (int64_t)index_val - r;
+              else
+                lsb = -1;
             }
             if (lsb >= 0 && lsb < rsz) {
               char b = img[img.size() - 1 - lsb];
@@ -8402,6 +8631,19 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           int32_t opType = op->VpiOpType();
           if (opType == vpiAssignmentPatternOp) {
             VectorOfany *ops = op->Operands();
+            const int64_t dimWidth =
+                dimKnown ? std::abs(dimLeft - dimRight) + 1 : 0;
+            if (ops && dimKnown && dimWidth == (int64_t)ops->size() &&
+                std::none_of(ops->begin(), ops->end(), [](const any *o) {
+                  return o->UhdmType() ==
+                         UHDM_OBJECT_TYPE::uhdmtagged_pattern;
+                })) {
+              const int64_t idx = (int64_t)index_val;
+              int64_t pos = dimLeft <= dimRight ? idx - dimLeft : dimLeft - idx;
+              if (pos >= dimWidth) pos = -1;
+              if (pos >= 0 && op->VpiReordered()) pos = dimWidth - 1 - pos;
+              index_val = pos >= 0 ? (uint64_t)pos : ops->size();
+            }
             if (ops && (index_val < ops->size())) {
               object = ops->at(index_val);
               selection = true;
