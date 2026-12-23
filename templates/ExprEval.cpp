@@ -2401,7 +2401,9 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   uint64_t val = 0;
 
   int64_t v0 = get_uvalue(invalidValueI, reduc0);
-  int64_t v1 = get_uvalue(invalidValueI, reduc1);
+  bool invalidValueI1 = invalidValueI;  // each operand's own validity
+  int64_t v1 = get_uvalue(invalidValueI1, reduc1);
+  invalidValueI = invalidValueI || invalidValueI1;
   if ((invalidValue == false) && (invalidValueI == false)) {
     switch (optype) {
       case vpiEqOp:
@@ -2428,7 +2430,9 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   } else {
     invalidValueD = false;
     long double ld0 = get_double(invalidValueD, reduc0);
-    long double ld1 = get_double(invalidValueD, reduc1);
+    bool invalidValueD1 = invalidValueD;  // each operand's own validity
+    long double ld1 = get_double(invalidValueD1, reduc1);
+    invalidValueD = invalidValueD || invalidValueD1;
     if ((invalidValue == false) && (invalidValueD == false)) {
       switch (optype) {
         case vpiEqOp:
@@ -5037,7 +5041,9 @@ static int64_t concatElementPosition(const var_select *sel, uint32_t dim,
     range *r = ranges->at(dim);
     bool iv = false;
     int64_t l = (int64_t)ev->get_value(iv, ev->reduceExpr(r->Left_expr(), iv, inst, pexpr, muteError));
-    int64_t rr = (int64_t)ev->get_value(iv, ev->reduceExpr(r->Right_expr(), iv, inst, pexpr, muteError));
+    bool iv1 = iv;  // each operand's own validity
+    int64_t rr = (int64_t)ev->get_value(iv1, ev->reduceExpr(r->Right_expr(), iv1, inst, pexpr, muteError));
+    iv = iv || iv1;
     if (!iv) { left = l; right = rr; have = true; }
   }
   int64_t pos;
@@ -5398,8 +5404,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     bool iv = false;
     int64_t l = get_value(iv, reduceExpr((any *)rs->at(0)->Left_expr(), iv,
                                          inst, pexpr, true));
-    int64_t r = get_value(iv, reduceExpr((any *)rs->at(0)->Right_expr(), iv,
+    bool iv1 = iv;  // each operand's own validity
+    int64_t r = get_value(iv1, reduceExpr((any *)rs->at(0)->Right_expr(), iv1,
                                          inst, pexpr, true));
+    iv = iv || iv1;
     if (iv) return dr;
     dr.right = r;
     dr.ascending = l < r;
@@ -5618,7 +5626,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueD = false;
               if (unsignedOperation) {
                 uint64_t val0 = get_uvalue(invalidValueI, expr0);
-                uint64_t val1 = get_uvalue(invalidValueI, expr1);
+                bool invalidValueI1 = invalidValueI;  // each operand's own validity
+                uint64_t val1 = get_uvalue(invalidValueI1, expr1);
+                invalidValueI = invalidValueI || invalidValueI1;
                 if ((invalidValue == false) && (invalidValueI == false) &&
                     sizedUnsignedFoldOverflows(
                         expr0, expr1, (long double)val0 + (long double)val1)) {
@@ -5636,7 +5646,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 }
               } else {
                 int64_t val0 = get_value(invalidValueI, expr0);
-                int64_t val1 = get_value(invalidValueI, expr1);
+                bool invalidValueI1 = invalidValueI;  // each operand's own validity
+                int64_t val1 = get_value(invalidValueI1, expr1);
+                invalidValueI = invalidValueI || invalidValueI1;
                 if ((invalidValue == false) && (invalidValueI == false)) {
                   int64_t val = val0 + val1;
                   constant *c = s.MakeConstant();
@@ -5650,7 +5662,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 } else {
                   invalidValueD = false;
                   long double val0 = get_double(invalidValueD, expr0);
-                  long double val1 = get_double(invalidValueD, expr1);
+                  bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                  long double val1 = get_double(invalidValueD1, expr1);
+                  invalidValueD = invalidValueD || invalidValueD1;
                   if ((invalidValue == false) && (invalidValueD == false)) {
                     long double val = val0 + val1;
                     constant *c = s.MakeConstant();
@@ -5851,7 +5865,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              int64_t val1 = get_value(invalidValueI, expr1);
+              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              int64_t val1 = get_value(invalidValueI1, expr1);
+              invalidValueI = invalidValueI || invalidValueI1;
               if ((invalidValue == false) && (invalidValueI == false) &&
                   sizedUnsignedFoldOverflows(
                       expr0, expr1, (long double)val0 - (long double)val1)) {
@@ -5867,7 +5883,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                long double val1 = get_double(invalidValueD, expr1);
+                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                long double val1 = get_double(invalidValueD1, expr1);
+                invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
                   long double val = val0 - val1;
                   constant *c = s.MakeConstant();
@@ -5896,7 +5914,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              int64_t val1 = get_value(invalidValueI, expr1);
+              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              int64_t val1 = get_value(invalidValueI1, expr1);
+              invalidValueI = invalidValueI || invalidValueI1;
               if ((invalidValue == false) && (invalidValueI == false) &&
                   sizedUnsignedFoldOverflows(
                       expr0, expr1, (long double)val0 * (long double)val1)) {
@@ -5912,7 +5932,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                long double val1 = get_double(invalidValueD, expr1);
+                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                long double val1 = get_double(invalidValueD1, expr1);
+                invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
                   long double val = val0 * val1;
                   constant *c = s.MakeConstant();
@@ -6135,7 +6157,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              int64_t val1 = get_value(invalidValueI, expr1);
+              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              int64_t val1 = get_value(invalidValueI1, expr1);
+              invalidValueI = invalidValueI || invalidValueI1;
               int64_t val = 0;
               if (val1 && (invalidValue == false) && (invalidValueI == false)) {
                 val = wrapSMod(val0, val1);
@@ -6148,7 +6172,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                long double val1 = get_double(invalidValueD, expr1);
+                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                long double val1 = get_double(invalidValueD1, expr1);
+                invalidValueD = invalidValueD || invalidValueD1;
                 if (val1 && (invalidValue == false) &&
                     (invalidValueD == false)) {
                   long double val = 0;
@@ -6191,7 +6217,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              int64_t val1 = get_value(invalidValueI, expr1);
+              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              int64_t val1 = get_value(invalidValueI1, expr1);
+              invalidValueI = invalidValueI || invalidValueI1;
               int64_t val = 0;
               if ((invalidValue == false) && (invalidValueI == false)) {
                 val = static_cast<int64_t>(std::pow<int64_t>(val0, val1));
@@ -6204,7 +6232,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                long double val1 = get_double(invalidValueD, expr1);
+                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                long double val1 = get_double(invalidValueD1, expr1);
+                invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
                   long double val = 0;
                   val = pow(val0, val1);
@@ -6235,7 +6265,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t divisor = get_value(invalidValueI, div_expr);
-              int64_t num = get_value(invalidValueI, num_expr);
+              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              int64_t num = get_value(invalidValueI1, num_expr);
+              invalidValueI = invalidValueI || invalidValueI1;
               if (divisor && (invalidValue == false) &&
                   (invalidValueI == false)) {
                 divideByZero = false;
@@ -6249,7 +6281,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double divisor = get_double(invalidValueD, div_expr);
-                long double num = get_double(invalidValueD, num_expr);
+                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                long double num = get_double(invalidValueD1, num_expr);
+                invalidValueD = invalidValueD || invalidValueD1;
                 if (divisor && (invalidValue == false) &&
                     (invalidValueD == false)) {
                   divideByZero = false;
@@ -8673,7 +8707,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (trg && this_dim < trg->size()) {
                 bool iv = false;
                 int64_t l = get_value(iv, reduceExpr(trg->at(this_dim)->Left_expr(), iv, inst, pexpr, muteError));
-                int64_t r = get_value(iv, reduceExpr(trg->at(this_dim)->Right_expr(), iv, inst, pexpr, muteError));
+                bool iv1 = iv;  // each operand's own validity
+                int64_t r = get_value(iv1, reduceExpr(trg->at(this_dim)->Right_expr(), iv1, inst, pexpr, muteError));
+                iv = iv || iv1;
                 if (!iv) dim_n = std::abs(l - r) + 1;
               }
             }

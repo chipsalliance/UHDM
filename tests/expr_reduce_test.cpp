@@ -1059,3 +1059,55 @@ TEST(ExprReduceTest, CharacterAndStringConcatenation) {
                       invalidValue, nullptr, nullptr);
   EXPECT_EQ(any_cast<const constant*>(r), nullptr);
 }
+
+// A binary fold reads each operand's value with its own validity: a
+// constant second operand does not make a first one that has no value
+// valid.  `real(x) > 2.5` with x a port folded to FALSE, and
+// `real(x) + 1.0` to 1.0 (Surelog #4843).
+TEST(ExprReduceTest, NonConstantOperandIsNotFolded) {
+  Serializer s;
+  auto real_const = [&](const std::string& v) {
+    constant* c = s.MakeConstant();
+    c->VpiValue("REAL:" + v);
+    c->VpiSize(64);
+    c->VpiConstType(vpiRealConst);
+    return c;
+  };
+  // real(x): a conversion of a port, which has no value.
+  auto converted_port = [&]() {
+    ref_obj* x = s.MakeRef_obj();
+    x->VpiName("x");
+    operation* cast = s.MakeOperation();
+    cast->VpiOpType(vpiCastOp);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->VpiParent(cast);
+    rt->Actual_typespec(s.MakeReal_typespec());
+    cast->Typespec(rt);
+    cast->Operands(s.MakeAnyVec());
+    cast->Operands()->push_back(x);
+    return cast;
+  };
+  auto make_op = [&](int type, any* a, any* b) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    op->Operands(s.MakeAnyVec());
+    op->Operands()->push_back(a);
+    op->Operands()->push_back(b);
+    return op;
+  };
+  ExprEval eval;
+  for (int type : {vpiGtOp, vpiLtOp, vpiEqOp, vpiAddOp, vpiSubOp, vpiMultOp,
+                   vpiDivOp}) {
+    for (bool constantFirst : {false, true}) {
+      bool invalidValue = false;
+      any* k = real_const("2.5");
+      any* x = converted_port();
+      expr* r = eval.reduceExpr(constantFirst ? make_op(type, k, x)
+                                              : make_op(type, x, k),
+                                invalidValue, nullptr, nullptr, true);
+      EXPECT_EQ(any_cast<const constant*>(r), nullptr)
+          << type << (constantFirst ? " k op x" : " x op k");
+    }
+  }
+}
+
