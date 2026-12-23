@@ -1111,3 +1111,33 @@ TEST(ExprReduceTest, NonConstantOperandIsNotFolded) {
   }
 }
 
+// A conversion to an unconstrained vector of std_ulogic -- a logic_typespec
+// without a range, VHDL `std_ulogic_vector(c)`, `signed'("11")` -- is not
+// folded: its size() is the element's, and a 4-bit constant folded to its
+// low bit (Surelog #4844); as a number, its bits would lose the type's
+// signedness in the operations above it.
+TEST(ExprReduceTest, CastToUnconstrainedLogicVectorIsNotTruncated) {
+  Serializer s;
+  constant* c = s.MakeConstant();
+  c->VpiValue("BIN:1100");
+  c->VpiSize(4);
+  c->VpiConstType(vpiBinaryConst);
+  logic_typespec* lt = s.MakeLogic_typespec();
+  lt->VpiVector(true);
+  operation* cast = s.MakeOperation();
+  cast->VpiOpType(vpiCastOp);
+  ref_typespec* rt = s.MakeRef_typespec();
+  rt->VpiParent(cast);
+  rt->Actual_typespec(lt);
+  cast->Typespec(rt);
+  cast->Operands(s.MakeAnyVec());
+  cast->Operands()->push_back(c);
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* r = eval.reduceExpr(cast, invalidValue, nullptr, nullptr, true);
+  ASSERT_NE(r, nullptr);
+  if (const constant* k = any_cast<const constant*>(r)) {
+    EXPECT_EQ(k->VpiSize(), 4);
+    EXPECT_EQ(std::string(k->VpiValue()), "BIN:1100");
+  }
+}
