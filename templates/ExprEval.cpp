@@ -362,6 +362,55 @@ static constant *wideShift(Serializer &s, ExprEval &eval, int32_t opType,
   return c;
 }
 
+// Whether `o` (or, failing a parent chain, `inst`) belongs to a VHDL design
+// unit.
+static bool inVhdlUnit(const any *o, const any *inst) {
+  for (const any *p = o; p != nullptr; p = p->VpiParent()) {
+    if (const instance *i = any_cast<const instance *>(p))
+      return i->VpiLanguage() == vpiVhdlLanguage;
+  }
+  if (const instance *i = any_cast<const instance *>(inst))
+    return i->VpiLanguage() == vpiVhdlLanguage;
+  return false;
+}
+
+// VHDL `sll` / `srl` (VHDL-2008 9.2.4): the result has the length of the
+// left operand, vacated elements are '0', and a negative amount shifts the
+// other way.  The left operand is a bit string, of any width.  Null when it
+// is not a constant of 0s and 1s.
+static constant *vhdlLogicalShift(Serializer &s, ExprEval &eval,
+                                  int32_t opType, const expr *e0,
+                                  int64_t amount) {
+  const constant *c0 = any_cast<const constant *>(e0);
+  if ((c0 == nullptr) || (c0->VpiSize() <= 0)) return nullptr;
+  std::string b0 = eval.toBinary(c0);
+  if (b0.empty()) return nullptr;
+  if (b0.size() > (size_t)c0->VpiSize())
+    b0 = b0.substr(b0.size() - c0->VpiSize());
+  if (b0.size() != (size_t)c0->VpiSize()) return nullptr;
+  if (b0.find_first_not_of("01") != std::string::npos) return nullptr;
+  bool left = (opType == vpiLShiftOp);
+  if (amount < 0) {
+    left = !left;
+    amount = -amount;
+  }
+  const size_t w = b0.size();
+  std::string res(w, '0');
+  if ((uint64_t)amount < w) {
+    const size_t a = (size_t)amount;
+    if (left)
+      res.replace(0, w - a, b0.substr(a, w - a));
+    else
+      res.replace(a, w - a, b0.substr(0, w - a));
+  }
+  constant *c = s.MakeConstant();
+  c->VpiValue("BIN:" + res);
+  c->VpiDecompile(res);
+  c->VpiSize(static_cast<int32_t>(w));
+  c->VpiConstType(vpiBinaryConst);
+  return c;
+}
+
 static constant *wideBitop(Serializer &s, ExprEval &eval, int32_t opType,
                            const expr *e0, const expr *e1) {
   const constant *c0 = any_cast<const constant *>(e0);
@@ -5516,6 +5565,18 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 constant *c = (constant *)arg0;
                 if (c->VpiSize() == -1) invalidValue = true;
               }
+              // VHDL `srl` / `sll`: the width of the left operand, whatever
+              // the value; folded only for a bit string of 0s and 1s.
+              if (inVhdlUnit(op, inst)) {
+                if (invalidValue) break;
+                bool amtInvalid = false;
+                expr *amt = reduceExpr(operands[1], amtInvalid, inst, pexpr,
+                                       muteError);
+                const int64_t n = get_value(amtInvalid, amt);
+                if (amtInvalid) break;
+                result = vhdlLogicalShift(s, *this, op->VpiOpType(), arg0, n);
+                break;
+              }
               // Operand 0 wider than 64 bits: shift its bit string instead of
               // giving up (the shift amount itself is always small).
               if (!invalidValue) {
@@ -5617,6 +5678,18 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (arg0 && arg0->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
                 constant *c = (constant *)arg0;
                 if (c->VpiSize() == -1) invalidValue = true;
+              }
+              // VHDL `srl` / `sll`: the width of the left operand, whatever
+              // the value; folded only for a bit string of 0s and 1s.
+              if (op->VpiOpType() == vpiLShiftOp && inVhdlUnit(op, inst)) {
+                if (invalidValue) break;
+                bool amtInvalid = false;
+                expr *amt = reduceExpr(operands[1], amtInvalid, inst, pexpr,
+                                       muteError);
+                const int64_t n = get_value(amtInvalid, amt);
+                if (amtInvalid) break;
+                result = vhdlLogicalShift(s, *this, op->VpiOpType(), arg0, n);
+                break;
               }
               int64_t val0 = get_value(invalidValue, arg0);
               int64_t val1 =
