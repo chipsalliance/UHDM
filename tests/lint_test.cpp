@@ -18,6 +18,7 @@
 // incomplete.
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "gtest/gtest.h"
@@ -75,6 +76,75 @@ TEST(UhdmLint, SeveralContAssigns) {
 // An assignment without a left-hand side is skipped, not dereferenced.
 TEST(UhdmLint, ContAssignWithoutLhs) {
   EXPECT_NO_THROW(lintContAssigns(2, false));
+}
+
+// The names of the functions UhdmLint reports as undefined, for one
+// definition `work@m` (instantiated once) whose always block calls `f()`:
+// under a generate if when `underGenerate`, else directly.
+std::vector<std::string> undefinedCalls(bool underGenerate) {
+  std::unique_ptr<Serializer> s(new Serializer);
+  std::vector<std::string> reported;
+  s->SetErrorHandler(
+      [&](ErrorType type, const std::string& msg, const any*, const any*) {
+        if (type == ErrorType::UHDM_UNDEFINED_TASK_FUNC)
+          reported.push_back(msg);
+      });
+  design* d = s->MakeDesign();
+  d->VpiName("d");
+  module_inst* def = s->MakeModule_inst();
+  def->VpiName("work@m");
+  def->VpiDefName("work@m");
+  def->VpiParent(d);
+  d->AllModules(s->MakeModule_instVec());
+  d->AllModules()->push_back(def);
+  always* proc = s->MakeAlways();
+  func_call* call = s->MakeFunc_call();
+  call->VpiName("f");
+  call->VpiParent(proc);
+  proc->Stmt(call);
+  if (underGenerate) {
+    // `if (P) begin : g function f; ... endfunction always f(); end`: the
+    // definition's generate tree keeps no function of its blocks.
+    gen_if_else* gen = s->MakeGen_if_else();
+    gen->VpiParent(def);
+    named_begin* blk = s->MakeNamed_begin();
+    blk->VpiName("g");
+    blk->VpiParent(gen);
+    gen->VpiStmt(blk);
+    blk->Stmts(s->MakeAnyVec());
+    blk->Stmts()->push_back(proc);
+    proc->VpiParent(blk);
+    def->Gen_stmts(s->MakeGen_stmtVec());
+    def->Gen_stmts()->push_back(gen);
+  } else {
+    proc->VpiParent(def);
+    def->Process(s->MakeProcess_stmtVec());
+    def->Process()->push_back(proc);
+  }
+  module_inst* top = s->MakeModule_inst();
+  top->VpiName("m");
+  top->VpiDefName("work@m");
+  top->VpiFullName("m");
+  top->VpiTop(true);
+  top->VpiTopModule(true);
+  top->VpiParent(d);
+  d->TopModules(s->MakeModule_instVec());
+  d->TopModules()->push_back(top);
+  std::vector<vpiHandle> designs{s->MakeUhdmHandle(uhdmdesign, d)};
+  UhdmLint lint(s.get(), d);
+  lint.listenDesigns(designs);
+  return reported;
+}
+
+// A call nothing declares is reported.
+TEST(UhdmLint, UndefinedCall) {
+  EXPECT_EQ(undefinedCalls(false), std::vector<std::string>{"f"});
+}
+
+// Under a generate construct of the definition, the call may name a function
+// of its generate block, which that tree does not keep (Surelog#4857).
+TEST(UhdmLint, CallUnderDefinitionGenerate) {
+  EXPECT_TRUE(undefinedCalls(true).empty());
 }
 
 }  // namespace

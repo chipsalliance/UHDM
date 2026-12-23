@@ -3499,6 +3499,23 @@ void UhdmLint::reportUndefinedTaskFunc(const tf_call* call, bool bound) {
     return;
   // Reported from leaveDesign, once every declaration has been seen.
   if (inClass(call)) return;
+  // A call under a definition's generate construct: that template does not
+  // keep the functions and tasks its generate blocks declare, and a branch
+  // that no instance takes has no elaborated copy.  The elaborated copy of a
+  // taken branch is checked on its own.
+  for (const any* p = call->VpiParent(); p != nullptr; p = p->VpiParent()) {
+    const UHDM_OBJECT_TYPE t = p->UhdmType();
+    if (t == UHDM_OBJECT_TYPE::uhdmgen_if ||
+        t == UHDM_OBJECT_TYPE::uhdmgen_if_else ||
+        t == UHDM_OBJECT_TYPE::uhdmgen_case ||
+        t == UHDM_OBJECT_TYPE::uhdmgen_for ||
+        t == UHDM_OBJECT_TYPE::uhdmgen_region)
+      return;
+    if (t == UHDM_OBJECT_TYPE::uhdmgen_scope ||
+        t == UHDM_OBJECT_TYPE::uhdmmodule_inst ||
+        t == UHDM_OBJECT_TYPE::uhdmdesign)
+      break;
+  }
   // `cls::type_id::create(...)`: a class scope, bound after the classes.
   if (name.find("::") != std::string_view::npos) return;
   // `q.size` without parentheses: a built-in method of the prefix object.
