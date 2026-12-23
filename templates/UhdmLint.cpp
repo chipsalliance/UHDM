@@ -3492,17 +3492,12 @@ void UhdmLint::reportUndefinedTaskFunc(const tf_call* call, bool bound) {
   for (std::string_view b : kStdBuiltins) {
     if (name == b) return;
   }
-  if (!reportedCalls_
-           .emplace(std::string(call->VpiFile()), call->VpiLineNo(),
-                    call->VpiColumnNo())
-           .second)
-    return;
-  // Reported from leaveDesign, once every declaration has been seen.
-  if (inClass(call)) return;
   // A call under a definition's generate construct: that template does not
   // keep the functions and tasks its generate blocks declare, and a branch
   // that no instance takes has no elaborated copy.  The elaborated copy of a
-  // taken branch is checked on its own.
+  // taken branch is checked on its own: this test comes before the one that
+  // reports a place once, so that the skipped template copy, visited first,
+  // does not hide the elaborated one.
   for (const any* p = call->VpiParent(); p != nullptr; p = p->VpiParent()) {
     const UHDM_OBJECT_TYPE t = p->UhdmType();
     if (t == UHDM_OBJECT_TYPE::uhdmgen_if ||
@@ -3516,6 +3511,13 @@ void UhdmLint::reportUndefinedTaskFunc(const tf_call* call, bool bound) {
         t == UHDM_OBJECT_TYPE::uhdmdesign)
       break;
   }
+  if (!reportedCalls_
+           .emplace(std::string(call->VpiFile()), call->VpiLineNo(),
+                    call->VpiColumnNo())
+           .second)
+    return;
+  // Reported from leaveDesign, once every declaration has been seen.
+  if (inClass(call)) return;
   // `cls::type_id::create(...)`: a class scope, bound after the classes.
   if (name.find("::") != std::string_view::npos) return;
   // `q.size` without parentheses: a built-in method of the prefix object.

@@ -80,8 +80,11 @@ TEST(UhdmLint, ContAssignWithoutLhs) {
 
 // The names of the functions UhdmLint reports as undefined, for one
 // definition `work@m` (instantiated once) whose always block calls `f()`:
-// under a generate if when `underGenerate`, else directly.
-std::vector<std::string> undefinedCalls(bool underGenerate) {
+// under a generate if when `underGenerate`, else directly.  With `taken`, the
+// instance also holds the elaborated copy of the generate block, with the
+// same call at the same place.
+std::vector<std::string> undefinedCalls(bool underGenerate,
+                                        bool taken = false) {
   std::unique_ptr<Serializer> s(new Serializer);
   std::vector<std::string> reported;
   s->SetErrorHandler(
@@ -100,6 +103,9 @@ std::vector<std::string> undefinedCalls(bool underGenerate) {
   always* proc = s->MakeAlways();
   func_call* call = s->MakeFunc_call();
   call->VpiName("f");
+  call->VpiFile("m.sv");
+  call->VpiLineNo(3);
+  call->VpiColumnNo(5);
   call->VpiParent(proc);
   proc->Stmt(call);
   if (underGenerate) {
@@ -130,6 +136,28 @@ std::vector<std::string> undefinedCalls(bool underGenerate) {
   top->VpiParent(d);
   d->TopModules(s->MakeModule_instVec());
   d->TopModules()->push_back(top);
+  if (taken) {
+    gen_scope_array* ga = s->MakeGen_scope_array();
+    ga->VpiName("g");
+    ga->VpiParent(top);
+    gen_scope* gs = s->MakeGen_scope();
+    gs->VpiParent(ga);
+    ga->Gen_scopes(s->MakeGen_scopeVec());
+    ga->Gen_scopes()->push_back(gs);
+    always* eproc = s->MakeAlways();
+    eproc->VpiParent(gs);
+    func_call* ecall = s->MakeFunc_call();
+    ecall->VpiName("f");
+    ecall->VpiFile("m.sv");
+    ecall->VpiLineNo(3);
+    ecall->VpiColumnNo(5);
+    ecall->VpiParent(eproc);
+    eproc->Stmt(ecall);
+    gs->Process(s->MakeProcess_stmtVec());
+    gs->Process()->push_back(eproc);
+    top->Gen_scope_arrays(s->MakeGen_scope_arrayVec());
+    top->Gen_scope_arrays()->push_back(ga);
+  }
   std::vector<vpiHandle> designs{s->MakeUhdmHandle(uhdmdesign, d)};
   UhdmLint lint(s.get(), d);
   lint.listenDesigns(designs);
@@ -145,6 +173,12 @@ TEST(UhdmLint, UndefinedCall) {
 // of its generate block, which that tree does not keep (Surelog#4857).
 TEST(UhdmLint, CallUnderDefinitionGenerate) {
   EXPECT_TRUE(undefinedCalls(true).empty());
+}
+
+// The elaborated copy of a taken branch is still checked, though the
+// definition's copy of the same call, at the same place, was skipped first.
+TEST(UhdmLint, CallUnderTakenGenerate) {
+  EXPECT_EQ(undefinedCalls(true, true), std::vector<std::string>{"f"});
 }
 
 }  // namespace
