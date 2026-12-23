@@ -2303,6 +2303,38 @@ static std::string_view charLiteralType(const any *e) {
   return {};
 }
 
+// A sized based literal without the `s` marker (`4'b1111`, `8'hff`): an
+// unsigned operand (LRM 5.7.1).
+static bool isUnsignedLiteral(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr || c->VpiSize() <= 0) return false;
+  switch (c->VpiConstType()) {
+    case vpiBinaryConst:
+    case vpiHexConst:
+    case vpiOctConst:
+    case vpiDecConst:
+      break;
+    default:
+      return false;
+  }
+  const std::string_view d = c->VpiDecompile();
+  const size_t q = d.find('\'');
+  if (q == std::string_view::npos || q == 0 || q + 1 >= d.size()) return false;
+  if (d[q + 1] == 's' || d[q + 1] == 'S') return false;
+  if (const ref_typespec *rt = c->Typespec()) {
+    if (const typespec *ts = rt->Actual_typespec()) {
+      if (const logic_typespec *lt = any_cast<const logic_typespec *>(ts))
+        if (lt->VpiSigned()) return false;
+      if (const bit_typespec *bt = any_cast<const bit_typespec *>(ts))
+        if (bt->VpiSigned()) return false;
+      if (any_cast<const int_typespec *>(ts) ||
+          any_cast<const integer_typespec *>(ts))
+        return false;
+    }
+  }
+  return true;
+}
+
 expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
                              const any *pexpr, bool muteError) {
   expr *result = op;
@@ -2404,6 +2436,23 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   bool invalidValueI1 = invalidValueI;  // each operand's own validity
   int64_t v1 = get_uvalue(invalidValueI1, reduc1);
   invalidValueI = invalidValueI || invalidValueI1;
+  // An unsigned operand makes the comparison unsigned, at the width of the
+  // wider operand (LRM 11.8.1): a negative value of a signed operand is its
+  // bit pattern there (`-4'sd1 == 4'b1111`).
+  if (const int32_t w = std::max(size0, size1);
+      (invalidValue == false) && size0 > 0 && size1 > 0 && w < 64 &&
+      (isUnsignedLiteral(reduc0) || isUnsignedLiteral(reduc1))) {
+    bool iv0 = false;
+    bool iv1 = false;
+    const int64_t sv0 = get_value(iv0, reduc0);
+    const int64_t sv1 = get_value(iv1, reduc1);
+    if (!iv0 && !iv1) {
+      const uint64_t mask = (uint64_t(1) << w) - 1;
+      v0 = static_cast<int64_t>(static_cast<uint64_t>(sv0) & mask);
+      v1 = static_cast<int64_t>(static_cast<uint64_t>(sv1) & mask);
+      invalidValueI = false;
+    }
+  }
   if ((invalidValue == false) && (invalidValueI == false)) {
     switch (optype) {
       case vpiEqOp:
