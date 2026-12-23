@@ -1141,3 +1141,53 @@ TEST(ExprReduceTest, CastToUnconstrainedLogicVectorIsNotTruncated) {
     EXPECT_EQ(std::string(k->VpiValue()), "BIN:1100");
   }
 }
+
+// A comparison with an unsigned operand is unsigned, at the width of the
+// wider operand (IEEE 1800-2017 11.8.1): a 4-bit signed -1 equals 4'b1111
+// (Surelog #4860).
+TEST(ExprReduceTest, CompareSignedWithUnsignedLiteralIsUnsigned) {
+  Serializer s;
+  auto make_const = [&](std::string_view value, int size, int type,
+                        std::string_view decompile) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(value);
+    c->VpiSize(size);
+    c->VpiConstType(type);
+    c->VpiDecompile(decompile);
+    return c;
+  };
+  auto compare = [&](int type, any* a, any* b) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    op->Operands(s.MakeAnyVec());
+    op->Operands()->push_back(a);
+    op->Operands()->push_back(b);
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(op, invalidValue, nullptr, nullptr, true);
+    const constant* k = any_cast<const constant*>(r);
+    EXPECT_FALSE(invalidValue);
+    return k ? std::string(k->VpiValue()) : std::string("<none>");
+  };
+  // `a == 4'b1111` with `logic signed [3:0] a = -1`.
+  EXPECT_EQ(compare(vpiEqOp, make_const("INT:-1", 4, vpiIntConst, "-1"),
+                    make_const("BIN:1111", 4, vpiBinaryConst, "4'b1111")),
+            "BIN:1");
+  EXPECT_EQ(
+      compare(vpiNeqOp,
+              make_const("BIN:11111111", 8, vpiBinaryConst, "8'b11111111"),
+              make_const("INT:-1", 8, vpiIntConst, "-1")),
+      "BIN:0");
+  // Zero-extended to 8 bits, 4'b1111 is 15, not -1.
+  EXPECT_EQ(compare(vpiEqOp, make_const("INT:-1", 8, vpiIntConst, "-1"),
+                    make_const("BIN:1111", 4, vpiBinaryConst, "4'b1111")),
+            "BIN:0");
+  // Unsigned: -1 is the largest 4-bit value.
+  EXPECT_EQ(compare(vpiLtOp, make_const("INT:-1", 4, vpiIntConst, "-1"),
+                    make_const("BIN:0001", 4, vpiBinaryConst, "4'b0001")),
+            "BIN:0");
+  // Both signed (`4'sb1111`): no unsigned operand, -1 < 1.
+  EXPECT_EQ(compare(vpiLtOp, make_const("INT:-1", 4, vpiIntConst, "-1"),
+                    make_const("BIN:0001", 4, vpiBinaryConst, "4'sb0001")),
+            "BIN:1");
+}
