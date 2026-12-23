@@ -7111,6 +7111,17 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // cast stayed unfolded and a downstream `if (ConstVal[i])`
               // generate saw 0 (OpenTitan lc_ctrl `HwRevWidth'(HwRev)`).
               // Zero-extend / truncate the operand to the typespec width.
+              // An unconstrained array of std_ulogic (VHDL
+              // `std_ulogic_vector(c)`, `signed'("11")`, Surelog #4844) has
+              // no width of its own: its size() is the element's, and the
+              // conversion of a 4-bit constant folded to its low bit.  Not
+              // folded: the operand's bits as a number lose what the type
+              // gives them -- a signed value, numeric_std's wrapping
+              // widths -- in the integer folds of the operations above it.
+              if (const logic_typespec *lts = (const logic_typespec *)tps;
+                  lts->VpiVector() &&
+                  (lts->Ranges() == nullptr || lts->Ranges()->empty()))
+                break;
               bool wiv = false;
               uint64_t cast_to = size(tps, wiv, inst, pexpr, true, muteError);
               if (wiv || cast_to == 0) break;
