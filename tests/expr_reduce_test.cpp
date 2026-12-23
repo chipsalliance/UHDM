@@ -1191,3 +1191,52 @@ TEST(ExprReduceTest, CompareSignedWithUnsignedLiteralIsUnsigned) {
                     make_const("BIN:0001", 4, vpiBinaryConst, "4'sb0001")),
             "BIN:1");
 }
+
+// VHDL sll / srl (VHDL-2008 9.2.4) keep the length of the left operand: a
+// bit is shifted out, not grown into a new one, and a negative amount
+// shifts the other way.  The SystemVerilog fold grew `8'b10000011 << 1`
+// into a 9-bit 262, and gave `>>` 64 bits.
+TEST(ExprReduceTest, VhdlShiftKeepsOperandLength) {
+  Serializer s;
+  module_inst* vhdl = s.MakeModule_inst();
+  vhdl->VpiName("work@e");
+  vhdl->VpiLanguage(vpiVhdlLanguage);
+  module_inst* sv = s.MakeModule_inst();
+  sv->VpiName("work@m");
+  auto make_const = [&](std::string_view value, int size, int type,
+                        std::string_view decompile) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(value);
+    c->VpiSize(size);
+    c->VpiConstType(type);
+    c->VpiDecompile(decompile);
+    return c;
+  };
+  auto shift = [&](module_inst* unit, int type, std::string_view bits,
+                   std::string_view amount) {
+    operation* op = s.MakeOperation();
+    op->VpiParent(unit);
+    op->VpiOpType(type);
+    op->Operands(s.MakeAnyVec());
+    op->Operands()->push_back(make_const(
+        "BIN:" + std::string(bits), (int)bits.size(), vpiBinaryConst,
+        "\"" + std::string(bits) + "\""));
+    op->Operands()->push_back(
+        make_const("INT:" + std::string(amount), 64, vpiIntConst, amount));
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(op, invalidValue, nullptr, nullptr, true);
+    const constant* k = any_cast<const constant*>(r);
+    return k ? std::string(k->VpiValue()) + "/" +
+                   std::to_string(k->VpiSize())
+             : std::string("<none>");
+  };
+  EXPECT_EQ(shift(vhdl, vpiLShiftOp, "10000011", "1"), "BIN:00000110/8");
+  EXPECT_EQ(shift(vhdl, vpiRShiftOp, "10000011", "1"), "BIN:01000001/8");
+  EXPECT_EQ(shift(vhdl, vpiLShiftOp, "10000011", "-1"), "BIN:01000001/8");
+  EXPECT_EQ(shift(vhdl, vpiRShiftOp, "10000011", "-2"), "BIN:00001100/8");
+  EXPECT_EQ(shift(vhdl, vpiLShiftOp, "10000011", "8"), "BIN:00000000/8");
+  // SystemVerilog keeps its folds.
+  EXPECT_EQ(shift(sv, vpiLShiftOp, "10000011", "1"), "UINT:262/9");
+  EXPECT_EQ(shift(sv, vpiRShiftOp, "10000011", "1"), "UINT:65/64");
+}
