@@ -31,7 +31,7 @@ class SymbolId final {
   SymbolId(const SymbolId &rhs) : m_id(rhs.m_id), m_value(rhs.m_value) {}
 #else
   SymbolId() : m_id(BadRawSymbolId) {}
-  SymbolId(RawSymbolId id, std::string_view value) : m_id(id) {}
+  SymbolId(RawSymbolId id, std::string_view /*value*/) : m_id(id) {}
   SymbolId(const SymbolId &rhs) : m_id(rhs.m_id) {}
 #endif
 
