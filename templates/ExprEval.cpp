@@ -8237,9 +8237,33 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       // a positional pattern.  Taking the operand at the raw index read
       // `g(1)` of `g : t_vec(1 to 3) := (xa, xb, xc)` as xb.
       int64_t selLeft = 0, selRight = 0;
-      const bool selArray = arrayBounds(
+      bool selArray = arrayBounds(
           *this, bsel_param_ts ? bsel_param_ts : boundParameterTypespec(sel),
           inst, pexpr, muteError, selLeft, selRight);
+      // Else the bounds of the variable the select reads -- a constant
+      // function's local array (`variable v : A; ... v := (1, 2, 3, 4);
+      // return v(k);` of `type A is array (1 to 4) of integer`): its
+      // staged value is the pattern, whose operand at the raw index was
+      // `v(k + 1)` (Surelog #4874).
+      if (!selArray) {
+        const any *decl = arrayDecl;
+        if (decl == nullptr)
+          decl = any_cast<const array_var *>(sel->Actual_group());
+        if (const array_var *av = any_cast<const array_var *>(decl)) {
+          if (av->Ranges() && !av->Ranges()->empty()) {
+            bool inv = false;
+            const range *r = av->Ranges()->at(0);
+            selLeft = (int64_t)get_value(
+                inv, reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError));
+            selRight = (int64_t)get_value(
+                inv, reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError));
+            selArray = !inv;
+          } else if (const ref_typespec *rt = av->Typespec()) {
+            selArray = arrayBounds(*this, rt->Actual_typespec(), inst, pexpr,
+                                   muteError, selLeft, selRight);
+          }
+        }
+      }
       const int64_t selWidth =
           selArray ? std::abs(selLeft - selRight) + 1 : 0;
       if (object) {
