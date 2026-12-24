@@ -1240,3 +1240,126 @@ TEST(ExprReduceTest, VhdlShiftKeepsOperandLength) {
   EXPECT_EQ(shift(sv, vpiLShiftOp, "10000011", "1"), "UINT:262/9");
   EXPECT_EQ(shift(sv, vpiRShiftOp, "10000011", "1"), "UINT:65/64");
 }
+
+// A constant function's local array assigned whole, then read by index
+// (VHDL `variable v : A; begin v := (1, 2, 3, 4); return v(k);`): the
+// element is the one at the index's position in the variable's declared
+// range, not the pattern operand at the raw index (Surelog #4874).
+TEST(ExprReduceTest, FunctionLocalArrayReadByDeclaredBounds) {
+  Serializer s;
+  auto make_const = [&](int64_t v) {
+    constant* c = s.MakeConstant();
+    c->VpiValue("UINT:" + std::to_string(v));
+    c->VpiDecompile(std::to_string(v));
+    c->VpiSize(64);
+    c->VpiConstType(vpiUIntConst);
+    return c;
+  };
+  // g(k) over an array of range `left .. right`.
+  auto fold = [&](int64_t left, int64_t right, int64_t k) -> int64_t {
+    function* fn = s.MakeFunction();
+    fn->VpiName("g");
+    VectorOfio_decl* ios = s.MakeIo_declVec();
+    io_decl* io = s.MakeIo_decl();
+    io->VpiName("k");
+    io->VpiDirection(vpiInput);
+    int_typespec* kts = s.MakeInt_typespec();
+    ref_typespec* krt = s.MakeRef_typespec();
+    krt->Actual_typespec(kts);
+    krt->VpiParent(io);
+    io->Typespec(krt);
+    io->VpiParent(fn);
+    ios->push_back(io);
+    fn->Io_decls(ios);
+    int_var* ret = s.MakeInt_var();
+    ret->VpiName("g");
+    ref_typespec* rrt = s.MakeRef_typespec();
+    rrt->Actual_typespec(s.MakeInt_typespec());
+    rrt->VpiParent(ret);
+    ret->Typespec(rrt);
+    fn->Return(ret);
+    // type A is array (left to/downto right) of integer; variable v : A;
+    array_typespec* at = s.MakeArray_typespec();
+    VectorOfrange* rs = s.MakeRangeVec();
+    range* r = s.MakeRange();
+    r->Left_expr(make_const(left));
+    r->Right_expr(make_const(right));
+    r->VpiParent(at);
+    rs->push_back(r);
+    at->Ranges(rs);
+    ref_typespec* ert = s.MakeRef_typespec();
+    ert->Actual_typespec(s.MakeInt_typespec());
+    ert->VpiParent(at);
+    at->Elem_typespec(ert);
+    array_var* v = s.MakeArray_var();
+    v->VpiName("v");
+    ref_typespec* vrt = s.MakeRef_typespec();
+    vrt->Actual_typespec(at);
+    vrt->VpiParent(v);
+    v->Typespec(vrt);
+    v->VpiParent(fn);
+    VectorOfvariables* vars = s.MakeVariablesVec();
+    vars->push_back(v);
+    fn->Variables(vars);
+    begin* body = s.MakeBegin();
+    body->VpiParent(fn);
+    VectorOfany* stmts = s.MakeAnyVec();
+    // v := (1, 2, 3, 4);
+    operation* pat = s.MakeOperation();
+    pat->VpiOpType(vpiAssignmentPatternOp);
+    VectorOfany* ops = s.MakeAnyVec();
+    for (int64_t e = 1; e <= 4; e++) {
+      constant* c = make_const(e);
+      c->VpiParent(pat);
+      ops->push_back(c);
+    }
+    pat->Operands(ops);
+    assignment* asg = s.MakeAssignment();
+    asg->VpiOpType(vpiAssignmentOp);
+    asg->VpiBlocking(true);
+    ref_obj* lhs = s.MakeRef_obj();
+    lhs->VpiName("v");
+    lhs->Actual_group(v);
+    lhs->VpiParent(asg);
+    asg->Lhs(lhs);
+    asg->Rhs(pat);
+    pat->VpiParent(asg);
+    asg->VpiParent(body);
+    stmts->push_back(asg);
+    // return v(k);
+    return_stmt* rt = s.MakeReturn_stmt();
+    bit_select* sel = s.MakeBit_select();
+    sel->VpiName("v");
+    sel->Actual_group(v);
+    ref_obj* idx = s.MakeRef_obj();
+    idx->VpiName("k");
+    idx->Actual_group(io);
+    idx->VpiParent(sel);
+    sel->VpiIndex(idx);
+    sel->VpiParent(rt);
+    rt->VpiCondition(sel);
+    rt->VpiParent(body);
+    stmts->push_back(rt);
+    body->Stmts(stmts);
+    fn->Stmt(body);
+    module_inst* top = s.MakeModule_inst();
+    top->VpiName("top");
+    std::vector<any*> args = {make_const(k)};
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* res = eval.evalFunc(fn, &args, invalidValue, top, nullptr,
+                              /*muteError=*/true);
+    if (invalidValue || res == nullptr) return -1;
+    return eval.get_value(invalidValue, res);
+  };
+  // (1 to 4): v(1) = 1, v(3) = 3, v(4) = 4.
+  EXPECT_EQ(fold(1, 4, 1), 1);
+  EXPECT_EQ(fold(1, 4, 3), 3);
+  EXPECT_EQ(fold(1, 4, 4), 4);
+  // (4 downto 1): v(4) = 1, v(1) = 4.
+  EXPECT_EQ(fold(4, 1, 4), 1);
+  EXPECT_EQ(fold(4, 1, 1), 4);
+  // (0 to 3), as before: v(0) = 1, v(2) = 3.
+  EXPECT_EQ(fold(0, 3, 0), 1);
+  EXPECT_EQ(fold(0, 3, 2), 3);
+}
