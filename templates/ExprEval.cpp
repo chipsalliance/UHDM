@@ -7932,7 +7932,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           tmp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
         for (auto io : *actual_func->Io_decls())
           if (exprRefsName(tmp, io->VpiName())) { leaks_formal = true; break; }
-      if (!invalidValue && !leaks_formal) result = tmp;
+      // A VHDL call is replaced only by its value, a constant.  What the
+      // body reduces to otherwise is not the call's value: the evaluator
+      // does not model every statement of a VHDL body, and `rs(s, l, r)`,
+      // whose `result(hi downto lo) := invec` it does not, reduced to its
+      // argument `s` -- a `return rs(s, l, r)` the reader then read as
+      // `return s`.
+      const bool vhdlNonConstant =
+          tmp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant &&
+          inVhdlUnit(actual_func, inst);
+      if (!invalidValue && !leaks_formal && !vhdlNonConstant) result = tmp;
       else if (leaks_formal) invalidValue = true;
     }
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmref_obj) {
@@ -10283,12 +10292,18 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
               return nullptr;
             }
           }
-          if (exparg->Typespec() == nullptr) {
+          // The argument itself, when it does not reduce (a VHDL object:
+          // `rs(s, l, r)`), is the caller's: it keeps its own type, which
+          // the formal's unconstrained one would replace.
+          const bool callersOwn =
+              exparg == ioexp && inVhdlUnit(func, inst) &&
+              exparg->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant;
+          if (!callersOwn && exparg->Typespec() == nullptr) {
             ref_typespec *crt = s.MakeRef_typespec();
             crt->VpiParent(exparg);
             exparg->Typespec(crt);
           }
-          if (exparg->Typespec())
+          if (!callersOwn && exparg->Typespec())
             exparg->Typespec()->Actual_typespec(tps);
           // Truncate the constant argument to the formal parameter's
           // declared width so the in-function value reflects the
