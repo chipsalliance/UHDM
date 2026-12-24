@@ -1829,6 +1829,33 @@ void ElaboratorListener::leaveRef_obj(const ref_obj* object, vpiHandle handle) {
       }
     }
   }
+  // A formal of a subprogram named outside the subprogram's body: the
+  // bound of an anonymous subtype the subprogram declares, which the front
+  // end places in the design unit (VHDL `variable r : iv(x'range)` in
+  // `function f (x : iv)`).  The formal hides any name of the unit (a port
+  // x, LRM 12.3): it stays bound to a formal -- the one the name lookup
+  // finds (in a package, one of its copies of the subprogram), else the one
+  // it is bound to (Surelog #4883).
+  if (actual != nullptr && actual->UhdmType() == uhdmio_decl &&
+      actual->VpiParent() != nullptr &&
+      (actual->VpiParent()->UhdmType() == uhdmfunction ||
+       actual->VpiParent()->UhdmType() == uhdmtask)) {
+    bool inTaskFunc = false;
+    for (const any* p = parent; p != nullptr; p = p->VpiParent())
+      if (p->UhdmType() == uhdmfunction || p->UhdmType() == uhdmtask)
+        inTaskFunc = true;
+    if (!inTaskFunc) {
+      if (any* res = bindAny(object->VpiName(), object)) {
+        if (res->UhdmType() == uhdmio_decl && res->VpiParent() != nullptr &&
+            (res->VpiParent()->UhdmType() == uhdmfunction ||
+             res->VpiParent()->UhdmType() == uhdmtask)) {
+          ((ref_obj*)object)->Actual_group(res);
+          return;
+        }
+      }
+      return;
+    }
+  }
   // Last call binding happens here.
   // Logic net are the default binding (When no proper binding was found).
   // Hier path binding leaf node is more accurately done in the clone_tree operation
