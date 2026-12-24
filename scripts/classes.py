@@ -15,6 +15,9 @@ def _get_declarations(type, vpi, card, real_type=''):
     if vpi == 'uhdmType':
         type = 'UHDM_OBJECT_TYPE'
 
+    # The getters override BaseClass's; a setter overrides nothing, so it
+    # is not virtual (`virtual ... final` on a new function is redundant,
+    # clang's -Wunnecessary-virtual-specifier in a final class).
     final = ''
     virtual = ''
     if vpi in ['uhdmType', 'vpiName', 'vpiDefName']:
@@ -29,7 +32,7 @@ def _get_declarations(type, vpi, card, real_type=''):
 
     if card == '1':
         if type == 'std::string':
-            content.append(f'  {virtual}bool {Vpi_}(std::string_view data){final};')
+            content.append(f'  bool {Vpi_}(std::string_view data);')
             content.append(f'  {virtual}std::string_view {Vpi_}() const{final};')
             # The id the value is stored under, for the Serializer's save:
             # reusing it spares hashing the string again.  Read it AFTER the
@@ -42,7 +45,7 @@ def _get_declarations(type, vpi, card, real_type=''):
             content.append(f'  bool {Vpi_}(std::string_view data) {{\n    {vpi}_.assign(data.data(), data.size());\n    return true;\n  }}')
         elif type in ['uint32_t', 'int32_t', 'bool']:
             content.append(f'  {virtual}{type} {Vpi_}() const{final} {{ return {vpi}_; }}')
-            content.append(f'  {virtual}bool {Vpi_}({type} data){final} {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
+            content.append(f'  bool {Vpi_}({type} data) {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
         else:
             content.append(f'  {virtual}{type}* {Vpi_}() {final} {{ return {vpi}_; }}')
             content.append(f'  {virtual}const {type}* {Vpi_}() const{final} {{ return {vpi}_; }}')
@@ -54,7 +57,7 @@ def _get_declarations(type, vpi, card, real_type=''):
             content.append(f'  const T* {Vpi_}() const {{')
             content.append(f'    return ({vpi}_ == nullptr) ? nullptr : any_cast<const T*>({vpi}_);')
             content.append( '  }')
-            content.append(f'  {virtual}bool {Vpi_}({type}* data){final} {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
+            content.append(f'  bool {Vpi_}({type}* data) {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
     elif card == 'any':
         content.append(f'  VectorOf{type}* {Vpi_}() const {{ return {vpi}_; }}')
         content.append(f'  bool {Vpi_}(VectorOf{type}* data) {{\n    {check}{vpi}_ = data;\n    return true;\n  }}')
