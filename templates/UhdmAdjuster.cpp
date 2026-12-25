@@ -179,32 +179,48 @@ void UhdmAdjuster::leaveCase_stmt(const case_stmt* object, vpiHandle handle) {
   }
 }
 
+void UhdmAdjuster::enterPort(const port* object, vpiHandle handle) {
+  portOwner_ = object->VpiParent();
+}
+
+void UhdmAdjuster::ignoreLastInstance(bool ignore) { inHighConn_ = ignore; }
+
+const scope* UhdmAdjuster::currentInstance() const {
+  if (scopes_.empty()) return nullptr;
+  // A high conn (`u: e port map (o => y((W - 1) / 4))`, `.o(y[(W-1)/4])`)
+  // names the objects of the scope that instantiates the port's instance,
+  // not the instance's own: W is the parent's generic.
+  if (inHighConn_ && portOwner_ == scopes_.back())
+    return scopes_.size() > 1 ? scopes_[scopes_.size() - 2] : nullptr;
+  return scopes_.back();
+}
+
 void UhdmAdjuster::enterModule_inst(const module_inst* object,
                                     vpiHandle handle) {
-  currentInstance_ = object;
+  scopes_.push_back(object);
 }
 
 void UhdmAdjuster::leaveModule_inst(const module_inst* object,
                                     vpiHandle handle) {
-  currentInstance_ = nullptr;
+  if (!scopes_.empty()) scopes_.pop_back();
 }
 
 void UhdmAdjuster::enterPackage(const package* object,
                                     vpiHandle handle) {
-  currentInstance_ = object;
+  scopes_.push_back(object);
 }
 
 void UhdmAdjuster::leavePackage(const package* object,
                                     vpiHandle handle) {
-  currentInstance_ = nullptr;
+  if (!scopes_.empty()) scopes_.pop_back();
 }
 
 void UhdmAdjuster::enterGen_scope(const gen_scope* object, vpiHandle handle) {
-  currentInstance_ = object;
+  scopes_.push_back(object);
 }
 
 void UhdmAdjuster::leaveGen_scope(const gen_scope* object, vpiHandle handle) {
-  currentInstance_ = nullptr;
+  if (!scopes_.empty()) scopes_.pop_back();
 }
 
 void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
@@ -223,7 +239,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
         for (any* oper : *op->Operands()) {
           if (oper != object) {
             int32_t tmp = static_cast<int32_t>(eval.size(
-                oper, invalidValue, currentInstance_, op, true, true));
+                oper, invalidValue, currentInstance(), op, true, true));
             if (!invalidValue) {
               size = tmp;
             }
@@ -276,7 +292,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
                 if (const ref_typespec* rt = member->Typespec()) {
                   if (const typespec* tps = rt->Actual_typespec()) {
                     uint64_t tmp =
-                        eval.size(tps, invalidValue, currentInstance_, assign,
+                        eval.size(tps, invalidValue, currentInstance(), assign,
                                   true, true);
                     if (!invalidValue) {
                       size = static_cast<int32_t>(tmp);
@@ -289,7 +305,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
         } else if (lhs->UhdmType() == UHDM_OBJECT_TYPE::uhdmref_obj) {
           ref_obj* ref = (ref_obj*)lhs;
           const any* actual = ref->Actual_group();
-          uint64_t tmp = eval.size(actual, invalidValue, currentInstance_, assign,
+          uint64_t tmp = eval.size(actual, invalidValue, currentInstance(), assign,
                                    true, true);
           if (!invalidValue) {
             size = static_cast<int32_t>(tmp);
@@ -334,7 +350,7 @@ void UhdmAdjuster::updateParentWithReducedExpression(const any* object, const an
   eval.reduceExceptions({vpiAssignmentPatternOp, vpiMultiAssignmentPatternOp,
                          vpiConcatOp, vpiMultiConcatOp, vpiBitNegOp});
   expr* tmp =
-      eval.reduceExpr(object, invalidValue, currentInstance_, parent, true);
+      eval.reduceExpr(object, invalidValue, currentInstance(), parent, true);
   if (invalidValue) return;
   if (tmp == nullptr) return;
   if (tmp->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {

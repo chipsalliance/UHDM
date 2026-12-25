@@ -50,11 +50,23 @@ class UhdmAdjuster final : public VpiListener {
   void enterGen_scope(const gen_scope* object, vpiHandle handle) final;
   void leaveGen_scope(const gen_scope* object, vpiHandle handle) final;
   void leaveReturn_stmt(const return_stmt* object, vpiHandle) final;
+  void enterPort(const port* object, vpiHandle handle) final;
+  void ignoreLastInstance(bool ignore) final;
+  // The scope an expression is evaluated in: the innermost instance,
+  // package or generate scope, but the one that instantiates a port's
+  // instance for the port's high conn, whose names are the instantiating
+  // scope's.
+  const scope* currentInstance() const;
   const any* resize(const any* object, int32_t maxsize, bool is_unsigned);
   void updateParentWithReducedExpression(const any* object, const any* parent);
   Serializer* serializer_ = nullptr;
   design* design_ = nullptr;
-  const scope* currentInstance_ = nullptr;
+  // The instances, packages and generate scopes being walked, innermost
+  // last.
+  std::vector<const scope*> scopes_;
+  // The instance of the port being walked, and whether its high conn is.
+  const any* portOwner_ = nullptr;
+  bool inHighConn_ = false;
 };
 
 }  // namespace UHDM
