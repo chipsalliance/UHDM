@@ -29,15 +29,13 @@
 #include <string>
 #include <uhdm/vpi_user.h>
 #include <uhdm/uhdm_vpi_user.h>
+#include <uhdm/uhdm_object_type.h>
 
 namespace UHDM {
 class BaseClass;
 typedef BaseClass any;
 
-// TODO: make enum class at some point.
-enum UHDM_OBJECT_TYPE {
-<DEFINES>
-};
+// enum UHDM_OBJECT_TYPE is in uhdm_object_type.h.
 
 std::string UhdmName(UHDM_OBJECT_TYPE type);
 

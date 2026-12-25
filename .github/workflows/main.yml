@@ -270,6 +270,8 @@ jobs:
     if: ${{github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')}}
     permissions:
       contents: write
+    outputs:
+      new_tag: ${{ steps.tag.outputs.new_tag }}
 
     steps:
     - uses: actions/checkout@v4
@@ -278,6 +280,7 @@ jobs:
        token: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Tag with CMake version if not already.
+      id: tag
       run: |
         git config --local user.name "Development Bot"
         git config --local user.email "uhdm-dev@chipsalliance.org"
@@ -292,6 +295,19 @@ jobs:
         if [ -z "$(git tag -l "v${TAG_VERSION}")" ]; then
           git tag -a "v${TAG_VERSION}" ${TAG_HASH} -m "Update to v${TAG_VERSION}"
           git push origin "v${TAG_VERSION}"
+          echo "new_tag=v${TAG_VERSION}" >> "$GITHUB_OUTPUT"
         else
           echo "Tag already applied"
         fi
+
+  # A tag pushed with GITHUB_TOKEN does not trigger release.yml's push event,
+  # so a new version tag publishes its release artifacts from here.
+  release-artifacts:
+    name: Release Artifacts
+    needs: release-tagging
+    if: ${{ needs.release-tagging.outputs.new_tag != '' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-tagging.outputs.new_tag }}
