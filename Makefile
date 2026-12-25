@@ -69,6 +69,13 @@ build-shared:
 	mkdir -p build
 	cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$(PREFIX) -DBUILD_SHARED_LIBS=ON -DUHDM_WITH_PYTHON=$(UHDM_WITH_PYTHON) $(ADDITIONAL_CMAKE_OPTIONS) -S . -B build
 
+# docs/class_hierarchy.{md,json,puml} and llms.txt, from model/*.yaml.
+doc-hierarchy:
+	python3 scripts/class_hierarchy_doc.py
+
+doc-hierarchy-check:
+	python3 scripts/class_hierarchy_doc.py --check
+
 test_install:
 	cmake --build build --target test_inst --config Release -j $(CPU_CORES)
 	find build/bin -name test_inst* -exec {} \;
@@ -83,4 +90,4 @@ test_install_pkgconfig: install
 	echo -e "pkg-config:\n\tCXXFLAGS=$$PKG_CONFIG_CXXFLAGS\n\tLDFLAGS=$$PKG_CONFIG_LDFLAGS" && \
 	$(CXX) --std=c++17 $$PKG_CONFIG_CXXFLAGS util/uhdm-dump.cpp -obuild/uhdm-dump_pkg-config_test-compile $$PKG_CONFIG_LDFLAGS
 
-.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install
+.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install doc-hierarchy doc-hierarchy-check

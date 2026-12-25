@@ -48,6 +48,11 @@ jobs:
     - name: Git fetch tags
       run: git fetch --tags origin
 
+    # docs/class_hierarchy.{md,json,puml} and llms.txt are generated from
+    # model/*.yaml: fail if the committed ones are stale.
+    - name: Check generated docs
+      run: make doc-hierarchy-check
+
     - name: Use ccache
       uses: hendrikmuhs/ccache-action@v1.2
       with:
