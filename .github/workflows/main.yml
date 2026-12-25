@@ -127,7 +127,7 @@ jobs:
     - name: Configure shell
       run: |
         echo "PATH=$(brew --prefix)/opt/ccache/libexec:$PATH" >> $GITHUB_ENV
-        echo 'ADDITIONAL_CMAKE_OPTIONS=-DPython3_ROOT_DIR=${pythonLocation}' >> $GITHUB_ENV
+        echo 'ADDITIONAL_CMAKE_OPTIONS=-DPython3_ROOT_DIR=${pythonLocation} -DCMAKE_POLICY_VERSION_MINIMUM=3.5' >> $GITHUB_ENV
 
     - name: Build & Test
       run: |
