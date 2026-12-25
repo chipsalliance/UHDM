@@ -38,6 +38,7 @@ It is not parsed or interpreted by swig
 %include "vpi_user.h"
 %include "sv_vpi_user.h"
 
+%include "uhdm_object_type.h"
 %include "uhdm_types.h"
 %include "vpi_uhdm.h"
 %include "ExprEval.h"
