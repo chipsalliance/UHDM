@@ -1,0 +1,20 @@
+# UHDM
+
+> Universal Hardware Data Model: a C++ object model, VPI API and Cap'n Proto database (.uhdm) for SystemVerilog and VHDL designs. The C++ classes are generated from the model in model/*.yaml.
+
+## Docs
+
+- [README](README.md): overview, build, linking, the release artifacts
+- [Class hierarchy](docs/class_hierarchy.md): every class with its ancestors, subclasses, abstract or not, and all its members with the class that defines each
+- [Class hierarchy (JSON)](docs/class_hierarchy.json): the same data, machine-readable
+- [Skill: using UHDM](.claude/skills/uhdm-usage/SKILL.md): load, navigate, cast, fold constants, elaborate, the tools, changing the model
+
+## Model
+
+- [model/](model/): the model, one YAML file per class (obj_def: concrete, class_def: abstract, group_def: group)
+- [model/models.lst](model/models.lst): the list of model files
+
+## Optional
+
+- [Class diagram (PlantUML)](docs/class_hierarchy.puml): the inheritance only
+- [templates/BaseClass.h](templates/BaseClass.h): the root class, alias `any`

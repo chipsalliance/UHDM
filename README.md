@@ -119,6 +119,18 @@ The model additions are still moving while the Alpha matures; they only add to t
  * Read [`module-port_test.cpp`](tests/module-port_test.cpp)
 
 
+# Class reference
+ * [`docs/class_hierarchy.md`](docs/class_hierarchy.md) has a section for every class. Each section lists:
+   * the C++ type, the header and the `uhdm<class>` enum;
+   * whether the class is abstract;
+   * its ancestors and subclasses;
+   * all its member functions, inherited ones included, each with the class that defines it.
+
+   The file also has the inheritance tree and a member index, which gives the highest class that has a member, i.e. the nearest class to cast to.
+ * [`docs/class_hierarchy.json`](docs/class_hierarchy.json) holds the same data, machine-readable. [`docs/class_hierarchy.puml`](docs/class_hierarchy.puml) is the inheritance as a PlantUML diagram.
+ * All three files, and [`llms.txt`](llms.txt), are generated from `model/*.yaml` by `make doc-hierarchy`. CI fails when the committed files are stale.
+ * For LLM agents: [`llms.txt`](llms.txt) indexes the docs. The Claude Code skill [`.claude/skills/uhdm-usage`](.claude/skills/uhdm-usage/SKILL.md) covers loading, navigating, casting, folding, the tools, and changing the model.
+
 # Design Navigation
  * After Deserialization of the persisted design (elaborated or not) (Read [`module-port_test.cpp`](tests/module-port_test.cpp))
  * Client applications can elaborate optionally and use the VPI interface to navigate the Object Model and create their own internal data structures (Read [`tests/listener_elab_test.cpp`](tests/listener_elab_test.cpp))
