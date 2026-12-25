@@ -27,7 +27,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
-        python-version: 3.8
+        python-version: '3.12'
 
     - name: Setup Python Packages
       run: pip3 install orderedmultidict build
@@ -102,13 +102,13 @@ jobs:
 
   macos:
     name: macos-gcc
-    runs-on: macos-13
+    runs-on: macos-15
 
     steps:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
-        python-version: 3.8
+        python-version: '3.12'
 
     - name: Setup Python Packages
       run: pip3 install orderedmultidict build
@@ -152,7 +152,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
-        python-version: 3.8
+        python-version: '3.12'
         architecture: x64
 
     - name: Setup Python Packages
@@ -218,7 +218,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v5
       with:
-        python-version: 3.8
+        python-version: '3.12'
         architecture: x64
 
     - name: Install Core Dependencies
