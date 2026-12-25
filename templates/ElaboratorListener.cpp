@@ -1036,9 +1036,45 @@ static bool declaredAfter(const BaseClass* frame, const any* decl,
   return decl->VpiColumnNo() > ref->VpiColumnNo();
 }
 
+// Whether `decl`, found for a reference in a VHDL unit, is in the region
+// the front end bound the reference to (`bound`, its declaration in the
+// unit's definition).  VHDL front ends resolve visibility themselves: a
+// block's port map is written in the enclosing region, and its actual
+// `s_axis(1) => s_axis(1)`, or `x => x`, names the enclosing signal though
+// the block's port has the same name and the binding sits in the block's
+// gen_scope.  A declaration of a gen_scope is that one only when the front
+// end's binding is in a gen_scope of the same name.
+static bool inBoundRegion(const any* decl, const any* bound) {
+  if (decl == nullptr || bound == nullptr || decl == bound) return true;
+  const any* dp = decl->VpiParent();
+  const any* bp = bound->VpiParent();
+  if (dp == nullptr || bp == nullptr) return true;
+  const bool dg = dp->UhdmType() == uhdmgen_scope;
+  const bool bg = bp->UhdmType() == uhdmgen_scope;
+  if (dg != bg) return false;
+  return !dg || dp->VpiName() == bp->VpiName();
+}
+
+// The declaration the front end bound the VHDL reference `ref` to, when it
+// is one of a scope's objects; null otherwise.
+static const any* vhdlBinding(const any* ref) {
+  const ref_obj* r = any_cast<const ref_obj*>(ref);
+  if (r == nullptr || r->Actual_group() == nullptr || !inVhdlUnit(ref))
+    return nullptr;
+  const any* a = r->Actual_group();
+  const any* p = a->VpiParent();
+  if (p == nullptr || (any_cast<const instance*>(p) == nullptr &&
+                       p->UhdmType() != uhdmgen_scope))
+    return nullptr;
+  return a;
+}
+
 any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
   if (name.empty()) return nullptr;
   bool stop = false;
+  const any* bound = vhdlBinding(ref);
+  // The first declaration found, should none be in the bound region.
+  const any* first = nullptr;
   for (InstStack::const_reverse_iterator i = instStack_.rbegin();
        i != instStack_.rend(); ++i) {
     if (ignoreLastInstance_) {
@@ -1054,6 +1090,10 @@ any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
         p = r->Actual_group();
       }
       if (declaredAfter(std::get<0>(*i), p, ref)) continue;
+      if (!inBoundRegion(p, bound)) {
+        if (first == nullptr) first = p;
+        continue;
+      }
       return const_cast<any*>(p);
     }
 
@@ -1077,7 +1117,7 @@ any* ElaboratorListener::bindAny(std::string_view name, const any* ref) const {
       return const_cast<any*>(p);
     }
   }
-  return nullptr;
+  return const_cast<any*>(first);
 }
 
 // Bind to a param in the current instance

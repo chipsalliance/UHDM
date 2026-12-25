@@ -163,8 +163,8 @@ def _get_DeepClone_implementation(model, models):
         content.append( '      const std::string_view name(VpiName());')
         content.append( '      std::string fullIndexName(name);')
         content.append( '      fullIndexName.append("[").append(indexName).append("]");')
-        content.append(f'      clone->Actual_group(elaboratorContext->m_elaborator.bindAny(fullIndexName));')
-        content.append(f'      if (!clone->Actual_group()) clone->Actual_group(elaboratorContext->m_elaborator.bindAny(name));')
+        content.append(f'      clone->Actual_group(elaboratorContext->m_elaborator.bindAny(fullIndexName, this));')
+        content.append(f'      if (!clone->Actual_group()) clone->Actual_group(elaboratorContext->m_elaborator.bindAny(name, this));')
         content.append(f'      if (!clone->Actual_group()) clone->Actual_group((any*) Actual_group());')
         content.append( '    }')
         content.append( '  }')
@@ -199,7 +199,7 @@ def _get_DeepClone_implementation(model, models):
                     if classname == 'ref_obj':
                         # An overloaded enumeration literal keeps the type it was resolved to.
                         content.append(f'  if (const enum_const* ec = ElaboratorListener::boundEnumLiteral(this)) clone->{method}((any*) ec);')
-                    content.append(f'  if (!clone->{method}()) clone->{method}(elaboratorContext->m_elaborator.bindAny(VpiName()));')
+                    content.append(f'  if (!clone->{method}()) clone->{method}(elaboratorContext->m_elaborator.bindAny(VpiName(), this));')
                     content.append(f'  if (!clone->{method}()) clone->{method}((any*) {method}());')
 
                 elif (classname in ['ref_typespec']) and (method == 'Actual_typespec'):
