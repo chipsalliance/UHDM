@@ -24,6 +24,7 @@
  */
 #include <uhdm/BaseClass.h>
 #include <uhdm/Serializer.h>
+#include <uhdm/primitive.h>
 
 namespace UHDM {
 std::string_view BaseClass::VpiFile() const {
@@ -116,6 +117,21 @@ std::string BaseClass::ComputeFullName() const {
     if (parent_type == UHDM_OBJECT_TYPE::uhdmdesign) break;
     if ((parent_type == UHDM_OBJECT_TYPE::uhdmpackage) || (parent_type == UHDM_OBJECT_TYPE::uhdmclass_defn))
       column = true;
+    // An unnamed gate, switch or UDP instance (IEEE 1800-2017 28.3, 29.8)
+    // has no vpiName but a full name of its own (Surelog gives it
+    // "<module>.$<primitive>$<line>_<column>"): what it holds is below that
+    // name, not below its definition's.
+    if ((parent != this) && parent->VpiName().empty() &&
+        ((parent_type == UHDM_OBJECT_TYPE::uhdmgate) ||
+         (parent_type == UHDM_OBJECT_TYPE::uhdmswitch_tran) ||
+         (parent_type == UHDM_OBJECT_TYPE::uhdmudp))) {
+      const std::string_view primFullName =
+          static_cast<const primitive*>(parent)->VpiFullName();
+      if (!primFullName.empty()) {
+        names.emplace_back(primFullName);
+        break;
+      }
+    }
     std::string_view name =
         parent->VpiName().empty() ? parent->VpiDefName() : parent->VpiName();
     bool skip_name = (actual_parent_type == UHDM_OBJECT_TYPE::uhdmref_obj) ||
