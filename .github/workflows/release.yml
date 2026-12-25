@@ -1,0 +1,102 @@
+name: 'release'
+
+# Publishes the generated files that a reader or writer of .uhdm files needs
+# without the generated C++ layer (#498) as assets of the GitHub release of a
+# version tag:
+#   UHDM.capnp          - the Cap'n Proto schema of a .uhdm file
+#   uhdm_object_type.h  - the UHDM_OBJECT_TYPE enum alone (C and C++)
+#   uhdm_types.h        - the C++ header that includes it
+#   SHA256SUMS
+# Only the Python generator runs; nothing is compiled except a check of the
+# files.  The release is created if the tag has none, and the assets are
+# replaced if they exist, so a run can be repeated.
+#
+# Triggers:
+#  - main.yml calls it when its release-tagging job creates a version tag (a
+#    tag pushed with GITHUB_TOKEN does not trigger the push event below).
+#  - a version tag pushed by a person.
+#  - workflow_dispatch with a tag, to publish or refresh the assets of an
+#    existing tag, e.g. the tags made before this workflow existed.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to publish the generated files for (e.g. v2.3)'
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  artifacts:
+    name: Release artifacts
+    runs-on: ubuntu-24.04
+
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: refs/tags/${{ inputs.tag || github.ref_name }}
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      run: |
+        pip3 install orderedmultidict
+        sudo apt-get update -qq
+        sudo apt-get install -y capnproto
+
+    - name: Generate
+      run: |
+        python3 scripts/generate.py --source-dirpath=. -output-dirpath=generated
+        mkdir dist
+        cp generated/src/UHDM.capnp generated/uhdm/uhdm_types.h dist/
+        # Tags made before #498 have no uhdm_object_type.h: their enum is
+        # in uhdm_types.h.
+        if [ -f generated/uhdm/uhdm_object_type.h ]; then
+          cp generated/uhdm/uhdm_object_type.h dist/
+        fi
+
+    - name: Check the generated files
+      run: |
+        capnp compile -o- dist/UHDM.capnp > /dev/null
+        echo '#include <uhdm/uhdm_types.h>' > check.cpp
+        g++ -std=c++17 -fsyntax-only -Igenerated check.cpp
+        if [ -f dist/uhdm_object_type.h ]; then
+          echo '#include "uhdm_object_type.h"' > check.c
+          gcc -std=c99 -pedantic -Wall -Werror -fsyntax-only -Idist check.c
+        fi
+
+    - name: Checksums
+      working-directory: dist
+      run: |
+        sha256sum * > SHA256SUMS
+        cat SHA256SUMS
+
+    - name: Create the release if missing and upload
+      run: |
+        if ! gh release view "$TAG" > /dev/null 2>&1; then
+          gh release create "$TAG" --verify-tag --title "$TAG" --generate-notes
+        fi
+        gh release upload "$TAG" dist/* --clobber
+        gh release view "$TAG" --json assets --jq '.assets[].name'

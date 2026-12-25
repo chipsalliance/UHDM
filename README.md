@@ -147,6 +147,33 @@ The model additions are still moving while the Alpha matures; they only add to t
  * [slang-uhdm](https://github.com/heyfey/slang-uhdm) is an alternative front-end that generates UHDM databases from slang
  * Other parsers are welcome to generate UHDM databases
 
+# Using UHDM without the C++ layer: release artifacts
+A .uhdm database is a packed Cap'n Proto message. A tool can read or write
+it with the Cap'n Proto library of its own language, without linking the
+generated C++ library. It needs two generated files, which every
+[GitHub release](https://github.com/chipsalliance/UHDM/releases) of a
+version tag (`v<major>.<minor>`) carries as assets:
+ * `UHDM.capnp`: the Cap'n Proto schema. The root is `UhdmRoot`, and
+   `UhdmRoot.version` must match the version of the reader.
+ * `uhdm_object_type.h`: the `UHDM_OBJECT_TYPE` enum alone. It has no
+   includes and compiles as C99 or C++ (in C++ it is `UHDM::UHDM_OBJECT_TYPE`).
+   The `type` field of an `ObjIndexType` (a reference to an object whose
+   type is not fixed by the schema) holds one of these values.
+ * `uhdm_types.h`: the C++ header that includes `uhdm_object_type.h` and
+   declares `UhdmName()` and `VpiTypeName()`, which are in libuhdm.
+ * `SHA256SUMS`: the checksums of the files above.
+
+The same files are in a build tree (`build/generated/src/UHDM.capnp`,
+`build/generated/uhdm/`) and in an install (`share/uhdm/UHDM.capnp`,
+`include/uhdm/`). The enum values and the schema change between versions:
+take the files of the release that matches the tool that writes the
+database.
+
+The [`release`](.github/workflows/release.yml) workflow generates the files
+(the Python generator only) and uploads them. It runs when the CMake project
+version changes and a new tag is made, when a `v*` tag is pushed, and by hand
+(`workflow_dispatch` with a tag) for an existing tag.
+
 # Python API
  * When uhdm is compiled as a shared library and the UHDM_WITH_PYTHON is set, it also builds a swig wrapper for python (`-DUHDM_WITH_PYTHON=ON` using `cmake` command, or `make release-shared UHDM_WITH_PYTHON=ON`, also make sure your python executable is built with shared libraries enabled: env PYTHON_CONFIGURE_OPTS="--enable-shared" pyenv install -verbose 3.9.11). The python wrapper implements almost all the VPI getter API from systemVerilog. See chapter *38. VPI routine definitions* of Ieee1800-2017 for details.
  * Find here a short example that assumes an existing database. It will print all module names existing in the first design :

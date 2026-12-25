@@ -40,10 +40,16 @@ def get_type_map(models):
 def generate(models):
     types = '\n'.join([f'  {name} = {id},' for name, id in get_type_map(models).items()])
 
+    # uhdm_object_type.h holds only the enum (C and C++, no includes), for
+    # readers and writers of .uhdm files that do not use the C++ layer (#498).
+    # uhdm_types.h includes it and adds the C++ declarations.
+    with open(config.get_template_filepath('uhdm_object_type.h'), 'rt') as strm:
+        file_content = strm.read()
+    file_content = file_content.replace('<DEFINES>', types)
+    file_utils.set_content_if_changed(config.get_output_header_filepath('uhdm_object_type.h'), file_content)
+
     with open(config.get_template_filepath('uhdm_types.h'), 'rt') as strm:
         file_content = strm.read()
-
-    file_content = file_content.replace('<DEFINES>', types)
     file_utils.set_content_if_changed(config.get_output_header_filepath('uhdm_types.h'), file_content)
     return True
 
