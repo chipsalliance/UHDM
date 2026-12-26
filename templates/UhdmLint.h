@@ -24,6 +24,9 @@
  * Created on Jan 3, 2022, 9:03 PM
  */
 
+/// \file UhdmLint.h
+/// UhdmLint: checks a design against SystemVerilog rules and reports what it
+/// finds. The uhdm-lint tool runs it.
 #ifndef UHDM_LINT_H
 #define UHDM_LINT_H
 
@@ -38,8 +41,15 @@
 
 namespace UHDM {
 class Serializer;
+/// VpiListener that lints a design. Walk it with listenDesigns(). Each
+/// finding goes to the Serializer's error handler (Serializer::SetErrorHandler())
+/// as an ErrorType, a message and up to two objects; nothing is returned.
+/// Findings on objects of VHDL design units are dropped. Several checks skip
+/// the definitions (AllModules()) and look at the instance tree only.
 class UhdmLint final : public VpiListener {
  public:
+  /// \param serializer whose error handler receives the findings
+  /// \param des the design to lint
   UhdmLint(Serializer* serializer, design* des) : serializer_(serializer), design_(des) {}
 
  private:

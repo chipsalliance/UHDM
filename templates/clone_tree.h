@@ -22,6 +22,8 @@
  *
  * Created on December 14, 2019, 10:03 PM
  */
+/// \file clone_tree.h
+/// clone_tree(): deep copy of a UHDM object and of the objects it owns.
 #ifndef UHDM_CLONE_TREE_H
 #define UHDM_CLONE_TREE_H
 
@@ -31,6 +33,13 @@ namespace UHDM {
 class BaseClass;
 class CloneContext;
 
+/// Deep copy of `root` (root->DeepClone() with no parent), made in, and owned
+/// by, `context->m_serializer`. Returns nullptr when `root` is nullptr. The
+/// copy's VpiParent() is null: set it where the copy is attached. Pass an
+/// ElaboratorContext (uhdm/ElaboratorListener.h): the generated DeepClone()
+/// code uses its elaborator to bind references, so a plain CloneContext is not
+/// supported. Some objects, e.g. typespecs when
+/// ElaboratorListener::uniquifyTypespec() is off, are shared, not copied.
 BaseClass* clone_tree(const BaseClass* root, CloneContext* context);
 
 };  // namespace UHDM

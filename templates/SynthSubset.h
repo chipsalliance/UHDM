@@ -24,6 +24,9 @@
  * Created on Feb 16, 2022, 9:03 PM
  */
 
+/// \file SynthSubset.h
+/// SynthSubset: finds, reports and optionally removes the constructs of a
+/// design that synthesis does not support. The uhdm-lint tool runs it.
 #ifndef SYNTH_SUBSET_H
 #define SYNTH_SUBSET_H
 
@@ -39,6 +42,12 @@
 
 namespace UHDM {
 class Serializer;
+/// VpiListener that collects the non-synthesizable objects of a design.
+/// Walk the design with listenDesigns(): each object found is added to the set
+/// given to the constructor and, with `reportErrors`, reported as
+/// UHDM_NON_SYNTHESIZABLE through the Serializer's error handler. Then call
+/// filterNonSynthesizable() to remove them from the design, or report() to
+/// print them.
 class SynthSubset final : public VpiListener {
  public:
   // Reports the non-synthesizable constructs of a design and, with
@@ -54,11 +63,22 @@ class SynthSubset final : public VpiListener {
   // A process with a timed or bare wait, or an oscillator, is kept when it
   // drives a port or a signal something kept reads.  allowFormal is accepted
   // for compatibility: assertions are always kept.
+  /// \param serializer owns the design; removal makes new objects in it
+  /// \param nonSynthesizableObjects receives the objects found; must outlive
+  /// the listener
+  /// \param des the design walked
+  /// \param reportErrors report each object through the error handler
+  /// \param allowFormal ignored: assertions are always kept
   SynthSubset(Serializer* serializer,
               std::set<const any*>& nonSynthesizableObjects, design* des,
               bool reportErrors, bool allowFormal);
   ~SynthSubset() override = default;
+  /// Removes the objects found by the walk from the design (call it after
+  /// listenDesigns()): a statement is erased from its block, or replaced by an
+  /// empty begin where a single statement is expected; the VHDL drops are
+  /// applied too.
   void filterNonSynthesizable();
+  /// Prints the dump (as uhdm-dump does) of each object found to `out`.
   void report(std::ostream& out);
 
  private:

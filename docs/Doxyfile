@@ -1,0 +1,27 @@
+# Doxygen configuration of the UHDM API reference (docs/conf.py runs it).
+# The headers are the generated ones: scripts/generate.py substitutes the
+# placeholders of templates/ first.  UHDM_DOXYGEN_INPUT and
+# UHDM_DOXYGEN_OUTPUT are set by conf.py.
+PROJECT_NAME           = UHDM
+INPUT                  = $(UHDM_DOXYGEN_INPUT)
+OUTPUT_DIRECTORY       = $(UHDM_DOXYGEN_OUTPUT)
+FILE_PATTERNS          = *.h
+RECURSIVE              = NO
+GENERATE_XML           = YES
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+JAVADOC_AUTOBRIEF      = YES
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_AS_ERROR          = FAIL_ON_WARNINGS
+HIDE_FRIEND_COMPOUNDS  = YES
+# For the documentation only, two spellings Doxygen or Sphinx cannot parse:
+# `friend UHDM::Serializer;` (no class-key) gets one, and a direct
+# initializer `kEmpty("")` becomes `kEmpty = ""`.
+INPUT_FILTER           = "sed -E -e 's/^([[:space:]]*friend )((UHDM::)?[A-Za-z_]+;)/\1class \2/' -e 's/(constexpr std::string_view [A-Za-z_]+)\(([^)]*)\);/\1 = \2;/'"

@@ -24,6 +24,9 @@
  * Created on Nov 29, 2022, 9:03 PM
  */
 
+/// \file UhdmAdjuster.h
+/// UhdmAdjuster: in-place fix-ups of an elaborated design (expression sizes,
+/// constant folding, package function binding).
 #ifndef UHDM_ADJUSTER_H
 #define UHDM_ADJUSTER_H
 
@@ -31,8 +34,20 @@
 
 namespace UHDM {
 class Serializer;
+/// VpiListener that adjusts an elaborated design in place. Walk it with
+/// listenDesigns(). In the instance tree (the uhdmall* definitions are
+/// skipped) it:
+/// - sizes unsized constants ('0, '1, ...) to the width of their context;
+/// - makes the expressions of a case statement as wide as the widest one;
+/// - replaces by their value the operations (but concatenations, assignment
+///   patterns and ~), $bits, $size, $high, $low, $left and $right calls, case
+///   items and return values that ExprEval folds to constants;
+/// - binds a `pkg::f()` call to function f of package pkg.
+/// New objects are made in, and owned by, the Serializer.
 class UhdmAdjuster final : public VpiListener {
  public:
+  /// \param serializer makes the new objects
+  /// \param des the design walked; its packages resolve `pkg::f()` calls
   UhdmAdjuster(Serializer* serializer, design* des) : serializer_(serializer), design_(des) {}
 
  private:

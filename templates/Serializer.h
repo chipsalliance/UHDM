@@ -24,6 +24,11 @@
  * Created on December 14, 2019, 10:03 PM
  */
 
+/// \file Serializer.h
+/// The Serializer, which makes, owns, saves and restores every UHDM object
+/// of a design, and the error codes and error handler UHDM reports
+/// problems with. Included by `uhdm/uhdm.h`, which is what applications
+/// normally include.
 #ifndef UHDM_SERIALIZER_H
 #define UHDM_SERIALIZER_H
 
@@ -40,6 +45,9 @@
 #include <string_view>
 #include <vector>
 
+/// The widest value, in bits, ExprEval builds when it folds a constant;
+/// a wider one is reported (UHDM_INTERNAL_ERROR_OUT_OF_BOUND) and folded
+/// to 0.
 #define UHDM_MAX_BIT_WIDTH (1024 * 1024)
 
 #ifndef SWIG
@@ -50,6 +58,9 @@ class MessageReader;
 #endif
 
 namespace UHDM {
+/// The codes of the problems UHDM reports through the ErrorHandler, e.g.
+/// from ExprEval, cloning, the linter (UhdmLint) and the synthesizable
+/// subset check (SynthSubset).
 enum ErrorType {
   UHDM_UNSUPPORTED_EXPR = 700,
   UHDM_UNSUPPORTED_STMT = 701,
@@ -114,10 +125,14 @@ enum ErrorType {
 };
 
 #ifndef SWIG
+/// Receives the errors UHDM reports: the error code, the message, and up
+/// to two objects involved (either may be nullptr). Set one with
+/// Serializer::SetErrorHandler().
 typedef std::function<void(ErrorType errType, const std::string&,
                            const any* object1, const any* object2)>
     ErrorHandler;
 
+/// The handler a Serializer starts with: prints the message on std::cerr.
 void DefaultErrorHandler(ErrorType errType, const std::string& errorMsg,
                          const any* object1, const any* object2);
 
@@ -125,6 +140,27 @@ template <typename T>
 class FactoryT;
 #endif
 
+/// Makes, owns, saves and restores the UHDM objects of one or more
+/// designs. A .uhdm file is a packed Cap'n Proto message; Save() writes one
+/// and Restore() reads one.
+///
+/// Every object is made by one of the Make functions below (one per
+/// concrete class, e.g. MakeModule_inst(), and one per vector type, e.g.
+/// MakeModule_instVec()) and is owned by the Serializer: never `delete`
+/// one. Objects live until the Serializer is destroyed, Purge()d or
+/// Restore()d again, or until Erase() or GarbageCollect() drops them; the
+/// Serializer must outlive every pointer into it.
+///
+/// \code
+/// Serializer serializer;
+/// std::vector<vpiHandle> designs =
+///     serializer.Restore(std::string("slpp_all/surelog.uhdm"));
+/// const design* d = UhdmDesignFromVpiHandle(designs[0]);
+/// serializer.Save(std::string("out.uhdm"));
+/// \endcode
+///
+/// The path overloads take a std::string or a std::filesystem::path; a bare
+/// string literal is ambiguous between the two.
 class Serializer final {
  public:
 #ifndef SWIG
@@ -132,6 +168,9 @@ class Serializer final {
   // object where a std::map costs ~64 -- GBs on a design with tens of
   // millions of objects.  Call sort() after the last emplace(); a pointer
   // emplaced twice keeps its first index (stable sort + lower_bound).
+  /// A map from object to index: what AllObjects() returns and what Save()
+  /// numbers the objects with. find() returns end() for an object that is
+  /// not in it.
   class IdMap {
    public:
     using value_type = std::pair<const BaseClass*, uint32_t>;
@@ -179,35 +218,60 @@ class Serializer final {
   };
 #endif
   static constexpr uint32_t kBadIndex = static_cast<uint32_t>(-1);
+  /// The version of the .uhdm format, written by Save(). Restore() reads
+  /// only files of this version; a file written by a UHDM with another
+  /// format version gives no designs.
   static const uint32_t kVersion;
 
   Serializer() = default;
+  /// Deletes every object the Serializer owns (Purge()).
   ~Serializer();
 
 #ifndef SWIG
+  /// Writes the designs to the file `filepath`. Runs GarbageCollect()
+  /// first unless it is disabled (SetGCEnabled()), so only what the
+  /// designs reach is written, and the rest is deleted.
   void Save(const std::filesystem::path& filepath);
   void Save(const std::string& filepath);
   // Serialize to / restore from any stream instead of a file -- e.g. a
   // std::stringstream to keep the model in memory (chipsalliance/UHDM#902).
   // Same packed format as the file overloads: what Save(strm) writes,
   // Restore(path) reads once written to disk, and vice versa.
+  /// Save() to a stream.
   void Save(std::ostream& strm);
+  /// Restore() from a stream.
   const std::vector<vpiHandle> Restore(std::istream& strm);
   // Adds a saved model to this one, keeping every object this serializer
   // already holds (Restore() purges them first); returns the designs read.
   // Precompiled libraries are linked into a design this way.
+  /// Like Restore(), but keeps the objects already held. Returns only the
+  /// designs read from the file; no designs when the file cannot be
+  /// opened.
   const std::vector<vpiHandle> RestoreAppend(
       const std::filesystem::path& filepath);
   const std::vector<vpiHandle> RestoreAppend(const std::string& filepath);
   const std::vector<vpiHandle> RestoreAppend(std::istream& strm);
+  /// Deletes every object, vector and symbol the Serializer owns. Every
+  /// pointer into it becomes dangling.
   void Purge();
 
+  /// Enables (the default) or disables GarbageCollect(), including the one
+  /// Save() runs.
   void SetGCEnabled(bool enabled) { m_enableGC = enabled; }
+  /// Deletes every object that no design reaches (walking the designs with
+  /// a UhdmListener). Pointers to the deleted objects become dangling. Does
+  /// nothing when disabled with SetGCEnabled(false).
   void GarbageCollect();
 
+  /// Replaces the handler errors are reported to (DefaultErrorHandler()
+  /// by default).
   void SetErrorHandler(ErrorHandler handler) { m_errorHandler = handler; }
+  /// The current error handler; call it to report an error.
   ErrorHandler GetErrorHandler() { return m_errorHandler; }
 
+  /// Every object the Serializer holds, reachable or not, each mapped to
+  /// its position (from 1) among the objects of its class. Builds a table
+  /// over the whole design: costly on a large one (see ForEachObject()).
   IdMap AllObjects() const;
 
   // Calls `fn` on every live object of exactly `type`, in creation order.
@@ -215,18 +279,28 @@ class Serializer final {
   // nothing -- AllObjects() builds a table over EVERY object of the design,
   // which is gigabytes on a large elaborated design.  `fn` must not create
   // or erase objects of `type` (that would invalidate the walk).
+  /// Calls `fn` on each object of exactly class `type`, in creation order,
+  /// without allocating. `fn` must not make or erase objects of `type`.
   void ForEachObject(UHDM_OBJECT_TYPE type,
                      const std::function<void(BaseClass*)>& fn) const;
 #endif
 
+  /// Reads a .uhdm file, after purging every object the Serializer held.
+  /// \return a new handle (see vpi_uhdm.h) for each design read; none when
+  /// the file was written with another format version (kVersion). Get the
+  /// design of a handle with UhdmDesignFromVpiHandle().
   const std::vector<vpiHandle> Restore(const std::filesystem::path& filepath);
   const std::vector<vpiHandle> Restore(const std::string& filepath);
   // Objects per type.  `reachableOnly`: only those reachable from the
   // designs (what GarbageCollect keeps and Save writes), not the
   // temporaries still held by the factories -- how many of those an
   // elaboration creates varies with the compiler and its standard library.
+  /// The number of objects of each class, keyed by class name (e.g.
+  /// "module_inst").
   std::map<std::string, uint32_t, std::less<>> ObjectStats(
       bool reachableOnly = false) const;
+  /// Prints ObjectStats() to `strm`, one line per class with objects,
+  /// between header and footer lines that include `infoText`.
   void PrintStats(std::ostream& strm, std::string_view infoText,
                   bool reachableOnly = false) const;
 
@@ -258,15 +332,26 @@ class Serializer final {
   std::vector<T*>* Make(FactoryT<std::vector<T*>>* const factory);
 
  public:
+  /// \name Factory functions
+  /// One Make function per concrete class (e.g. MakeModule_inst()) and one
+  /// per vector type (e.g. MakeModule_instVec()), plus MakeAnyVec(). Each
+  /// returns a new, empty object owned by the Serializer, with its
+  /// Serializer and a fresh UhdmId set. Abstract classes have none.
+  /// @{
   <FACTORY_FUNCTION_DECLARATIONS> std::vector<any*>* MakeAnyVec() {
     return anyVectMaker.Make();
   }
+  /// @}
 
+  /// Interns `symbol` in the symbol table (SymbolFactory::Make()); the
+  /// empty string gives the bad id.
   SymbolId MakeSymbol(std::string_view symbol);
   // The id of `value` in the symbol table.  `stored` is the id the object
   // holds the property under: when the getter returned that symbol's own
   // storage it IS the id, and the string is not hashed again.  Any other
   // value (computed, or not stored) is registered as usual.
+  /// The symbol id of `value`, reusing `stored` when it already names it;
+  /// used when saving.
   SymbolId SaveSymbol(SymbolId stored, std::string_view value) {
     if (stored) {
       const std::string_view s = symbolMaker.GetSymbol(stored);
@@ -274,11 +359,20 @@ class Serializer final {
     }
     return symbolMaker.Make(value);
   }
+  /// The text of the symbol `id`; "" for the bad id.
   std::string_view GetSymbol(SymbolId id) const;
+  /// The id of `symbol`, or the bad id when it is not in the table.
   SymbolId GetSymbolId(std::string_view symbol) const;
 
+  /// A new handle on `object`, of UHDM type `type` (normally
+  /// object->UhdmType()), for the VPI routines and VpiListener, e.g.
+  /// `MakeUhdmHandle(uhdmdesign, d)`. The caller releases it with
+  /// vpi_release_handle().
   vpiHandle MakeUhdmHandle(UHDM_OBJECT_TYPE type, const void* object);
 
+  /// Deletes the object `p`, which this Serializer must have made. It is
+  /// not removed from the objects that point to it: clear those first.
+  /// \return true when the object was deleted, and for nullptr.
   bool Erase(const BaseClass* p);
 
  private:

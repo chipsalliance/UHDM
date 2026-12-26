@@ -5,6 +5,31 @@ on:
   pull_request:
 
 jobs:
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Git pull
+      uses: actions/checkout@v4
+
+    - name: Install Doxygen
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y doxygen
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    # The Sphinx site of docs/ (Read the Docs builds the same): the API
+    # reference from the Doxygen comments, and the Markdown docs.  Any
+    # Doxygen or Sphinx warning fails the job.
+    - name: Build the docs
+      run: |
+        pip3 install -r docs/requirements.txt
+        sphinx-build -W --keep-going -b html docs build/docs
+
   linux-gcc:
     name: ubuntu-gcc
     runs-on: ubuntu-24.04
