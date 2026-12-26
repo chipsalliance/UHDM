@@ -13,14 +13,17 @@
 
 PREFIX ?= /usr/local
 # Where UHDM.pc is (lib/ or lib64/ under the prefix, or a system location).
+# PKGCONF sets it on each call: before GNU make 4.4, $(shell) does not see
+# the variables a Makefile exports.
 export PKG_CONFIG_PATH := $(PREFIX)/lib/pkgconfig:$(PREFIX)/lib64/pkgconfig:$(PKG_CONFIG_PATH)
+PKGCONF := PKG_CONFIG_PATH="$(PKG_CONFIG_PATH)" pkg-config
 
 CXX ?= c++
 CXXFLAGS ?= -O2 -g -Wall
 # -isystem: no warnings from the UHDM headers.
-UHDM_CFLAGS = $(patsubst -I%,-isystem %,$(shell pkg-config --cflags UHDM))
+UHDM_CFLAGS = $(patsubst -I%,-isystem %,$(shell $(PKGCONF) --cflags UHDM))
 # The rpath finds libuhdm.so at run time when UHDM is a shared install.
-UHDM_LIBS = $(shell pkg-config --libs UHDM) -Wl,-rpath,$(shell pkg-config --variable=libdir UHDM)
+UHDM_LIBS = $(shell $(PKGCONF) --libs UHDM) -Wl,-rpath,$(shell $(PKGCONF) --variable=libdir UHDM)
 
 SURELOG ?= surelog
 PYTHON ?= python3
