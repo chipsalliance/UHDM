@@ -13,6 +13,8 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "implication" formal description
+#
+# IEEE 1800-2017 37.36: `condition -> constraint_set`.
  
 - obj_def: implication
   - extends: constraint_expr

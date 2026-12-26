@@ -365,6 +365,7 @@ if (UHDM_BUILD_TESTS)
     # These are already gtest-ified, albeit some would need some finer
     # grained testing.
     tests/classes_test.cpp
+    tests/constraint_test.cpp
     tests/error-handler_test.cpp
     tests/expr_reduce_test.cpp
     tests/full_elab_test.cpp

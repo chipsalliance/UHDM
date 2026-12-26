@@ -13,6 +13,9 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "distribution" formal description
+#
+# IEEE 1800-2017 37.32 and 37.36: `expr dist { dist item, ... }`; vpiSoft is
+# TRUE for `soft expr dist {...}`.
  
 - obj_def: distribution
   - extends: constraint_expr

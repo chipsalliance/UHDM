@@ -71,6 +71,61 @@ Abstract classes are in italics and marked "(abstract)".
     - constr_if
     - constr_if_else
     - distribution
+    - *expr* (abstract)
+      - array_expr
+      - attribute_name
+      - constant
+      - let_expr
+      - operation
+      - *simple_expr* (abstract)
+        - hier_path
+        - *nets* (abstract)
+          - array_net
+          - *net* (abstract)
+            - enum_net
+            - integer_net
+            - logic_net
+            - packed_array_net
+            - struct_net
+            - time_net
+          - net_bit
+        - parameter
+        - ref_obj
+          - bit_select
+          - indexed_part_select
+          - part_select
+          - var_select
+        - ref_typespec
+        - spec_param
+        - *variables* (abstract)
+          - array_var
+          - bit_var
+          - byte_var
+          - chandle_var
+          - class_var
+          - enum_var
+          - int_var
+          - integer_var
+          - logic_var
+          - long_int_var
+          - packed_array_var
+          - real_var
+          - ref_var
+          - short_int_var
+          - short_real_var
+          - string_var
+          - struct_var
+          - time_var
+          - union_var
+          - var_bit
+      - *tf_call* (abstract)
+        - func_call
+        - method_func_call
+        - method_task_call
+        - sys_func_call
+        - sys_task_call
+        - task_call
+      - unsupported_expr
     - implication
     - soft_disable
   - constraint_ordering
@@ -81,61 +136,6 @@ Abstract classes are in italics and marked "(abstract)".
   - design
   - dist_item
   - enum_const
-  - *expr* (abstract)
-    - array_expr
-    - attribute_name
-    - constant
-    - let_expr
-    - operation
-    - *simple_expr* (abstract)
-      - hier_path
-      - *nets* (abstract)
-        - array_net
-        - *net* (abstract)
-          - enum_net
-          - integer_net
-          - logic_net
-          - packed_array_net
-          - struct_net
-          - time_net
-        - net_bit
-      - parameter
-      - ref_obj
-        - bit_select
-        - indexed_part_select
-        - part_select
-        - var_select
-      - ref_typespec
-      - spec_param
-      - *variables* (abstract)
-        - array_var
-        - bit_var
-        - byte_var
-        - chandle_var
-        - class_var
-        - enum_var
-        - int_var
-        - integer_var
-        - logic_var
-        - long_int_var
-        - packed_array_var
-        - real_var
-        - ref_var
-        - short_int_var
-        - short_real_var
-        - string_var
-        - struct_var
-        - time_var
-        - union_var
-        - var_bit
-    - *tf_call* (abstract)
-      - func_call
-      - method_func_call
-      - method_task_call
-      - sys_func_call
-      - sys_task_call
-      - task_call
-    - unsupported_expr
   - extends
   - gen_scope_array
   - *gen_stmt* (abstract)
@@ -631,7 +631,7 @@ Each member function, the highest classes that declare it (every descendant has 
 - `VpiSettingValue()`: highest: build_setting
 - `VpiSigned()`: highest: bit_typespec, byte_typespec, function, int_typespec, integer_typespec, io_decl, logic_typespec, long_int_typespec, nets, parameter, short_int_typespec, struct_typespec, time_typespec, variables
 - `VpiSize()`: highest: enum_const, expr, function, gen_scope_array, instance_array, io_decl, ports, range, table_entry, udp_defn
-- `VpiSoft()`: highest: distribution
+- `VpiSoft()`: highest: distribution, expr
 - `VpiSourceContent()`: highest: source_file
 - `VpiSourceFormatVersion()`: highest: source_view
 - `VpiSourceKind()`: highest: build_setting, source_node, source_occurrence, source_region
@@ -713,7 +713,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `BaseClass`, C++ type `UHDM::BaseClass`, header `<uhdm/BaseClass.h>`
 - Abstract: yes
 - Ancestors: none (root; alias `any`)
-- Direct subclasses: alias_stmt, any_pattern, atomic_stmt, attribute, build_setting, case_item, case_property, case_property_item, checker_inst_port, clocked_property, clocked_seq, clocking_io_decl, concurrent_assertions, constraint, constraint_expr, constraint_ordering, cont_assign, cont_assign_bit, def_param, delay_term, design, dist_item, enum_const, expr, extends, gen_scope_array, gen_stmt, gen_var, include_file_info, instance_array, interface_tf_decl, io_decl, let_decl, mod_path, mode_view, modport, multiclock_sequence_expr, named_event, named_event_array, net_drivers, net_loads, param_assign, path_term, ports, prim_term, primitive, process_stmt, prop_formal_decl, property_decl, property_inst, property_spec, range, ref_module, reg, reg_array, scope, seq_formal_decl, sequence_decl, sequence_inst, source_file, source_link, source_node, source_occurrence, source_region, source_view, struct_pattern, table_entry, tagged_pattern, tchk, tchk_term, thread_obj, typespec, typespec_member, udp_defn, user_systf, virtual_interface_var, waveform_elem
+- Direct subclasses: alias_stmt, any_pattern, atomic_stmt, attribute, build_setting, case_item, case_property, case_property_item, checker_inst_port, clocked_property, clocked_seq, clocking_io_decl, concurrent_assertions, constraint, constraint_expr, constraint_ordering, cont_assign, cont_assign_bit, def_param, delay_term, design, dist_item, enum_const, extends, gen_scope_array, gen_stmt, gen_var, include_file_info, instance_array, interface_tf_decl, io_decl, let_decl, mod_path, mode_view, modport, multiclock_sequence_expr, named_event, named_event_array, net_drivers, net_loads, param_assign, path_term, ports, prim_term, primitive, process_stmt, prop_formal_decl, property_decl, property_inst, property_spec, range, ref_module, reg, reg_array, scope, seq_formal_decl, sequence_decl, sequence_inst, source_file, source_link, source_node, source_occurrence, source_region, source_view, struct_pattern, table_entry, tagged_pattern, tchk, tchk_term, thread_obj, typespec, typespec_member, udp_defn, user_systf, virtual_interface_var, waveform_elem
 - Descendants: 245
 - Members of BaseClass (11, inherited ones included):
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -831,10 +831,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmarray_expr`
 - VPI type: `vpiArrayExpr`
 - Abstract: no
-- Ancestors: array_expr -> expr -> BaseClass
+- Ancestors: array_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of array_expr (16, inherited ones included):
+- Members of array_expr (17, inherited ones included):
   - `Exprs()`: `VectorOfexpr*`, defined in array_expr (to expr; many; VPI `vpiExpr`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -849,6 +849,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -858,10 +859,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmarray_net`
 - VPI type: `vpiArrayNet`
 - Abstract: no
-- Ancestors: array_net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: array_net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of array_net (49, inherited ones included):
+- Members of array_net (50, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in array_net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -904,6 +905,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -951,10 +953,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmarray_var`
 - VPI type: `vpiArrayVar`
 - Abstract: no
-- Ancestors: array_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: array_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of array_var (48, inherited ones included):
+- Members of array_var (49, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -997,6 +999,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -1175,10 +1178,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmattribute_name`
 - VPI type: `vpiAttributeName`
 - Abstract: no
-- Ancestors: attribute_name -> expr -> BaseClass
+- Ancestors: attribute_name -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of attribute_name (18, inherited ones included):
+- Members of attribute_name (19, inherited ones included):
   - `Arguments()`: `VectorOfexpr*`, defined in attribute_name (to expr; many; VPI `vpiArgument`)
   - `Prefix()`: `const any*`, defined in attribute_name (one of group expr_typespec_group: expr, tagged_pattern, typespec; one; VPI `vpiPrefix`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -1195,6 +1198,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in attribute_name (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -1247,10 +1251,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmbit_select`
 - VPI type: `vpiBitSelect`
 - Abstract: no
-- Ancestors: bit_select -> ref_obj -> simple_expr -> expr -> BaseClass
+- Ancestors: bit_select -> ref_obj -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of bit_select (22, inherited ones included):
+- Members of bit_select (23, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_obj (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -1269,6 +1273,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_obj (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_obj (VPI `vpiStructMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -1312,10 +1317,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmbit_var`
 - VPI type: `vpiBitVar`
 - Abstract: no
-- Ancestors: bit_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: bit_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of bit_var (46, inherited ones included):
+- Members of bit_var (47, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -1356,6 +1361,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -1445,10 +1451,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmbyte_var`
 - VPI type: `vpiByteVar`
 - Abstract: no
-- Ancestors: byte_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: byte_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of byte_var (42, inherited ones included):
+- Members of byte_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -1485,6 +1491,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -1622,10 +1629,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmchandle_var`
 - VPI type: `vpiChandleVar`
 - Abstract: no
-- Ancestors: chandle_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: chandle_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of chandle_var (43, inherited ones included):
+- Members of chandle_var (44, inherited ones included):
   - `Actual_group()`: `const any*`, defined in chandle_var (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
@@ -1663,6 +1670,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -2023,10 +2031,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmclass_var`
 - VPI type: `vpiClassVar`
 - Abstract: no
-- Ancestors: class_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: class_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of class_var (44, inherited ones included):
+- Members of class_var (45, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Class_obj()`: `const class_obj*`, defined in class_var (to class_obj; one; VPI `vpiClassObj`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
@@ -2065,6 +2073,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -2275,10 +2284,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmconstant`
 - VPI type: `vpiConstant`
 - Abstract: no
-- Ancestors: constant -> expr -> BaseClass
+- Ancestors: constant -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of constant (16, inherited ones included):
+- Members of constant (17, inherited ones included):
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
@@ -2293,6 +2302,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -2406,8 +2416,8 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmconstraint_expr`
 - Abstract: yes
 - Ancestors: constraint_expr -> BaseClass
-- Direct subclasses: constr_foreach, constr_if, constr_if_else, distribution, implication, soft_disable
-- Descendants: 6
+- Direct subclasses: constr_foreach, constr_if, constr_if_else, distribution, expr, implication, soft_disable
+- Descendants: 61
 - Members of constraint_expr (11, inherited ones included):
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
@@ -2869,10 +2879,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmenum_net`
 - VPI type: `vpiEnumNet`
 - Abstract: no
-- Ancestors: enum_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: enum_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of enum_net (50, inherited ones included):
+- Members of enum_net (51, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -2916,6 +2926,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -2957,10 +2968,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmenum_var`
 - VPI type: `vpiEnumVar`
 - Abstract: no
-- Ancestors: enum_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: enum_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of enum_var (45, inherited ones included):
+- Members of enum_var (46, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -3000,6 +3011,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -3112,10 +3124,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `expr`, C++ type `UHDM::expr`, header `<uhdm/expr.h>`
 - Object type enum: `UHDM::uhdmexpr`
 - Abstract: yes
-- Ancestors: expr -> BaseClass
+- Ancestors: expr -> constraint_expr -> BaseClass
 - Direct subclasses: array_expr, attribute_name, constant, let_expr, operation, simple_expr, tf_call, unsupported_expr
 - Descendants: 54
-- Members of expr (15, inherited ones included):
+- Members of expr (16, inherited ones included):
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
@@ -3129,6 +3141,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -3403,10 +3416,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmfunc_call`
 - VPI type: `vpiFuncCall`
 - Abstract: no
-- Ancestors: func_call -> tf_call -> expr -> BaseClass
+- Ancestors: func_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of func_call (20, inherited ones included):
+- Members of func_call (21, inherited ones included):
   - `Function()`: `const function*`, defined in func_call (to function; one; VPI `vpiFunction`)
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Tf_call_args()`: `VectorOfany*`, defined in tf_call (one of group tf_call_args: expr, interface_expr, named_event, named_event_array, primitive, scope; many; VPI `vpiArgument`)
@@ -3425,6 +3438,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -3833,10 +3847,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmhier_path`
 - VPI type: `vpiHierPath`
 - Abstract: no
-- Ancestors: hier_path -> simple_expr -> expr -> BaseClass
+- Ancestors: hier_path -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of hier_path (20, inherited ones included):
+- Members of hier_path (21, inherited ones included):
   - `Path_elems()`: `VectorOfany*`, defined in hier_path (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; many; VPI `vpiActual`)
   - `Root_value()`: `const any*`, defined in hier_path (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiExpr`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -3854,6 +3868,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in hier_path (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -4075,10 +4090,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmindexed_part_select`
 - VPI type: `vpiIndexedPartSelect`
 - Abstract: no
-- Ancestors: indexed_part_select -> ref_obj -> simple_expr -> expr -> BaseClass
+- Ancestors: indexed_part_select -> ref_obj -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of indexed_part_select (24, inherited ones included):
+- Members of indexed_part_select (25, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_obj (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Base_expr()`: `const expr*`, defined in indexed_part_select (to expr; one; VPI `vpiBaseExpr`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -4098,6 +4113,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_obj (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_obj (VPI `vpiStructMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -4266,10 +4282,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmint_var`
 - VPI type: `vpiIntVar`
 - Abstract: no
-- Ancestors: int_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: int_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of int_var (42, inherited ones included):
+- Members of int_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -4306,6 +4322,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -4319,10 +4336,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdminteger_net`
 - VPI type: `vpiIntegerNet`
 - Abstract: no
-- Ancestors: integer_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: integer_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of integer_net (49, inherited ones included):
+- Members of integer_net (50, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -4365,6 +4382,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -4406,10 +4424,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdminteger_var`
 - VPI type: `vpiIntegerVar`
 - Abstract: no
-- Ancestors: integer_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: integer_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of integer_var (42, inherited ones included):
+- Members of integer_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -4446,6 +4464,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -4690,10 +4709,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmlet_expr`
 - VPI type: `vpiLetExpr`
 - Abstract: no
-- Ancestors: let_expr -> expr -> BaseClass
+- Ancestors: let_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of let_expr (17, inherited ones included):
+- Members of let_expr (18, inherited ones included):
   - `Arguments()`: `VectorOfexpr*`, defined in let_expr (to expr; many; VPI `vpiArgument`)
   - `Let_decl()`: `const let_decl*`, defined in let_expr (to let_decl; one; VPI `vpiLetDecl`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -4709,6 +4728,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -4718,10 +4738,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmlogic_net`
 - VPI type: `vpiLogicNet`
 - Abstract: no
-- Ancestors: logic_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: logic_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of logic_net (52, inherited ones included):
+- Members of logic_net (53, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -4767,6 +4787,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -4813,10 +4834,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmlogic_var`
 - VPI type: `vpiLogicVar`
 - Abstract: no
-- Ancestors: logic_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: logic_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of logic_var (46, inherited ones included):
+- Members of logic_var (47, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -4857,6 +4878,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -4895,10 +4917,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmlong_int_var`
 - VPI type: `vpiLongIntVar`
 - Abstract: no
-- Ancestors: long_int_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: long_int_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of long_int_var (42, inherited ones included):
+- Members of long_int_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -4935,6 +4957,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -4948,10 +4971,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmmethod_func_call`
 - VPI type: `vpiMethodFuncCall`
 - Abstract: no
-- Ancestors: method_func_call -> tf_call -> expr -> BaseClass
+- Ancestors: method_func_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of method_func_call (21, inherited ones included):
+- Members of method_func_call (22, inherited ones included):
   - `Function()`: `const function*`, defined in method_func_call (to function; one; VPI `vpiFunction`)
   - `Prefix()`: `const expr*`, defined in method_func_call (to expr; one; VPI `vpiPrefix`)
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
@@ -4969,6 +4992,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUserDefn()`: `bool`, defined in method_func_call (VPI `vpiUserDefn`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -4980,10 +5004,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmmethod_task_call`
 - VPI type: `vpiMethodTaskCall`
 - Abstract: no
-- Ancestors: method_task_call -> tf_call -> expr -> BaseClass
+- Ancestors: method_task_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of method_task_call (21, inherited ones included):
+- Members of method_task_call (22, inherited ones included):
   - `Prefix()`: `const expr*`, defined in method_task_call (to expr; one; VPI `vpiPrefix`)
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Task()`: `const task*`, defined in method_task_call (to task; one; VPI `vpiTask`)
@@ -5001,6 +5025,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUserDefn()`: `bool`, defined in method_task_call (VPI `vpiUserDefn`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -5406,10 +5431,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `net`, C++ type `UHDM::net`, header `<uhdm/net.h>`
 - Object type enum: `UHDM::uhdmnet`
 - Abstract: yes
-- Ancestors: net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: enum_net, integer_net, logic_net, packed_array_net, struct_net, time_net
 - Descendants: 6
-- Members of net (49, inherited ones included):
+- Members of net (50, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -5452,6 +5477,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -5466,10 +5492,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmnet_bit`
 - VPI type: `vpiNetBit`
 - Abstract: no
-- Ancestors: net_bit -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: net_bit -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of net_bit (47, inherited ones included):
+- Members of net_bit (48, inherited ones included):
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
   - `Expr()`: `const expr*`, defined in nets (to expr; one; VPI `vpiExpr`)
@@ -5510,6 +5536,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -5565,10 +5592,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `nets`, C++ type `UHDM::nets`, header `<uhdm/nets.h>`
 - Object type enum: `UHDM::uhdmnets`
 - Abstract: yes
-- Ancestors: nets -> simple_expr -> expr -> BaseClass
+- Ancestors: nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: array_net, net, net_bit
 - Descendants: 9
-- Members of nets (46, inherited ones included):
+- Members of nets (47, inherited ones included):
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
   - `Expr()`: `const expr*`, defined in nets (to expr; one; VPI `vpiExpr`)
@@ -5608,6 +5635,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -5645,10 +5673,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmoperation`
 - VPI type: `vpiOperation`
 - Abstract: no
-- Ancestors: operation -> expr -> BaseClass
+- Ancestors: operation -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of operation (21, inherited ones included):
+- Members of operation (22, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in operation (to attribute; many; VPI `vpiAttribute`)
   - `Operands()`: `VectorOfany*`, defined in operation (one of group operand_group: expr, interface_expr, pattern, property_expr_group, property_inst, range, sequence_expr_group, sequence_inst; many; VPI `vpiOperand`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -5668,6 +5696,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiReordered()`: `bool`, defined in operation (VPI `vpiReordered`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -5776,10 +5805,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmpacked_array_net`
 - VPI type: `vpiPackedArrayNet`
 - Abstract: no
-- Ancestors: packed_array_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: packed_array_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of packed_array_net (54, inherited ones included):
+- Members of packed_array_net (55, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -5827,6 +5856,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -5872,10 +5902,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmpacked_array_var`
 - VPI type: `vpiPackedArrayVar`
 - Abstract: no
-- Ancestors: packed_array_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: packed_array_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of packed_array_var (51, inherited ones included):
+- Members of packed_array_var (52, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Elements()`: `VectorOfany*`, defined in packed_array_var (one of group enum_struct_union_packed_var_group: enum_var, logic_var, packed_array_var, struct_var, union_var; many; VPI `vpiElement`)
@@ -5921,6 +5951,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -5961,10 +5992,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmparameter`
 - VPI type: `vpiParameter`
 - Abstract: no
-- Ancestors: parameter -> simple_expr -> expr -> BaseClass
+- Ancestors: parameter -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of parameter (26, inherited ones included):
+- Members of parameter (27, inherited ones included):
   - `Expr()`: `const expr*`, defined in parameter (to expr; one; VPI `vpiExpr`)
   - `Left_range()`: `const expr*`, defined in parameter (to expr; one; VPI `vpiLeftRange`)
   - `Ranges()`: `VectorOfrange*`, defined in parameter (to range; many; VPI `vpiRange`)
@@ -5988,6 +6019,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSigned()`: `bool`, defined in parameter (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -5998,10 +6030,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmpart_select`
 - VPI type: `vpiPartSelect`
 - Abstract: no
-- Ancestors: part_select -> ref_obj -> simple_expr -> expr -> BaseClass
+- Ancestors: part_select -> ref_obj -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of part_select (23, inherited ones included):
+- Members of part_select (24, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_obj (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Left_range()`: `const expr*`, defined in part_select (to expr; one; VPI `vpiLeftRange`)
   - `Right_range()`: `const expr*`, defined in part_select (to expr; one; VPI `vpiRightRange`)
@@ -6021,6 +6053,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_obj (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_obj (VPI `vpiStructMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -6604,10 +6637,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmreal_var`
 - VPI type: `vpiRealVar`
 - Abstract: no
-- Ancestors: real_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: real_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of real_var (42, inherited ones included):
+- Members of real_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -6644,6 +6677,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -6681,10 +6715,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmref_obj`
 - VPI type: `vpiRefObj`
 - Abstract: no
-- Ancestors: ref_obj -> simple_expr -> expr -> BaseClass
+- Ancestors: ref_obj -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: bit_select, indexed_part_select, part_select, var_select
 - Descendants: 4
-- Members of ref_obj (20, inherited ones included):
+- Members of ref_obj (21, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_obj (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -6701,6 +6735,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_obj (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_obj (VPI `vpiStructMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -6712,10 +6747,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmref_typespec`
 - VPI type: `vpiRefTypespec`
 - Abstract: no
-- Ancestors: ref_typespec -> simple_expr -> expr -> BaseClass
+- Ancestors: ref_typespec -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of ref_typespec (18, inherited ones included):
+- Members of ref_typespec (19, inherited ones included):
   - `Actual_typespec()`: `const typespec*`, defined in ref_typespec (to typespec; one; VPI `vpiActual`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -6731,6 +6766,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_typespec (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -6741,10 +6777,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmref_var`
 - VPI type: `vpiRefVar`
 - Abstract: no
-- Ancestors: ref_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: ref_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of ref_var (46, inherited ones included):
+- Members of ref_var (47, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_var (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
@@ -6784,6 +6820,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_var (VPI `vpiStructMember`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
@@ -7142,10 +7179,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmshort_int_var`
 - VPI type: `vpiShortIntVar`
 - Abstract: no
-- Ancestors: short_int_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: short_int_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of short_int_var (42, inherited ones included):
+- Members of short_int_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -7182,6 +7219,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -7220,10 +7258,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmshort_real_var`
 - VPI type: `vpiShortRealVar`
 - Abstract: no
-- Ancestors: short_real_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: short_real_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of short_real_var (42, inherited ones included):
+- Members of short_real_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -7260,6 +7298,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -7272,10 +7311,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `simple_expr`, C++ type `UHDM::simple_expr`, header `<uhdm/simple_expr.h>`
 - Object type enum: `UHDM::uhdmsimple_expr`
 - Abstract: yes
-- Ancestors: simple_expr -> expr -> BaseClass
+- Ancestors: simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: hier_path, nets, parameter, ref_obj, ref_typespec, spec_param, variables
 - Descendants: 40
-- Members of simple_expr (16, inherited ones included):
+- Members of simple_expr (17, inherited ones included):
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
@@ -7289,6 +7328,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -7495,10 +7535,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmspec_param`
 - VPI type: `vpiSpecParam`
 - Abstract: no
-- Ancestors: spec_param -> simple_expr -> expr -> BaseClass
+- Ancestors: spec_param -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of spec_param (17, inherited ones included):
+- Members of spec_param (18, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in spec_param (to attribute; many; VPI `vpiAttribute`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
@@ -7513,6 +7553,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -7548,10 +7589,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmstring_var`
 - VPI type: `vpiStringVar`
 - Abstract: no
-- Ancestors: string_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: string_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of string_var (42, inherited ones included):
+- Members of string_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -7588,6 +7629,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -7601,10 +7643,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmstruct_net`
 - VPI type: `vpiStructNet`
 - Abstract: no
-- Ancestors: struct_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: struct_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of struct_net (51, inherited ones included):
+- Members of struct_net (52, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -7649,6 +7691,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -7714,10 +7757,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmstruct_var`
 - VPI type: `vpiStructVar`
 - Abstract: no
-- Ancestors: struct_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: struct_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of struct_var (47, inherited ones included):
+- Members of struct_var (48, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -7759,6 +7802,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -7839,10 +7883,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmsys_func_call`
 - VPI type: `vpiSysFuncCall`
 - Abstract: no
-- Ancestors: sys_func_call -> tf_call -> expr -> BaseClass
+- Ancestors: sys_func_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of sys_func_call (20, inherited ones included):
+- Members of sys_func_call (21, inherited ones included):
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Tf_call_args()`: `VectorOfany*`, defined in tf_call (one of group tf_call_args: expr, interface_expr, named_event, named_event_array, primitive, scope; many; VPI `vpiArgument`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -7860,6 +7904,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUserDefn()`: `bool`, defined in sys_func_call (VPI `vpiUserDefn`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -7870,10 +7915,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmsys_task_call`
 - VPI type: `vpiSysTaskCall`
 - Abstract: no
-- Ancestors: sys_task_call -> tf_call -> expr -> BaseClass
+- Ancestors: sys_task_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of sys_task_call (19, inherited ones included):
+- Members of sys_task_call (20, inherited ones included):
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Tf_call_args()`: `VectorOfany*`, defined in tf_call (one of group tf_call_args: expr, interface_expr, named_event, named_event_array, primitive, scope; many; VPI `vpiArgument`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -7890,6 +7935,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUserDefn()`: `bool`, defined in sys_task_call (VPI `vpiUserDefn`)
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
@@ -8010,10 +8056,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmtask_call`
 - VPI type: `vpiTaskCall`
 - Abstract: no
-- Ancestors: task_call -> tf_call -> expr -> BaseClass
+- Ancestors: task_call -> tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of task_call (18, inherited ones included):
+- Members of task_call (19, inherited ones included):
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Task()`: `const task*`, defined in task_call (to task; one; VPI `vpiTask`)
   - `Tf_call_args()`: `VectorOfany*`, defined in tf_call (one of group tf_call_args: expr, interface_expr, named_event, named_event_array, primitive, scope; many; VPI `vpiArgument`)
@@ -8030,6 +8076,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -8153,10 +8200,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `tf_call`, C++ type `UHDM::tf_call`, header `<uhdm/tf_call.h>`
 - Object type enum: `UHDM::uhdmtf_call`
 - Abstract: yes
-- Ancestors: tf_call -> expr -> BaseClass
+- Ancestors: tf_call -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: func_call, method_func_call, method_task_call, sys_func_call, sys_task_call, task_call
 - Descendants: 6
-- Members of tf_call (17, inherited ones included):
+- Members of tf_call (18, inherited ones included):
   - `Scope()`: `const scope*`, defined in tf_call (to scope; one; VPI `vpiScope`)
   - `Tf_call_args()`: `VectorOfany*`, defined in tf_call (one of group tf_call_args: expr, interface_expr, named_event, named_event_array, primitive, scope; many; VPI `vpiArgument`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -8172,6 +8219,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in tf_call (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -8203,10 +8251,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmtime_net`
 - VPI type: `vpiTimeNet`
 - Abstract: no
-- Ancestors: time_net -> net -> nets -> simple_expr -> expr -> BaseClass
+- Ancestors: time_net -> net -> nets -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of time_net (49, inherited ones included):
+- Members of time_net (50, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in net (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in nets (to cont_assign; many; VPI `vpiContAssign`)
   - `Drivers()`: `VectorOfnet_drivers*`, defined in nets (to net_drivers; many; VPI `vpiDriver`)
@@ -8249,6 +8297,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in nets (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in nets (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStrength0()`: `int32_t`, defined in nets (VPI `vpiStrength0`)
   - `VpiStrength1()`: `int32_t`, defined in nets (VPI `vpiStrength1`)
   - `VpiStructUnionMember()`: `bool`, defined in nets (VPI `vpiStructUnionMember`)
@@ -8288,10 +8337,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmtime_var`
 - VPI type: `vpiTimeVar`
 - Abstract: no
-- Ancestors: time_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: time_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of time_var (42, inherited ones included):
+- Members of time_var (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -8328,6 +8377,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -8548,10 +8598,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmunion_var`
 - VPI type: `vpiUnionVar`
 - Abstract: no
-- Ancestors: union_var -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: union_var -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of union_var (47, inherited ones included):
+- Members of union_var (48, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -8593,6 +8643,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -8606,10 +8657,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmunsupported_expr`
 - VPI type: `vpiUnsupportedExpr`
 - Abstract: no
-- Ancestors: unsupported_expr -> expr -> BaseClass
+- Ancestors: unsupported_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of unsupported_expr (15, inherited ones included):
+- Members of unsupported_expr (16, inherited ones included):
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
@@ -8623,6 +8674,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in BaseClass (virtual; empty unless the class stores a name)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 
@@ -8704,10 +8756,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmvar_bit`
 - VPI type: `vpiVarBit`
 - Abstract: no
-- Ancestors: var_bit -> variables -> simple_expr -> expr -> BaseClass
+- Ancestors: var_bit -> variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of var_bit (45, inherited ones included):
+- Members of var_bit (46, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -8747,6 +8799,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -8760,10 +8813,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Object type enum: `UHDM::uhdmvar_select`
 - VPI type: `vpiVarSelect`
 - Abstract: no
-- Ancestors: var_select -> ref_obj -> simple_expr -> expr -> BaseClass
+- Ancestors: var_select -> ref_obj -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of var_select (23, inherited ones included):
+- Members of var_select (24, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_obj (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
   - `Expr()`: `const expr*`, defined in var_select (to expr; one; VPI `vpiIndex`)
   - `Exprs()`: `VectorOfexpr*`, defined in var_select (to expr; many; VPI `vpiIndex`)
@@ -8783,6 +8836,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiName()`: `std::string_view`, defined in ref_obj (VPI `vpiName`; redeclares the one of BaseClass)
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructMember()`: `bool`, defined in ref_obj (VPI `vpiStructMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)
@@ -8793,10 +8847,10 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Class: `variables`, C++ type `UHDM::variables`, header `<uhdm/variables.h>`
 - Object type enum: `UHDM::uhdmvariables`
 - Abstract: yes
-- Ancestors: variables -> simple_expr -> expr -> BaseClass
+- Ancestors: variables -> simple_expr -> expr -> constraint_expr -> BaseClass
 - Direct subclasses: array_var, bit_var, byte_var, chandle_var, class_var, enum_var, int_var, integer_var, logic_var, long_int_var, packed_array_var, real_var, ref_var, short_int_var, short_real_var, string_var, struct_var, time_var, union_var, var_bit
 - Descendants: 20
-- Members of variables (42, inherited ones included):
+- Members of variables (43, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in variables (to attribute; many; VPI `vpiAttribute`)
   - `Cont_assigns()`: `VectorOfcont_assign*`, defined in variables (to cont_assign; many; VPI `vpiContAssign`)
   - `Expr()`: `const expr*`, defined in variables (to expr; one; VPI `vpiExpr`)
@@ -8833,6 +8887,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiScalar()`: `bool`, defined in variables (VPI `vpiScalar`)
   - `VpiSigned()`: `bool`, defined in variables (VPI `vpiSigned`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in expr (VPI `vpiSoft`)
   - `VpiStructUnionMember()`: `bool`, defined in variables (VPI `vpiStructUnionMember`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiUses()`: `VectorOfany*`, defined in simple_expr (one of group simple_expr_use_group: cont_assign, cont_assign_bit, delay_term, path_term, ports, prim_term, stmt, tchk_term; many; VPI `vpiUse`)

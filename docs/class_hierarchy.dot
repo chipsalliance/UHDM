@@ -298,6 +298,7 @@ digraph uhdm {
   atomic_stmt -> event_stmt;
   typespec -> event_typespec;
   atomic_stmt -> expect_stmt;
+  constraint_expr -> expr;
   typespec -> file_typespec;
   process_stmt -> final_stmt;
   scope -> for_stmt;

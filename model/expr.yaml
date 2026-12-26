@@ -15,6 +15,7 @@
 # Universal Hardware Data Model (UHDM) "expr" formal description
  
 - class_def: expr
+  - extends: constraint_expr
   - property: decompile
     name: decompile
     vpi: vpiDecompile
@@ -29,6 +30,13 @@
     name: vpi_get_value
     vpi: vpiValue
     type: value
+    card: 1
+  # IEEE 1800-2017 37.36: TRUE for a `soft` expression constraint.  (Before
+  # typespec: the bool fills the padding after vpiValue.)
+  - property: soft_constraint
+    name: soft constraint
+    vpi: vpiSoft
+    type: bool
     card: 1
   - class_ref: typespec
     name: typespec

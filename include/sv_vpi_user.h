@@ -164,6 +164,7 @@ extern "C" {
 #define vpiConstrIf                           738
 #define vpiConstrIfElse                       739
 #define vpiConstrForEach                      736
+#define vpiSoftDisable                        733
 #define vpiLetDecl                            903
 #define vpiLetExpr                            904
 

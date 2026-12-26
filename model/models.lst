@@ -64,6 +64,7 @@ restrict.yaml
 immediate_assert.yaml
 immediate_assume.yaml
 immediate_cover.yaml
+constraint_expr.yaml
 expr.yaml
 pattern.yaml
 pattern_expr_group.yaml
@@ -251,7 +252,6 @@ method_func_call.yaml
 method_task_call.yaml
 func_call.yaml
 task_call.yaml
-constraint_expr.yaml
 constraint_ordering.yaml
 constraint_item_group.yaml
 constraint.yaml

@@ -277,6 +277,7 @@ static std::string vpiTypeName(vpiHandle h) {
     case 731: return "vpiSolveBefore";
     case 102: return "vpiExpr";
     case 732: return "vpiSolveAfter";
+    case 733: return "vpiSoftDisable";
     case 103: return "vpiPrimitive";
     case 104: return "vpiStmt";
     case 734: return "vpiWaitingProcesses";

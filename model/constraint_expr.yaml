@@ -13,5 +13,11 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "constraint expr" formal description
+#
+# IEEE 1800-2017 37.36: a constraint expr is an implication, constr if,
+# constr if else, constr foreach, distribution, soft disable, or an expr (an
+# expression constraint such as `a < b` or `a inside {[1:5]}`); expr extends
+# constraint_expr for that reason.  A `soft` expression or distribution has
+# vpiSoft TRUE.
  
 - class_def: constraint_expr
