@@ -13,6 +13,19 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "constraint" formal description
+#
+# IEEE 1800-2017 37.32:
+# - vpiAutomatic is the keyword, not a lifetime: FALSE for a `static`
+#   constraint (18.5.11), TRUE otherwise.
+# - vpiAccessType is vpiExternAcc for a constraint whose body is declared
+#   outside its class (`extern constraint`, or an implicit prototype, 18.5.1),
+#   0 otherwise.
+# - vpiIsConstraintEnabled is the constraint_mode() state (18.9).
+# - The standard has no property for `pure constraint` (18.5.2, added in
+#   1800-2012).  UHDM reports it the way a pure virtual method is reported:
+#   vpiVirtual TRUE and no constraint item.
+# - vpiConstraintItem: the constraint orderings (`solve ... before ...`) and
+#   constraint exprs, in source order.
  
 - obj_def: constraint
   - property: name

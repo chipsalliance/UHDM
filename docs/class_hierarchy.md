@@ -631,7 +631,7 @@ Each member function, the highest classes that declare it (every descendant has 
 - `VpiSettingValue()`: highest: build_setting
 - `VpiSigned()`: highest: bit_typespec, byte_typespec, function, int_typespec, integer_typespec, io_decl, logic_typespec, long_int_typespec, nets, parameter, short_int_typespec, struct_typespec, time_typespec, variables
 - `VpiSize()`: highest: enum_const, expr, function, gen_scope_array, instance_array, io_decl, ports, range, table_entry, udp_defn
-- `VpiSoft()`: highest: distribution
+- `VpiSoft()`: highest: distribution, operation
 - `VpiSourceContent()`: highest: source_file
 - `VpiSourceFormatVersion()`: highest: source_view
 - `VpiSourceKind()`: highest: build_setting, source_node, source_occurrence, source_region
@@ -669,7 +669,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 
 - actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables
 - assertion: assert_stmt, assume, checker_inst, cover, immediate_assert, immediate_assume, immediate_cover, property_inst, restrict, sequence_inst
-- constraint_item_group: constraint_expr, constraint_ordering
+- constraint_item_group: constraint_expr, constraint_ordering, expr
 - enum_struct_packed_net_group: enum_net, packed_array_net, struct_net
 - enum_struct_union_packed_array_typespec_group: enum_typespec, packed_array_typespec, struct_typespec, union_typespec
 - enum_struct_union_packed_var_group: enum_var, logic_var, packed_array_var, struct_var, union_var
@@ -2306,7 +2306,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Direct subclasses: none
 - Descendants: 0
 - Members of constr_foreach (14, inherited ones included):
-  - `Constraint_exprs()`: `VectorOfconstraint_expr*`, defined in constr_foreach (to constraint_expr; many; VPI `vpiConstraintExpr`)
+  - `Constraint_exprs()`: `VectorOfany*`, defined in constr_foreach (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiConstraintExpr`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
   - `Variable()`: `const variables*`, defined in constr_foreach (to variables; one; VPI `vpiVariables`)
@@ -2332,7 +2332,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Descendants: 0
 - Members of constr_if (13, inherited ones included):
   - `Condition()`: `const expr*`, defined in constr_if (to expr; one; VPI `vpiCondition`)
-  - `Constraint_exprs()`: `VectorOfconstraint_expr*`, defined in constr_if (to constraint_expr; many; VPI `vpiConstraintExpr`)
+  - `Constraint_exprs()`: `VectorOfany*`, defined in constr_if (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiConstraintExpr`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
   - `VpiColumnNo()`: `uint32_t`, defined in BaseClass (start column in the source)
@@ -2356,8 +2356,8 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Descendants: 0
 - Members of constr_if_else (14, inherited ones included):
   - `Condition()`: `const expr*`, defined in constr_if_else (to expr; one; VPI `vpiCondition`)
-  - `Constraint_exprs()`: `VectorOfconstraint_expr*`, defined in constr_if_else (to constraint_expr; many; VPI `vpiConstraintExpr`)
-  - `Else_constraint_exprs()`: `VectorOfconstraint_expr*`, defined in constr_if_else (to constraint_expr; many; VPI `vpiElseConst`)
+  - `Constraint_exprs()`: `VectorOfany*`, defined in constr_if_else (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiConstraintExpr`)
+  - `Else_constraint_exprs()`: `VectorOfany*`, defined in constr_if_else (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiElseConst`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
   - `VpiColumnNo()`: `uint32_t`, defined in BaseClass (start column in the source)
@@ -2381,7 +2381,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Descendants: 0
 - Members of constraint (19, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in constraint (to attribute; many; VPI `vpiAttribute`)
-  - `Constraint_items()`: `VectorOfany*`, defined in constraint (one of group constraint_item_group: constraint_expr, constraint_ordering; many; VPI `vpiConstraintItem`)
+  - `Constraint_items()`: `VectorOfany*`, defined in constraint (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiConstraintItem`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
   - `VpiAccessType()`: `int32_t`, defined in constraint (VPI `vpiAccessType`)
@@ -4008,7 +4008,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Descendants: 0
 - Members of implication (13, inherited ones included):
   - `Condition()`: `const expr*`, defined in implication (to expr; one; VPI `vpiCondition`)
-  - `Constraint_exprs()`: `VectorOfconstraint_expr*`, defined in implication (to constraint_expr; many; VPI `vpiConstraintExpr`)
+  - `Constraint_exprs()`: `VectorOfany*`, defined in implication (one of group constraint_item_group: constraint_expr, constraint_ordering, expr; many; VPI `vpiConstraintExpr`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))
   - `VpiColumnNo()`: `uint32_t`, defined in BaseClass (start column in the source)
@@ -5648,7 +5648,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Ancestors: operation -> expr -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of operation (21, inherited ones included):
+- Members of operation (22, inherited ones included):
   - `Attributes()`: `VectorOfattribute*`, defined in operation (to attribute; many; VPI `vpiAttribute`)
   - `Operands()`: `VectorOfany*`, defined in operation (one of group operand_group: expr, interface_expr, pattern, property_expr_group, property_inst, range, sequence_expr_group, sequence_inst; many; VPI `vpiOperand`)
   - `Typespec()`: `const ref_typespec*`, defined in expr (to ref_typespec; one; VPI `vpiTypespec`)
@@ -5668,6 +5668,7 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
   - `VpiParent()`: `const BaseClass*`, defined in BaseClass (the parent object)
   - `VpiReordered()`: `bool`, defined in operation (VPI `vpiReordered`)
   - `VpiSize()`: `int32_t`, defined in expr (VPI `vpiSize`)
+  - `VpiSoft()`: `bool`, defined in operation (VPI `vpiSoft`)
   - `VpiType()`: `uint32_t`, defined in BaseClass (the VPI object type (vpi<Class> constant))
   - `VpiValue()`: `std::string_view`, defined in expr (VPI `vpiValue`)
 

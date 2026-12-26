@@ -13,6 +13,9 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "dist item" formal description
+#
+# IEEE 1800-2017 37.32: vpiDistType is vpiEqualDist for `:=` and vpiDivDist
+# for `:/`; vpiValueRange is an expr or a range (`[lo:hi]`).
  
 - obj_def: dist_item
   - property: distribution_type

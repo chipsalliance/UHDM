@@ -8661,9 +8661,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_foreach",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -8776,9 +8777,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -8874,17 +8876,19 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if_else",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "Else_constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if_else",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiElseConst"
     },
     "UhdmId": {
@@ -16985,9 +16989,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "implication",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -25887,6 +25892,12 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
+    },
+    "VpiSoft": {
+     "defined_in": "operation",
+     "kind": "property",
+     "type": "bool",
+     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -43005,7 +43016,8 @@
   ],
   "constraint_item_group": [
    "constraint_expr",
-   "constraint_ordering"
+   "constraint_ordering",
+   "expr"
   ],
   "enum_struct_packed_net_group": [
    "enum_net",
@@ -47161,10 +47173,12 @@
   },
   "VpiSoft": {
    "declared_in": [
-    "distribution"
+    "distribution",
+    "operation"
    ],
    "highest": [
-    "distribution"
+    "distribution",
+    "operation"
    ]
   },
   "VpiSourceContent": {
