@@ -113,6 +113,9 @@ class SynthSubset final : public VpiListener {
   // filterNonSynthesizable().
   bool inVhdlDesignUnit(const any* object);
   bool inVhdlLibraryUnit(const any* object);
+  // True for an object of a subprogram an IEEE / STD package only declares
+  // (std.env's GETENV, EPOCH, ...), which the tool implements.
+  bool inVhdlLibraryDeclaration(const any* object);
   void leaveVhdl(const any* object);
   struct VhdlDrop {
     enum Kind { None, Process, Stmt, Assign } kind = None;
