@@ -13,7 +13,16 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "constraint item group" formal description
+#
+# IEEE 1800-2017 37.32 and 37.36: a constraint item is a constraint ordering
+# or a constraint expr, and an expr (`a < b;`, `a inside {...};`) is a
+# constraint expr.  UHDM's expr does not derive from constraint_expr (that
+# would change every expression class and the .uhdm layout), so the group
+# lists expr itself.  The vpiConstraintExpr and vpiElseConst relations of
+# implication, constr if, constr if else and constr foreach use this group
+# too; a constraint ordering is only valid directly in a constraint.
  
 - group_def: constraint_item_group
   - obj_ref: constraint_ordering
   - class_ref: constraint_expr
+  - class_ref: expr

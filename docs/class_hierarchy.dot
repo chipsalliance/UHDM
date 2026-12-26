@@ -76,7 +76,7 @@ digraph uhdm {
   event_stmt [fillcolor=lightblue, label="event_stmt"];
   event_typespec [fillcolor=lightblue, label="event_typespec"];
   expect_stmt [fillcolor=lightblue, label="expect_stmt"];
-  expr [fillcolor=palegreen, label=<expr<BR/><FONT COLOR="red" POINT-SIZE="8">actual_group<BR/>expr_constr_group<BR/>expr_dist<BR/>expr_interf_expr_group<BR/>expr_range_group<BR/>expr_ref_obj_group<BR/>expr_sequence_inst_group<BR/>expr_sequence_inst_named_event_group<BR/>expr_tchk_term_group<BR/>expr_typespec_group<BR/>operand_group<BR/>pattern<BR/>pattern_expr_group<BR/>ref_obj_interf_net_var_group<BR/>sequence_expr_group<BR/>source_linked_group<BR/>stmt<BR/>tf_call_args</FONT>>];
+  expr [fillcolor=palegreen, label=<expr<BR/><FONT COLOR="red" POINT-SIZE="8">actual_group<BR/>constraint_item_group<BR/>expr_constr_group<BR/>expr_dist<BR/>expr_interf_expr_group<BR/>expr_range_group<BR/>expr_ref_obj_group<BR/>expr_sequence_inst_group<BR/>expr_sequence_inst_named_event_group<BR/>expr_tchk_term_group<BR/>expr_typespec_group<BR/>operand_group<BR/>pattern<BR/>pattern_expr_group<BR/>ref_obj_interf_net_var_group<BR/>sequence_expr_group<BR/>source_linked_group<BR/>stmt<BR/>tf_call_args</FONT>>];
   extends [fillcolor=lightblue, label="extends"];
   file_typespec [fillcolor=lightblue, label="file_typespec"];
   final_stmt [fillcolor=lightblue, label="final_stmt"];
@@ -298,7 +298,6 @@ digraph uhdm {
   atomic_stmt -> event_stmt;
   typespec -> event_typespec;
   atomic_stmt -> expect_stmt;
-  constraint_expr -> expr;
   typespec -> file_typespec;
   process_stmt -> final_stmt;
   scope -> for_stmt;

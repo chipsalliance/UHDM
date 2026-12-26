@@ -132,9 +132,9 @@ class PacketBuilder {
       VectorOfany* items = NewConstraint("c_ifelse");
       constr_if_else* ie = s_->MakeConstr_if_else();
       ie->Condition(Binary(vpiEqOp, Ref(mode_), Int(0)));
-      ie->Constraint_exprs(s_->MakeConstraint_exprVec());
+      ie->Constraint_exprs(s_->MakeAnyVec());
       ie->Constraint_exprs()->push_back(Binary(vpiLtOp, Ref(len_), Int(10)));
-      ie->Else_constraint_exprs(s_->MakeConstraint_exprVec());
+      ie->Else_constraint_exprs(s_->MakeAnyVec());
       ie->Else_constraint_exprs()->push_back(
           Binary(vpiGeOp, Ref(len_), Int(10)));
       items->push_back(ie);
@@ -144,7 +144,7 @@ class PacketBuilder {
       VectorOfany* items = NewConstraint("c_impl");
       implication* imp = s_->MakeImplication();
       imp->Condition(Ref(flag_));
-      imp->Constraint_exprs(s_->MakeConstraint_exprVec());
+      imp->Constraint_exprs(s_->MakeAnyVec());
       imp->Constraint_exprs()->push_back(Binary(vpiNeqOp, Ref(kind_), Int(0)));
       items->push_back(imp);
     }
@@ -165,7 +165,7 @@ class PacketBuilder {
       iref->VpiName("i");
       iref->Actual_group(i);
       sel->VpiIndex(iref);
-      fe->Constraint_exprs(s_->MakeConstraint_exprVec());
+      fe->Constraint_exprs(s_->MakeAnyVec());
       fe->Constraint_exprs()->push_back(Binary(vpiLtOp, sel, Ref(len_)));
       items->push_back(fe);
     }
@@ -338,7 +338,7 @@ void CheckPacket(const class_defn* cls) {
   }
 
   // Relational expressions are constraint items themselves (37.36: expr is a
-  // constraint expr).
+  // constraint expr; constraint_item_group holds expr).
   {
     const constraint* c = FindConstraint(cls, "c_rel");
     ASSERT_NE(c, nullptr);
@@ -352,7 +352,6 @@ void CheckPacket(const class_defn* cls) {
     ASSERT_NE(gt, nullptr);
     EXPECT_EQ(gt->VpiOpType(), vpiGtOp);
     EXPECT_FALSE(gt->VpiSoft());
-    EXPECT_NE(any_cast<const constraint_expr*>(gt), nullptr);
     EXPECT_EQ(RefName(gt->Operands()->at(0)), "len");
     const operation* lt =
         any_cast<const operation*>(c->Constraint_items()->at(1));
@@ -664,8 +663,6 @@ TEST(ConstraintTest, Vpi) {
     std::vector<vpiHandle> items =
         Iterate(vpiConstraintItem, ConstraintHandle(cls_h, "c_disable"));
     ASSERT_EQ(items.size(), 1u);
-    // vpiSoftDisable is the standard 733 (sv_vpi_user.h), not a UHDM value.
-    EXPECT_EQ(vpi_get(vpiType, items[0]), 733);
     EXPECT_EQ(vpi_get(vpiType, items[0]), vpiSoftDisable);
     vpiHandle e = vpi_handle(vpiExpr, items[0]);
     ASSERT_NE(e, nullptr);

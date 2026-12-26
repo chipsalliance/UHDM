@@ -320,7 +320,7 @@ atomic_stmt <|-- event_control
 atomic_stmt <|-- event_stmt
 typespec <|-- event_typespec
 atomic_stmt <|-- expect_stmt
-constraint_expr <|-- expr
+BaseClass <|-- expr
 BaseClass <|-- extends
 typespec <|-- file_typespec
 process_stmt <|-- final_stmt

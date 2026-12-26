@@ -23,9 +23,9 @@
     vpi: vpiCondition
     type: expr
     card: 1
-  - class_ref: constraint_expr
+  - group_ref: constraint_expr
     name: constraint expr
     vpi: vpiConstraintExpr
-    type: constraint_expr
+    type: constraint_item_group
     card: any
 

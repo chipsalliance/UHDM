@@ -27,6 +27,7 @@
     "design",
     "dist_item",
     "enum_const",
+    "expr",
     "extends",
     "gen_scope_array",
     "gen_stmt",
@@ -805,7 +806,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -901,12 +901,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -930,7 +924,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -1225,12 +1218,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -1456,7 +1443,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -1758,12 +1744,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -2638,7 +2618,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -2751,12 +2730,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -3035,7 +3008,6 @@
     "ref_obj",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -3163,12 +3135,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructMember": {
      "defined_in": "ref_obj",
@@ -3369,7 +3335,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -3657,12 +3622,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -4038,7 +3997,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -4294,12 +4252,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -4873,7 +4825,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -5138,12 +5089,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -7245,7 +7190,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -7515,12 +7459,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -8599,7 +8537,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -8693,12 +8630,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -8730,9 +8661,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_foreach",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -8845,9 +8777,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -8943,17 +8876,19 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if_else",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "Else_constraint_exprs": {
      "card": "any",
      "defined_in": "constr_if_else",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiElseConst"
     },
     "UhdmId": {
@@ -9174,73 +9109,17 @@
     "constr_if",
     "constr_if_else",
     "distribution",
-    "expr",
     "implication",
     "soft_disable"
    ],
    "cxx_type": "UHDM::constraint_expr",
    "descendants": [
-    "array_expr",
-    "array_net",
-    "array_var",
-    "attribute_name",
-    "bit_select",
-    "bit_var",
-    "byte_var",
-    "chandle_var",
-    "class_var",
-    "constant",
     "constr_foreach",
     "constr_if",
     "constr_if_else",
     "distribution",
-    "enum_net",
-    "enum_var",
-    "expr",
-    "func_call",
-    "hier_path",
     "implication",
-    "indexed_part_select",
-    "int_var",
-    "integer_net",
-    "integer_var",
-    "let_expr",
-    "logic_net",
-    "logic_var",
-    "long_int_var",
-    "method_func_call",
-    "method_task_call",
-    "net",
-    "net_bit",
-    "nets",
-    "operation",
-    "packed_array_net",
-    "packed_array_var",
-    "parameter",
-    "part_select",
-    "real_var",
-    "ref_obj",
-    "ref_typespec",
-    "ref_var",
-    "short_int_var",
-    "short_real_var",
-    "simple_expr",
-    "soft_disable",
-    "spec_param",
-    "string_var",
-    "struct_net",
-    "struct_var",
-    "sys_func_call",
-    "sys_task_call",
-    "task_call",
-    "tf_call",
-    "time_net",
-    "time_var",
-    "union_var",
-    "unsupported_expr",
-    "var_bit",
-    "var_select",
-    "variables"
+    "soft_disable"
    ],
    "header": "uhdm/constraint_expr.h",
    "members": {
@@ -11265,7 +11144,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -11566,12 +11444,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -11753,7 +11625,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -12029,12 +11900,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -12521,7 +12386,6 @@
   "expr": {
    "abstract": true,
    "ancestors": [
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -12673,12 +12537,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -12692,7 +12550,7 @@
      "vpi": "vpiValue"
     }
    },
-   "parent": "constraint_expr",
+   "parent": "BaseClass",
    "uhdm_type": "uhdmexpr",
    "vpi_type": null
   },
@@ -14089,7 +13947,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -14216,12 +14073,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -16321,7 +16172,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -16441,12 +16291,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -17145,9 +16989,10 @@
     "Constraint_exprs": {
      "card": "any",
      "defined_in": "implication",
+     "group": "constraint_item_group",
      "kind": "relation",
-     "target": "constraint_expr",
-     "type": "VectorOfconstraint_expr*",
+     "target": "constraint_item_group",
+     "type": "VectorOfany*",
      "vpi": "vpiConstraintExpr"
     },
     "UhdmId": {
@@ -17423,7 +17268,6 @@
     "ref_obj",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -17557,12 +17401,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructMember": {
      "defined_in": "ref_obj",
@@ -18492,7 +18330,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -18749,12 +18586,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -18806,7 +18637,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -19101,12 +18931,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -19284,7 +19108,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -19540,12 +19363,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -20843,7 +20660,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -20947,12 +20763,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -20977,7 +20787,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -21296,12 +21105,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -21519,7 +21322,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -21808,12 +21610,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -21971,7 +21767,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -22228,12 +22023,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -22283,7 +22072,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -22407,12 +22195,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -22450,7 +22232,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -22573,12 +22354,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -24700,7 +24475,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -25009,12 +24783,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -25071,7 +24839,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -25350,12 +25117,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -25573,7 +25334,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -25858,12 +25618,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -26011,7 +25765,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -26141,7 +25894,7 @@
      "vpi": "vpiSize"
     },
     "VpiSoft": {
-     "defined_in": "expr",
+     "defined_in": "operation",
      "kind": "property",
      "type": "bool",
      "vpi": "vpiSoft"
@@ -26751,7 +26504,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -27085,12 +26837,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -27302,7 +27048,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -27626,12 +27371,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -27800,7 +27539,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -27959,12 +27697,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -27997,7 +27729,6 @@
     "ref_obj",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -28133,12 +27864,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructMember": {
      "defined_in": "ref_obj",
@@ -31044,7 +30769,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -31301,12 +31025,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -31460,7 +31178,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -31585,12 +31302,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructMember": {
      "defined_in": "ref_obj",
      "kind": "property",
@@ -31628,7 +31339,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -31736,12 +31446,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -31774,7 +31478,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -32056,12 +31759,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructMember": {
      "defined_in": "ref_var",
@@ -33714,7 +33411,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -33971,12 +33667,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -34136,7 +33826,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -34393,12 +34082,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -34447,7 +34130,6 @@
    "abstract": true,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -34583,12 +34265,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -35490,7 +35166,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -35585,12 +35260,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -35733,7 +35402,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -35990,12 +35658,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -36047,7 +35709,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -36356,12 +36017,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -36640,7 +36295,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -36932,12 +36586,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -37328,7 +36976,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -37450,12 +37097,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -37484,7 +37125,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -37599,12 +37239,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -38218,7 +37852,6 @@
    "ancestors": [
     "tf_call",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -38333,12 +37966,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -38992,7 +38619,6 @@
    "abstract": true,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -39114,12 +38740,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiType": {
      "defined_in": "BaseClass",
      "kind": "base",
@@ -39225,7 +38845,6 @@
     "nets",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -39520,12 +39139,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStrength0": {
      "defined_in": "nets",
      "kind": "property",
@@ -39689,7 +39302,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -39945,12 +39557,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -41046,7 +40652,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -41339,12 +40944,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -41393,7 +40992,6 @@
    "abstract": false,
    "ancestors": [
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -41480,12 +41078,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiType": {
      "defined_in": "BaseClass",
@@ -41805,7 +41397,6 @@
     "variables",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -42084,12 +41675,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructUnionMember": {
      "defined_in": "variables",
      "kind": "property",
@@ -42140,7 +41725,6 @@
     "ref_obj",
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [],
@@ -42277,12 +41861,6 @@
      "type": "int32_t",
      "vpi": "vpiSize"
     },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
-    },
     "VpiStructMember": {
      "defined_in": "ref_obj",
      "kind": "property",
@@ -42320,7 +41898,6 @@
    "ancestors": [
     "simple_expr",
     "expr",
-    "constraint_expr",
     "BaseClass"
    ],
    "children": [
@@ -42618,12 +42195,6 @@
      "kind": "property",
      "type": "int32_t",
      "vpi": "vpiSize"
-    },
-    "VpiSoft": {
-     "defined_in": "expr",
-     "kind": "property",
-     "type": "bool",
-     "vpi": "vpiSoft"
     },
     "VpiStructUnionMember": {
      "defined_in": "variables",
@@ -43445,7 +43016,8 @@
   ],
   "constraint_item_group": [
    "constraint_expr",
-   "constraint_ordering"
+   "constraint_ordering",
+   "expr"
   ],
   "enum_struct_packed_net_group": [
    "enum_net",
@@ -47602,11 +47174,11 @@
   "VpiSoft": {
    "declared_in": [
     "distribution",
-    "expr"
+    "operation"
    ],
    "highest": [
     "distribution",
-    "expr"
+    "operation"
    ]
   },
   "VpiSourceContent": {

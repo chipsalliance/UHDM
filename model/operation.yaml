@@ -36,6 +36,15 @@
     vpi: vpiOpStrong
     type: bool
     card: 1  
+  # IEEE 1800-2017 37.36: TRUE for a `soft` expression constraint
+  # (`soft len == 8;`).  The LRM puts vpiSoft on expr; UHDM has it on the
+  # operation, so that no expression object changes size or layout.  It sits
+  # with the other bools: same C++ size, same capnp data word.
+  - property: soft_constraint
+    name: soft constraint
+    vpi: vpiSoft
+    type: bool
+    card: 1
   - group_ref: operands
     name: operands
     vpi: vpiOperand

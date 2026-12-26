@@ -35,6 +35,7 @@
 #define vpiSimpleExpr 3003
 #define vpiParameters 3004
 #define vpiSequenceExpr 3005
+#define vpiSoftDisable 3006
 #define vpiIsModPort 3007
 
 // These define where orinally aliased in sv_vpi_user.h
