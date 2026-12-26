@@ -493,18 +493,21 @@ vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle refHandle) {
     return (ref != nullptr) ? NewVpiHandle(ref) : nullptr;
   }
   // A NULL scope: the top of the design.  UHDM has no single current design;
-  // this searches the designs of every live Serializer (LiveDesigns()).
-  for (const design* d : Serializer::LiveDesigns()) {
-    const std::vector<std::string_view> components = SplitHierName(sname);
-    if (components.empty()) return nullptr;
-    if (const BaseClass* found = ResolvePath(d, components)) {
-      return NewVpiHandle(found);
+  // this searches the designs of every live Serializer, in the order the
+  // Serializers were constructed, and returns the first match
+  // (Serializer::ForEachLiveDesign(), which keeps them alive meanwhile).
+  const std::vector<std::string_view> components = SplitHierName(sname);
+  if (components.empty()) return nullptr;
+  const BaseClass* found = nullptr;
+  Serializer::ForEachLiveDesign([&](const design* d) {
+    found = ResolvePath(d, components);
+    if (found == nullptr) {
+      std::vector<const BaseClass*> stack;
+      found = FindByFullName(d, sname, stack);
     }
-    std::vector<const BaseClass*> stack;
-    if (const BaseClass* found = FindByFullName(d, sname, stack)) {
-      return NewVpiHandle(found);
-    }
-  }
+    return found != nullptr;
+  });
+  if (found != nullptr) return NewVpiHandle(found);
   return nullptr;
 }
 

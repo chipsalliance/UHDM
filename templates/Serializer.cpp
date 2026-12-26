@@ -158,8 +158,9 @@ bool Serializer::Erase(const BaseClass* p) {
 
 namespace {
 // The live Serializers, in construction order (Serializer::LiveDesigns()).
-std::mutex& LiveSerializersMutex() {
-  static std::mutex mutex;
+// Recursive: a ForEachLiveDesign() callback may construct a Serializer.
+std::recursive_mutex& LiveSerializersMutex() {
+  static std::recursive_mutex mutex;
   return mutex;
 }
 std::vector<const Serializer*>& LiveSerializers() {
@@ -169,27 +170,42 @@ std::vector<const Serializer*>& LiveSerializers() {
 }  // namespace
 
 Serializer::Serializer() {
-  std::lock_guard<std::mutex> lock(LiveSerializersMutex());
+  std::lock_guard<std::recursive_mutex> lock(LiveSerializersMutex());
   LiveSerializers().push_back(this);
 }
 
 Serializer::~Serializer() {
   {
-    std::lock_guard<std::mutex> lock(LiveSerializersMutex());
+    std::lock_guard<std::recursive_mutex> lock(LiveSerializersMutex());
     std::vector<const Serializer*>& live = LiveSerializers();
     live.erase(std::remove(live.begin(), live.end(), this), live.end());
   }
   Purge();
 }
 
-std::vector<const design*> Serializer::LiveDesigns() {
-  std::vector<const design*> designs;
-  std::lock_guard<std::mutex> lock(LiveSerializersMutex());
-  for (const Serializer* serializer : LiveSerializers()) {
+bool Serializer::ForEachLiveDesign(
+    const std::function<bool(const design*)>& fn) {
+  std::lock_guard<std::recursive_mutex> lock(LiveSerializersMutex());
+  // A copy: `fn` may construct or destroy a Serializer on this thread.
+  const std::vector<const Serializer*> serializers = LiveSerializers();
+  for (const Serializer* serializer : serializers) {
+    std::vector<const design*> designs;
     serializer->ForEachObject(uhdmdesign, [&designs](BaseClass* object) {
       designs.push_back(static_cast<const design*>(object));
     });
+    for (const design* d : designs) {
+      if (fn(d)) return true;
+    }
   }
+  return false;
+}
+
+std::vector<const design*> Serializer::LiveDesigns() {
+  std::vector<const design*> designs;
+  ForEachLiveDesign([&designs](const design* d) {
+    designs.push_back(d);
+    return false;
+  });
   return designs;
 }
 

@@ -1,8 +1,11 @@
 // vpi_handle_by_name(): hierarchical and full names, and a NULL scope
 // (chipsalliance/UHDM#1080).
 
+#include <atomic>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "gtest/gtest.h"
 #include "uhdm/uhdm.h"
@@ -261,4 +264,50 @@ TEST(HandleByName, AfterSaveAndRestore) {
   // designs are not searched.
   EXPECT_EQ(Serializer::LiveDesigns().size(), 1u);
   for (vpiHandle d : designs) vpi_release_handle(d);
+}
+
+TEST(HandleByName, DestroyedSerializerIsNotSearched) {
+  {
+    Design t;
+    EXPECT_EQ(Design::ByName("work@top.u_core", nullptr), t.u_core);
+  }
+  // No live Serializer: nothing to search, and nothing dangling touched.
+  EXPECT_TRUE(Serializer::LiveDesigns().empty());
+  EXPECT_EQ(Design::ByName("work@top.u_core", nullptr), nullptr);
+  {
+    Serializer s;  // a live Serializer with no design
+    EXPECT_EQ(Design::ByName("work@top.u_core", nullptr), nullptr);
+  }
+}
+
+TEST(HandleByName, SeveralSerializersInConstructionOrder) {
+  Design first;
+  Design second;
+  // Both designs have work@top.u_core: the first Serializer's wins.
+  EXPECT_EQ(Design::ByName("work@top.u_core", nullptr), first.u_core);
+  const std::vector<const design*> live = Serializer::LiveDesigns();
+  ASSERT_EQ(live.size(), 2u);
+  EXPECT_EQ(live[0], first.d);
+  EXPECT_EQ(live[1], second.d);
+  // A design scope picks one.
+  EXPECT_EQ(Design::ByName("work@top.u_core", second.dh), second.u_core);
+}
+
+TEST(HandleByName, SerializersOnSeveralThreads) {
+  Design t;
+  std::atomic<bool> ok{true};
+  std::vector<std::thread> threads;
+  for (int i = 0; i < 4; ++i) {
+    threads.emplace_back([&ok, &t]() {
+      for (int j = 0; j < 50; ++j) {
+        Design other;  // made and destroyed while the others look up
+        if (Design::ByName("work@top.u_core.u_alu", nullptr) != t.u_alu) {
+          ok = false;
+        }
+      }
+    });
+  }
+  for (std::thread& th : threads) th.join();
+  EXPECT_TRUE(ok);
+  EXPECT_EQ(Serializer::LiveDesigns().size(), 1u);
 }
