@@ -8,6 +8,7 @@ and VHDL designs, with a VPI API on top of it and a Cap'n Proto database
 :maxdepth: 2
 
 _generated/readme
+_generated/examples
 api
 class_hierarchy
 vhdl

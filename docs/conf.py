@@ -9,6 +9,7 @@ the XML.  The Markdown docs are read with MyST.
   sphinx-build -W -b html docs build/docs
 """
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -43,30 +44,42 @@ _generate()
 GITHUB = 'https://github.com/chipsalliance/UHDM'
 
 
-def _readme():
-    """docs/_generated/readme.md: README.md with its links to the docs kept,
-    and its links to the rest of the repository (sources, tests, images)
-    made links to GitHub, which a docs site has no copy of."""
-    with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as f:
+# The Markdown files of the repository that are pages of the site, by their
+# path in the repository: docs/_generated/<page>.md.
+PAGES = {'README.md': 'readme', 'examples/README.md': 'examples'}
+
+
+def _page(source):
+    """docs/_generated/<page>.md: a Markdown file of the repository, with its
+    links to the docs and to the other pages kept, and its links to the rest
+    of the repository (sources, tests, images) made links to GitHub, which a
+    docs site has no copy of."""
+    with open(os.path.join(ROOT, source), encoding='utf-8') as f:
         text = f.read()
 
     def link(m):
         target = m.group(2)
         if re.match(r'[a-z]+:|#', target):
             return m.group(0)
-        path = target.lstrip('/')
+        # The path in the repository, from the directory of `source`.
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(source), target.lstrip('/')))
+        if path in PAGES:
+            return f'{m.group(1)}({PAGES[path]}.md)'
         if path.startswith('docs/') and path.endswith('.md'):
             return f'{m.group(1)}(../{path[len("docs/"):]})'
         kind = 'raw/master' if m.group(1).startswith('!') else 'blob/master'
+        if os.path.isdir(os.path.join(ROOT, path)):
+            kind = 'tree/master'
         return f'{m.group(1)}({GITHUB}/{kind}/{path})'
 
     text = re.sub(r'(!?\[[^\]]*\])\(([^)\s]+)\)', link, text)
     os.makedirs(os.path.join(DOCS, '_generated'), exist_ok=True)
-    with open(os.path.join(DOCS, '_generated', 'readme.md'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(DOCS, '_generated', PAGES[source] + '.md'), 'w', encoding='utf-8') as f:
         f.write(text)
 
 
-_readme()
+for _source in PAGES:
+    _page(_source)
 
 project = 'UHDM'
 copyright = 'the UHDM authors'

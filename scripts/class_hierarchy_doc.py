@@ -380,6 +380,10 @@ def write_llms_txt():
         '- [Class hierarchy (JSON)](docs/class_hierarchy.json): the same data, machine-readable',
         '- [Skill: using UHDM](.claude/skills/uhdm-usage/SKILL.md): load, navigate, cast, fold '
         'constants, elaborate, the tools, changing the model',
+        '- [Examples](examples/README.md): standalone programs built against an installed UHDM '
+        '(load and walk, build in memory, hierarchy as HTML, listeners, port connectivity, Python)',
+        '- [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil): a real-world user, the Yosys '
+        'frontend that turns a UHDM design into RTLIL; see src/frontends/uhdm/',
         '',
         '## Model',
         '',
