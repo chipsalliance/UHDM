@@ -68,11 +68,13 @@ while (vpiHandle d = vpi_scan(it)) { /* vpi_get(vpiType, d) ... */ }
 typed by the groups `net_drivers` / `net_loads`: ports, `force`,
 `cont_assign`, `cont_assign_bit`, `prim_term`, `assign_stmt`, and, because
 Surelog represents a module-level `logic` / `reg` as a net, the procedural
-statements (`atomic_stmt`, `for_stmt`, `foreach_stmt`).  Before #1101
+statements (`atomic_stmt`, `for_stmt`, `foreach_stmt`) and the calls
+(`tf_call`, which extends `expr` rather than `atomic_stmt` here).  Before #1101
 `net_drivers` and `net_loads` were empty classes no class extended, so
 nothing could be stored there.  The `.uhdm` encoding of the relations is
 unchanged (a list of object references), and so are the object type
 numbers.  `variable_drivers_group` and `variable_loads_group` (#1102) also
-accept a `prim_term`, and `variable_loads_group` a port.
+accept a `prim_term` and a `tf_call` (a task call such as `t(x)` was
+rejected before), and `variable_loads_group` a port.
 
 Without the pass nothing changes: the relations stay empty.

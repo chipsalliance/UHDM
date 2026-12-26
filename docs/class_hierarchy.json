@@ -42992,7 +42992,8 @@
    "force",
    "foreach_stmt",
    "ports",
-   "prim_term"
+   "prim_term",
+   "tf_call"
   ],
   "net_loads": [
    "assign_stmt",
@@ -43003,7 +43004,8 @@
    "force",
    "foreach_stmt",
    "ports",
-   "prim_term"
+   "prim_term",
+   "tf_call"
   ],
   "nets_vars_ref_obj_group": [
    "hier_path",
@@ -43145,7 +43147,8 @@
    "force",
    "foreach_stmt",
    "ports",
-   "prim_term"
+   "prim_term",
+   "tf_call"
   ],
   "variable_loads_group": [
    "assign_stmt",
@@ -43156,7 +43159,8 @@
    "force",
    "foreach_stmt",
    "ports",
-   "prim_term"
+   "prim_term",
+   "tf_call"
   ],
   "variables_operation_group": [
    "operation",

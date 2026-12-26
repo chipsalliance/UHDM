@@ -219,7 +219,7 @@ digraph uhdm {
   task_func [fillcolor=palegreen, label=<task_func<BR/><FONT COLOR="red" POINT-SIZE="8">actual_group<BR/>instance_item<BR/>source_linked_group</FONT>>];
   tchk [fillcolor=lightblue, label="tchk"];
   tchk_term [fillcolor=lightblue, label=<tchk_term<BR/><FONT COLOR="red" POINT-SIZE="8">expr_tchk_term_group<BR/>simple_expr_use_group</FONT>>];
-  tf_call [fillcolor=palegreen, label="tf_call"];
+  tf_call [fillcolor=palegreen, label=<tf_call<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   thread_obj [fillcolor=lightblue, label="thread_obj"];
   time_net [fillcolor=lightblue, label="time_net"];
   time_typespec [fillcolor=lightblue, label="time_typespec"];

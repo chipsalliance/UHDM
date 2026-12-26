@@ -32,3 +32,6 @@
   # (chipsalliance/UHDM#1101).
   - class_ref: ports
   - obj_ref: prim_term
+  # A task or function call (tf_call extends expr, not atomic_stmt, in
+  # this model): `$display(x)`, `t(x)` (chipsalliance/UHDM#1101).
+  - class_ref: tf_call

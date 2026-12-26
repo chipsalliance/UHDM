@@ -44,6 +44,7 @@ logic_net* net(Serializer& s, module_inst* m, std::string_view name) {
 //   child u(.ci(a), .co(c));           // port high conns
 //   and g(o, a, c);                    // primitive terminals
 //   always @(posedge i) if (c) q <= b[a];
+//   initial $display(b);
 // endmodule
 struct Design {
   design* d = nullptr;
@@ -57,6 +58,7 @@ struct Design {
   event_control* ec = nullptr;
   if_stmt* ifs = nullptr;
   assignment* asg = nullptr;
+  sys_task_call* display = nullptr;
 };
 
 Design build(Serializer& s) {
@@ -183,6 +185,17 @@ Design build(Serializer& s) {
   al->Stmt(x.ec);
   x.top->Process(s.MakeProcess_stmtVec());
   x.top->Process()->push_back(al);
+
+  // initial $display(b);
+  initial* in = s.MakeInitial();
+  in->VpiParent(x.top);
+  x.display = s.MakeSys_task_call();
+  x.display->VpiName("$display");
+  x.display->VpiParent(in);
+  x.display->Tf_call_args(s.MakeAnyVec());
+  x.display->Tf_call_args()->push_back(ref(s, x.b, x.display));
+  in->Stmt(x.display);
+  x.top->Process()->push_back(in);
   return x;
 }
 
@@ -231,8 +244,9 @@ TEST(DriversLoads, ContinuousAssign) {
   EXPECT_EQ(iterate(s, vpiDriver, x.b), V({x.ca}));
   V aLoads = iterate(s, vpiLoad, x.a);
   EXPECT_NE(std::find(aLoads.begin(), aLoads.end(), x.ca), aLoads.end());
-  // b is read by the assignment of the always block.
-  EXPECT_EQ(iterate(s, vpiLoad, x.b), V({x.asg}));
+  // b is read by the assignment of the always block and by $display.
+  EXPECT_THAT(iterate(s, vpiLoad, x.b),
+              ::testing::UnorderedElementsAre(x.asg, x.display));
 }
 
 TEST(DriversLoads, Ports) {
