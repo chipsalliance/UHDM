@@ -6195,12 +6195,20 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           }
           case vpiUnaryNandOp: {
             if (operands.size() == 1) {
-              uint64_t val =
-                  get_value(invalidValue, reduceExpr(operands[0], invalidValue,
-                                                     inst, pexpr, muteError));
+              // The AND runs over the operand's own bits, as vpiUnaryAndOp
+              // does: over a fixed 32 it read the zero bits above an 8-bit
+              // operand, so ~&8'hff folded to 1.
+              constant *cst = any_cast<constant *>(reduceExpr(
+                  operands[0], invalidValue, inst, pexpr, muteError));
+              uint64_t val = get_value(invalidValue, cst);
               if (invalidValue) break;
+              const int32_t size = cst->VpiSize();
+              if (size <= 0 || size > 64) {
+                invalidValue = true;
+                break;
+              }
               uint64_t res = val & 1;
-              for (uint32_t i = 1; i < 32; i++) {
+              for (int32_t i = 1; i < size; i++) {
                 res = res & ((val & (1ULL << i)) >> i);
               }
               res = !res;

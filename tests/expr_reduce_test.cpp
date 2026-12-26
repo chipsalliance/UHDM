@@ -187,6 +187,51 @@ TEST(ExprReduceTest, OneBitOperatorResultWidth) {
   }
 }
 
+// A reduction AND / NAND runs over the operand's own width: ~&8'hff is 0 and
+// &8'hff is 1.  NAND looped over a fixed 32 bits, read the zeros above bit 7
+// and folded ~&8'hff to 1.
+TEST(ExprReduceTest, ReductionNandTakesOperandWidth) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(vpiHexConst);
+    return c;
+  };
+  auto make_op = [&](int type, any* operand) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    operands->push_back(operand);
+    op->Operands(operands);
+    return op;
+  };
+  struct Case {
+    int type;
+    const char* value;
+    int size;
+    int64_t expected;
+  };
+  const Case cases[] = {
+      {vpiUnaryNandOp, "HEX:ff", 8, 0},  {vpiUnaryNandOp, "HEX:7f", 8, 1},
+      {vpiUnaryNandOp, "HEX:1", 1, 0},   {vpiUnaryNandOp, "HEX:0", 1, 1},
+      {vpiUnaryNandOp, "HEX:ffffffffff", 40, 0},
+      {vpiUnaryAndOp, "HEX:ff", 8, 1},   {vpiUnaryAndOp, "HEX:7f", 8, 0},
+  };
+  ExprEval eval;
+  for (const Case& c : cases) {
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(make_op(c.type, make_const(c.value, c.size)),
+                              invalidValue, nullptr, nullptr);
+    ASSERT_NE(r, nullptr) << c.value;
+    EXPECT_FALSE(invalidValue) << c.value;
+    EXPECT_EQ(r->VpiSize(), 1) << c.value;
+    EXPECT_EQ(eval.get_value(invalidValue, r), c.expected)
+        << c.type << " " << c.value << "/" << c.size;
+  }
+}
+
 // A conditional operator whose selected arm is a SIZED constant keeps that
 // constant's width: `{1'b1, (0 > 0) ? 1'b1 : 1'b0, 1'b0}` is three bits,
 // 3'b100 -- not 1 + 64 + 1 bits (ZipCPU's w_cpu_info lost every operand left
