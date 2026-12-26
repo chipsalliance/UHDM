@@ -142,8 +142,6 @@ class named_event_array
 class named_fork
 abstract class net
 class net_bit
-abstract class net_drivers
-abstract class net_loads
 abstract class nets
 class null_stmt
 class operation
@@ -387,8 +385,6 @@ BaseClass <|-- named_event_array
 scope <|-- named_fork
 nets <|-- net
 nets <|-- net_bit
-BaseClass <|-- net_drivers
-BaseClass <|-- net_loads
 simple_expr <|-- nets
 atomic_stmt <|-- null_stmt
 expr <|-- operation

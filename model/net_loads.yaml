@@ -13,5 +13,22 @@
 # limitations under the License.
 
 # Universal Hardware Data Model (UHDM) "net loads" formal description
- 
-- class_def: net_loads
+# What reads a net (IEEE 1800-2017 37.17, "net loads"): a port, a force,
+# a continuous assignment, a primitive terminal, a procedural continuous
+# assign.  Surelog also represents a module-level logic / reg as a net, so
+# the procedural statements that read it are accepted too, as in
+# variable_loads_group (chipsalliance/UHDM#1101, #1102).
+
+- group_def: net_loads
+  - class_ref: ports
+  - obj_ref: force
+  - obj_ref: cont_assign
+  - obj_ref: cont_assign_bit
+  - obj_ref: prim_term
+  - obj_ref: assign_stmt
+  - class_ref: atomic_stmt
+  - obj_ref: for_stmt
+  - obj_ref: foreach_stmt
+  # A task or function call (tf_call extends expr, not atomic_stmt, in
+  # this model): `$display(x)`, `t(x)` (chipsalliance/UHDM#1101).
+  - class_ref: tf_call

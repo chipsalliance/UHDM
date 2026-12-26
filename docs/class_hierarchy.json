@@ -43,8 +43,6 @@
     "multiclock_sequence_expr",
     "named_event",
     "named_event_array",
-    "net_drivers",
-    "net_loads",
     "param_assign",
     "path_term",
     "ports",
@@ -224,8 +222,6 @@
     "named_fork",
     "net",
     "net_bit",
-    "net_drivers",
-    "net_loads",
     "nets",
     "null_stmt",
     "operation",
@@ -950,9 +946,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -966,25 +963,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -11170,9 +11170,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -11194,25 +11195,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -18663,9 +18667,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -18687,25 +18692,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -20813,9 +20821,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -20845,25 +20854,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -24515,9 +24527,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -24539,25 +24552,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -24857,9 +24873,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -24881,25 +24898,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -25167,168 +25187,6 @@
    "uhdm_type": "uhdmnet_bit",
    "vpi_type": "vpiNetBit"
   },
-  "net_drivers": {
-   "abstract": true,
-   "ancestors": [
-    "BaseClass"
-   ],
-   "children": [],
-   "cxx_type": "UHDM::net_drivers",
-   "descendants": [],
-   "header": "uhdm/net_drivers.h",
-   "members": {
-    "UhdmId": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "unique id of the object in its Serializer",
-     "type": "uint32_t"
-    },
-    "UhdmType": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the class of the object (uhdm<class>, uhdm_object_type.h)",
-     "type": "UHDM_OBJECT_TYPE"
-    },
-    "VpiColumnNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "start column in the source",
-     "type": "uint32_t"
-    },
-    "VpiDefName": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "virtual; empty unless the class stores a definition name",
-     "type": "std::string_view"
-    },
-    "VpiEndColumnNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "end column in the source",
-     "type": "uint32_t"
-    },
-    "VpiEndLineNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "end line in the source",
-     "type": "uint32_t"
-    },
-    "VpiFile": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "source file",
-     "type": "std::string_view"
-    },
-    "VpiLineNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "start line in the source",
-     "type": "uint32_t"
-    },
-    "VpiName": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "virtual; empty unless the class stores a name",
-     "type": "std::string_view"
-    },
-    "VpiParent": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the parent object",
-     "type": "const BaseClass*"
-    },
-    "VpiType": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the VPI object type (vpi<Class> constant)",
-     "type": "uint32_t"
-    }
-   },
-   "parent": "BaseClass",
-   "uhdm_type": "uhdmnet_drivers",
-   "vpi_type": null
-  },
-  "net_loads": {
-   "abstract": true,
-   "ancestors": [
-    "BaseClass"
-   ],
-   "children": [],
-   "cxx_type": "UHDM::net_loads",
-   "descendants": [],
-   "header": "uhdm/net_loads.h",
-   "members": {
-    "UhdmId": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "unique id of the object in its Serializer",
-     "type": "uint32_t"
-    },
-    "UhdmType": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the class of the object (uhdm<class>, uhdm_object_type.h)",
-     "type": "UHDM_OBJECT_TYPE"
-    },
-    "VpiColumnNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "start column in the source",
-     "type": "uint32_t"
-    },
-    "VpiDefName": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "virtual; empty unless the class stores a definition name",
-     "type": "std::string_view"
-    },
-    "VpiEndColumnNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "end column in the source",
-     "type": "uint32_t"
-    },
-    "VpiEndLineNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "end line in the source",
-     "type": "uint32_t"
-    },
-    "VpiFile": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "source file",
-     "type": "std::string_view"
-    },
-    "VpiLineNo": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "start line in the source",
-     "type": "uint32_t"
-    },
-    "VpiName": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "virtual; empty unless the class stores a name",
-     "type": "std::string_view"
-    },
-    "VpiParent": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the parent object",
-     "type": "const BaseClass*"
-    },
-    "VpiType": {
-     "defined_in": "BaseClass",
-     "kind": "base",
-     "note": "the VPI object type (vpi<Class> constant)",
-     "type": "uint32_t"
-    }
-   },
-   "parent": "BaseClass",
-   "uhdm_type": "uhdmnet_loads",
-   "vpi_type": null
-  },
   "nets": {
    "abstract": true,
    "ancestors": [
@@ -25366,9 +25224,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -25382,25 +25241,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -26530,9 +26392,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Elements": {
@@ -26571,25 +26434,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -35735,9 +35601,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -35759,25 +35626,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -38871,9 +38741,10 @@
     "Drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiDriver"
     },
     "Expr": {
@@ -38895,25 +38766,28 @@
     "Loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLoad"
     },
     "Local_drivers": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_drivers",
      "kind": "relation",
      "target": "net_drivers",
-     "type": "VectorOfnet_drivers*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalDriver"
     },
     "Local_loads": {
      "card": "any",
      "defined_in": "nets",
+     "group": "net_loads",
      "kind": "relation",
      "target": "net_loads",
-     "type": "VectorOfnet_loads*",
+     "type": "VectorOfany*",
      "vpi": "vpiLocalLoad"
     },
     "Module_inst": {
@@ -43109,6 +42983,30 @@
    "named_event",
    "sequence_expr_group"
   ],
+  "net_drivers": [
+   "assign_stmt",
+   "atomic_stmt",
+   "cont_assign",
+   "cont_assign_bit",
+   "for_stmt",
+   "force",
+   "foreach_stmt",
+   "ports",
+   "prim_term",
+   "tf_call"
+  ],
+  "net_loads": [
+   "assign_stmt",
+   "atomic_stmt",
+   "cont_assign",
+   "cont_assign_bit",
+   "for_stmt",
+   "force",
+   "foreach_stmt",
+   "ports",
+   "prim_term",
+   "tf_call"
+  ],
   "nets_vars_ref_obj_group": [
    "hier_path",
    "nets",
@@ -43248,7 +43146,9 @@
    "for_stmt",
    "force",
    "foreach_stmt",
-   "ports"
+   "ports",
+   "prim_term",
+   "tf_call"
   ],
   "variable_loads_group": [
    "assign_stmt",
@@ -43257,7 +43157,10 @@
    "cont_assign_bit",
    "for_stmt",
    "force",
-   "foreach_stmt"
+   "foreach_stmt",
+   "ports",
+   "prim_term",
+   "tf_call"
   ],
   "variables_operation_group": [
    "operation",

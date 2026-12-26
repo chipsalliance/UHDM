@@ -12,10 +12,10 @@ digraph uhdm {
   array_typespec [fillcolor=lightblue, label="array_typespec"];
   array_var [fillcolor=lightblue, label=<array_var<BR/><FONT COLOR="red" POINT-SIZE="8">expr_interf_expr_group<BR/>instance_item</FONT>>];
   assert_stmt [fillcolor=lightblue, label=<assert_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">assertion</FONT>>];
-  assign_stmt [fillcolor=lightblue, label=<assign_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  assign_stmt [fillcolor=lightblue, label=<assign_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   assignment [fillcolor=lightblue, label="assignment"];
   assume [fillcolor=lightblue, label=<assume<BR/><FONT COLOR="red" POINT-SIZE="8">assertion</FONT>>];
-  atomic_stmt [fillcolor=palegreen, label=<atomic_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">source_linked_group<BR/>stmt<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  atomic_stmt [fillcolor=palegreen, label=<atomic_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>source_linked_group<BR/>stmt<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   attribute [fillcolor=lightblue, label=<attribute<BR/><FONT COLOR="red" POINT-SIZE="8">source_linked_group</FONT>>];
   attribute_name [fillcolor=lightblue, label="attribute_name"];
   begin [fillcolor=lightblue, label="begin"];
@@ -53,8 +53,8 @@ digraph uhdm {
   constraint [fillcolor=lightblue, label=<constraint<BR/><FONT COLOR="red" POINT-SIZE="8">expr_constr_group</FONT>>];
   constraint_expr [fillcolor=palegreen, label=<constraint_expr<BR/><FONT COLOR="red" POINT-SIZE="8">constraint_item_group</FONT>>];
   constraint_ordering [fillcolor=lightblue, label=<constraint_ordering<BR/><FONT COLOR="red" POINT-SIZE="8">constraint_item_group</FONT>>];
-  cont_assign [fillcolor=lightblue, label=<cont_assign<BR/><FONT COLOR="red" POINT-SIZE="8">simple_expr_use_group<BR/>source_linked_group<BR/>stmt<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
-  cont_assign_bit [fillcolor=lightblue, label=<cont_assign_bit<BR/><FONT COLOR="red" POINT-SIZE="8">simple_expr_use_group<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  cont_assign [fillcolor=lightblue, label=<cont_assign<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>simple_expr_use_group<BR/>source_linked_group<BR/>stmt<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  cont_assign_bit [fillcolor=lightblue, label=<cont_assign_bit<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>simple_expr_use_group<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   continue_stmt [fillcolor=lightblue, label="continue_stmt"];
   cover [fillcolor=lightblue, label=<cover<BR/><FONT COLOR="red" POINT-SIZE="8">assertion</FONT>>];
   deassign [fillcolor=lightblue, label="deassign"];
@@ -80,9 +80,9 @@ digraph uhdm {
   extends [fillcolor=lightblue, label="extends"];
   file_typespec [fillcolor=lightblue, label="file_typespec"];
   final_stmt [fillcolor=lightblue, label="final_stmt"];
-  for_stmt [fillcolor=lightblue, label=<for_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">variable_drivers_group<BR/>variable_loads_group</FONT>>];
-  force [fillcolor=lightblue, label=<force<BR/><FONT COLOR="red" POINT-SIZE="8">variable_drivers_group<BR/>variable_loads_group</FONT>>];
-  foreach_stmt [fillcolor=lightblue, label=<foreach_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  for_stmt [fillcolor=lightblue, label=<for_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  force [fillcolor=lightblue, label=<force<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  foreach_stmt [fillcolor=lightblue, label=<foreach_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   forever_stmt [fillcolor=lightblue, label="forever_stmt"];
   fork_stmt [fillcolor=lightblue, label="fork_stmt"];
   func_call [fillcolor=lightblue, label="func_call"];
@@ -143,8 +143,6 @@ digraph uhdm {
   named_fork [fillcolor=lightblue, label=<named_fork<BR/><FONT COLOR="red" POINT-SIZE="8">task_func_named_begin_fork_group</FONT>>];
   net [fillcolor=palegreen, label=<net<BR/><FONT COLOR="red" POINT-SIZE="8">instance_item</FONT>>];
   net_bit [fillcolor=lightblue, label="net_bit"];
-  net_drivers [fillcolor=palegreen, label="net_drivers"];
-  net_loads [fillcolor=palegreen, label="net_loads"];
   nets [fillcolor=palegreen, label=<nets<BR/><FONT COLOR="red" POINT-SIZE="8">actual_group<BR/>nets_vars_ref_obj_group<BR/>ref_obj_interf_net_var_group<BR/>source_linked_group</FONT>>];
   null_stmt [fillcolor=lightblue, label="null_stmt"];
   operation [fillcolor=lightblue, label=<operation<BR/><FONT COLOR="red" POINT-SIZE="8">nets_vars_ref_obj_group<BR/>property_expr_group<BR/>sequence_expr_group<BR/>variables_operation_group</FONT>>];
@@ -160,8 +158,8 @@ digraph uhdm {
   physical_typespec [fillcolor=lightblue, label="physical_typespec"];
   port [fillcolor=lightblue, label="port"];
   port_bit [fillcolor=lightblue, label="port_bit"];
-  ports [fillcolor=palegreen, label=<ports<BR/><FONT COLOR="red" POINT-SIZE="8">simple_expr_use_group<BR/>source_linked_group<BR/>variable_drivers_group</FONT>>];
-  prim_term [fillcolor=lightblue, label=<prim_term<BR/><FONT COLOR="red" POINT-SIZE="8">simple_expr_use_group</FONT>>];
+  ports [fillcolor=palegreen, label=<ports<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>simple_expr_use_group<BR/>source_linked_group<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
+  prim_term [fillcolor=lightblue, label=<prim_term<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>simple_expr_use_group<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   primitive [fillcolor=palegreen, label=<primitive<BR/><FONT COLOR="red" POINT-SIZE="8">tf_call_args</FONT>>];
   primitive_array [fillcolor=palegreen, label="primitive_array"];
   process_stmt [fillcolor=palegreen, label=<process_stmt<BR/><FONT COLOR="red" POINT-SIZE="8">source_linked_group<BR/>stmt</FONT>>];
@@ -221,7 +219,7 @@ digraph uhdm {
   task_func [fillcolor=palegreen, label=<task_func<BR/><FONT COLOR="red" POINT-SIZE="8">actual_group<BR/>instance_item<BR/>source_linked_group</FONT>>];
   tchk [fillcolor=lightblue, label="tchk"];
   tchk_term [fillcolor=lightblue, label=<tchk_term<BR/><FONT COLOR="red" POINT-SIZE="8">expr_tchk_term_group<BR/>simple_expr_use_group</FONT>>];
-  tf_call [fillcolor=palegreen, label="tf_call"];
+  tf_call [fillcolor=palegreen, label=<tf_call<BR/><FONT COLOR="red" POINT-SIZE="8">net_drivers<BR/>net_loads<BR/>variable_drivers_group<BR/>variable_loads_group</FONT>>];
   thread_obj [fillcolor=lightblue, label="thread_obj"];
   time_net [fillcolor=lightblue, label="time_net"];
   time_typespec [fillcolor=lightblue, label="time_typespec"];
