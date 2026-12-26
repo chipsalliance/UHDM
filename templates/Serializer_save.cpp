@@ -171,7 +171,7 @@ void Serializer::Save(const std::string& filepath) {
   const std::string file = filepath;
   SaveMessage message;
   BuildMessage(message.get());
-  const int32_t fileid = open(file.c_str(), O_CREAT | O_WRONLY | O_BINARY, S_IRWXU);
+  const int32_t fileid = open(file.c_str(), O_CREAT | O_WRONLY | O_TRUNC | O_BINARY, S_IRWXU);
   writePackedMessageToFd(fileid, message.get());
   close(fileid);
 }

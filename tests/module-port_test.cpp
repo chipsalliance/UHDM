@@ -177,3 +177,40 @@ TEST(Serialization, SerializeModulePortDesign_stream) {
   const std::string restored = designs_to_string(restoredDesigns);
   EXPECT_EQ(orig, restored);
 }
+
+// Save() over an existing, larger .uhdm file truncates it: the restored
+// design is the second one, not the second followed by the first's tail.
+TEST(Serialization, SaveOverLargerFileTruncates) {
+  const std::string filename =
+      testing::TempDir() + "/serialize-save-truncates.uhdm";
+  std::streamoff largeSize = 0;
+  {
+    Serializer serializer;
+    buildModulePortDesign(&serializer);
+    serializer.Save(filename);
+    std::ifstream file(filename, std::ios::binary | std::ios::ate);
+    largeSize = file.tellg();
+  }
+
+  Serializer serializer;
+  design* d = serializer.MakeDesign();
+  d->VpiName("small");
+  const std::vector<vpiHandle> designs = {
+      serializer.MakeUhdmHandle(uhdmdesign, d)};
+  const std::string orig = designs_to_string(designs);
+
+  std::stringstream strm(std::ios::in | std::ios::out | std::ios::binary);
+  serializer.Save(strm);
+  const std::string bytes = strm.str();
+  ASSERT_LT(static_cast<std::streamoff>(bytes.size()), largeSize);
+
+  serializer.Save(filename);
+  std::ifstream file(filename, std::ios::binary);
+  const std::string fileBytes((std::istreambuf_iterator<char>(file)),
+                              std::istreambuf_iterator<char>());
+  EXPECT_EQ(bytes, fileBytes);
+
+  Serializer reader;
+  const std::vector<vpiHandle> restored = reader.Restore(filename);
+  EXPECT_EQ(orig, designs_to_string(restored));
+}
