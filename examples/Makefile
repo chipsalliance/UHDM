@@ -63,7 +63,7 @@ run-surelog: $(BINS) $(SURELOG_UHDM)
 
 # UHDM_PYTHONPATH: the directory that holds the `uhdm` package (README.md).
 run-python: $(OUT)/design.uhdm
-	PYTHONPATH=$(UHDM_PYTHONPATH):$(PYTHONPATH) $(PYTHON) python/walk.py $(OUT)/design.uhdm
+	PYTHONPATH=$(UHDM_PYTHONPATH):$(PYTHONPATH) $(PYTHON) python/walk.py $(OUT)/design.uhdm 'top.g_sync[0].u_sync' top.u_wide.clk
 
 clean:
 	rm -rf $(OUT)
