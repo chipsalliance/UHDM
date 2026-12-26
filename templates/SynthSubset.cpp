@@ -133,6 +133,11 @@ void SynthSubset::leaveAny(const any* object, vpiHandle handle) {
     leaveVhdl(object);
     return;
   }
+  // A subprogram an IEEE / STD package declares without a body (std.env's
+  // GETENV, EPOCH, FILE_NAME, ...: the tool implements them) runs nothing
+  // here, whatever its formals and result.  A design that calls one is
+  // reported where it uses the result.
+  if (inVhdlLibraryDeclaration(object)) return;
   // A protected type an IEEE / STD package declares (std.reflection's
   // mirrors): a declaration only.  A variable of it the design declares is
   // reported where it is.
@@ -353,6 +358,16 @@ bool SynthSubset::inVhdlLibraryUnit(const any* object) {
     if (const instance* inst = any_cast<const instance*>(p))
       return inst->VpiLanguage() == vpiVhdlLanguage && !inVhdlDesignUnit(inst);
     if (p->UhdmType() == uhdmdesign) return false;
+  }
+  return false;
+}
+
+bool SynthSubset::inVhdlLibraryDeclaration(const any* object) {
+  for (const any* p = object; p != nullptr; p = p->VpiParent()) {
+    if (const task_func* tf = any_cast<const task_func*>(p))
+      return tf->Stmt() == nullptr && inVhdlLibraryUnit(tf);
+    if (any_cast<const instance*>(p) || p->UhdmType() == uhdmdesign)
+      return false;
   }
   return false;
 }
