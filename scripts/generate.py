@@ -167,6 +167,7 @@ def _main():
             results = list(executor.map(_worker, params))
     else:
         results = [_worker(args) for args in params]
+    file_utils.flush_formatted()
     print('... all done!')
 
     result = sum([0 if r else 1 for r in results])

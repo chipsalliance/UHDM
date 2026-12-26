@@ -31,13 +31,18 @@ def plain_templates():
 
 
 def unformatted(cf, files):
-    bad = []
-    for f in files:
-        r = subprocess.run([cf, '--style=file:' + os.path.join(ROOT, '.clang-format'), '--dry-run', '-Werror', f],
-                           capture_output=True, text=True, cwd=ROOT)
-        if r.returncode != 0:
-            bad.append(f)
-    return bad
+    """The files clang-format would change, from one --dry-run on all."""
+    r = subprocess.run([cf, '--style=file:' + os.path.join(ROOT, '.clang-format'),
+                        '--dry-run', '-Werror'] + files,
+                       capture_output=True, text=True, cwd=ROOT)
+    if r.returncode == 0:
+        return []
+    bad = set()
+    for line in r.stderr.splitlines():
+        m = re.match(r'(.+?):\d+:\d+: (error|warning):', line)
+        if m:
+            bad.add(os.path.abspath(os.path.join(ROOT, m.group(1))))
+    return sorted(bad) or ['(clang-format failed: ' + r.stderr.strip() + ')']
 
 
 def generate(cf, out):
