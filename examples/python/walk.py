@@ -3,7 +3,7 @@
 Reads a .uhdm file and prints its instance tree, with the ports of every
 instance and what they are connected to in the parent.
 
-    PYTHONPATH=<UHDM build>/python python3 python/walk.py out/design.uhdm
+    PYTHONPATH=<UHDM build>/python python3 python/walk.py out/design.uhdm [full name...]
 
 The `uhdm` module is the SWIG wrapper of the C VPI (vpi_iterate, vpi_scan,
 vpi_handle, vpi_get, vpi_get_str), so this walk goes through the VPI
@@ -56,7 +56,7 @@ def walk_scope(scope, depth):
             walk_scope(gen_scope, depth + 1)
 
 
-def main(path):
+def main(path, names):
     if not os.path.isfile(path):
         print(f"{path}: no such file", file=sys.stderr)
         return 1
@@ -76,11 +76,19 @@ def main(path):
         print("instance tree:")
         for top in tops:
             walk_instance(top, 1)
+    # Look up full names, as load_and_walk.cpp does: a None scope searches
+    # from the top of the design.  Python releases the handles.
+    for name in names:
+        h = uhdm.vpi_handle_by_name(name, None)
+        if h is None:
+            print(f"{name}: not found")
+        else:
+            print(f"{name}: {util.vpi_get_str_val(uhdm.vpiFullName, h)}")
     return 0
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} <file.uhdm>", file=sys.stderr)
+    if len(sys.argv) < 2:
+        print(f"usage: {sys.argv[0]} <file.uhdm> [full name...]", file=sys.stderr)
         sys.exit(2)
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], sys.argv[2:]))

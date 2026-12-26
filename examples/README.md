@@ -6,7 +6,7 @@ would be built.
 
 | Example | What it shows | Needs Surelog |
 | --- | --- | --- |
-| [`load_and_walk.cpp`](load_and_walk.cpp) | `Serializer::Restore()` a `.uhdm` file; walk the top modules and print the instances, generate blocks and ports | no |
+| [`load_and_walk.cpp`](load_and_walk.cpp) | `Serializer::Restore()` a `.uhdm` file; walk the top modules and print the instances, generate blocks and ports; look up instances and nets by full name with `vpi_handle_by_name()` | no |
 | [`build_in_memory.cpp`](build_in_memory.cpp) | Make a small elaborated design with the factory API (`Make<Class>()`), `Save()` it, `Restore()` it, print it with `visit_designs()` and decompile an expression with `ExprEval::prettyPrint()` | no |
 | [`hierarchy_html.cpp`](hierarchy_html.cpp) | Write the elaborated hierarchy (instances, generate scopes, parameter values, ports) as one static, foldable HTML page | no |
 | [`listener.cpp`](listener.cpp) | A `UhdmListener` that counts the objects of each class, and a `VpiListener` that lists every always block with its sensitivity list | no |
@@ -64,7 +64,7 @@ version as the examples, or `Restore()` returns no design.
 Each program takes its input on the command line:
 
 ```sh
-out/load_and_walk out/design.uhdm
+out/load_and_walk out/design.uhdm 'top.g_sync[0].u_sync' top.u_wide.clk
 out/build_in_memory out/design.uhdm
 out/hierarchy_html out/surelog/slpp_all/surelog.uhdm out/hierarchy.html
 out/listener out/surelog/slpp_all/surelog.uhdm

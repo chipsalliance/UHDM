@@ -223,9 +223,29 @@ class Serializer final {
   /// format version gives no designs.
   static const uint32_t kVersion;
 
-  Serializer() = default;
-  /// Deletes every object the Serializer owns (Purge()).
+  /// Registers the Serializer in the list of live Serializers, which
+  /// vpi_handle_by_name() searches when its scope is NULL (LiveDesigns()).
+  Serializer();
+  /// Deletes every object the Serializer owns (Purge()), and unregisters
+  /// the Serializer.
   ~Serializer();
+  Serializer(const Serializer&) = delete;
+  Serializer& operator=(const Serializer&) = delete;
+
+#ifndef SWIG
+  /// The designs of every live Serializer: the Serializers in the order they
+  /// were constructed, and the designs of each in the order they were made
+  /// or restored. This is "the design" a NULL scope of vpi_handle_by_name()
+  /// stands for. With one Serializer it is simply its designs; with several,
+  /// pass a design handle as the scope to choose one.
+  static std::vector<const design*> LiveDesigns();
+  /// Calls `fn` on each design of LiveDesigns(), in the same order, until
+  /// it returns true; returns whether one did. The list of live Serializers
+  /// stays locked during the calls, so none of them is destroyed meanwhile
+  /// (another thread's ~Serializer() waits). `fn` may make or destroy no
+  /// Serializer on another thread that it waits for.
+  static bool ForEachLiveDesign(const std::function<bool(const design*)>& fn);
+#endif
 
 #ifndef SWIG
   /// Writes the designs to the file `filepath`. Runs GarbageCollect()
