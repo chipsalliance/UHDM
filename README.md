@@ -148,6 +148,7 @@ The model additions are still moving while the Alpha matures; they only add to t
    * A Full Elaboration example is demonstrated in [`full_elab_test.cpp`](tests/full_elab_test.cpp) and [`uhdm-dump.cpp`](util/uhdm-dump.cpp)
  * The uhdm-dump [`uhdm-dump`](util/uhdm-dump.cpp) executable creates a human readable view of the UHDM serialized data model using the visitor [`visitor.cpp`](templates/vpi_visitor.cpp).
  * An optional linter (Listener) that warns about non-Synthesizable constructs can be found here: [`SynthSubset.cpp`](templates/SynthSubset.cpp)
+ * An optional pass (Listener) that fills the vpiDriver / vpiLoad relations of nets and variables: [`DriversLoads.cpp`](templates/DriversLoads.cpp), see [docs/drivers_loads.md](docs/drivers_loads.md)
  * An optional linter (Listener) that warns about diverse Verilog compliances post-elaboration can be found here: [`UhdmLint.cpp`](templates/UhdmLint.cpp)
  * An optionnal expression evaluator can be found here: [`ExprEval.cpp`](templates/ExprEval.cpp)
  * The Yosys front-end for UHDM, the most comprehensive open-source usage of UHDM, is [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil): a Yosys plugin whose `read_uhdm` command turns a UHDM database (SystemVerilog, VHDL or mixed) into RTLIL. It walks the whole elaborated design; [`src/frontends/uhdm/`](https://github.com/chipsalliance/uhdm2rtlil/tree/main/src/frontends/uhdm) has the module, port, expression, process and generate handling

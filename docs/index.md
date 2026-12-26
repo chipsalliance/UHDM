@@ -13,4 +13,5 @@ api
 class_hierarchy
 vhdl
 source_view
+drivers_loads
 ```

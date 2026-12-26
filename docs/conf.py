@@ -24,7 +24,7 @@ API_HEADERS = [
     'BaseClass.h', 'Serializer.h', 'vpi_uhdm.h', 'uhdm_vpi_user.h', 'RTTI.h',
     'containers.h', 'SymbolFactory.h', 'NumUtils.h', 'ExprEval.h',
     'ElaboratorListener.h', 'clone_tree.h', 'VpiListener.h', 'UhdmListener.h',
-    'SynthSubset.h', 'UhdmLint.h', 'UhdmAdjuster.h',
+    'SynthSubset.h', 'DriversLoads.h', 'UhdmLint.h', 'UhdmAdjuster.h',
 ]
 
 
