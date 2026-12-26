@@ -99,7 +99,8 @@ void BaseClass::DeepCopy(BaseClass* clone, BaseClass* parent,
 }
 
 std::string BaseClass::ComputeFullName() const {
-  if ((UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst) && (VpiParent() != nullptr) &&
+  if ((UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst) &&
+      (VpiParent() != nullptr) &&
       (VpiParent()->UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst)) {
     return std::string(VpiDefName());
   }
@@ -115,7 +116,8 @@ std::string BaseClass::ComputeFullName() const {
                                               ? actual_parent->UhdmType()
                                               : uhdmunsupported_stmt;
     if (parent_type == UHDM_OBJECT_TYPE::uhdmdesign) break;
-    if ((parent_type == UHDM_OBJECT_TYPE::uhdmpackage) || (parent_type == UHDM_OBJECT_TYPE::uhdmclass_defn))
+    if ((parent_type == UHDM_OBJECT_TYPE::uhdmpackage) ||
+        (parent_type == UHDM_OBJECT_TYPE::uhdmclass_defn))
       column = true;
     // An unnamed gate, switch or UDP instance (IEEE 1800-2017 28.3, 29.8)
     // has no vpiName but a full name of its own (Surelog gives it
@@ -143,17 +145,20 @@ std::string BaseClass::ComputeFullName() const {
                      (parent_type == UHDM_OBJECT_TYPE::uhdmsys_task_call);
     if (child != nullptr) {
       UHDM_OBJECT_TYPE child_type = child->UhdmType();
-      if ((child_type == UHDM_OBJECT_TYPE::uhdmbit_select) && (parent_type == UHDM_OBJECT_TYPE::uhdmport)) {
+      if ((child_type == UHDM_OBJECT_TYPE::uhdmbit_select) &&
+          (parent_type == UHDM_OBJECT_TYPE::uhdmport)) {
         skip_name = true;
       }
-      if ((child_type == UHDM_OBJECT_TYPE::uhdmref_obj) && (parent_type == UHDM_OBJECT_TYPE::uhdmbit_select)) {
+      if ((child_type == UHDM_OBJECT_TYPE::uhdmref_obj) &&
+          (parent_type == UHDM_OBJECT_TYPE::uhdmbit_select)) {
         skip_name = true;
       }
       if ((child_type == UHDM_OBJECT_TYPE::uhdmref_obj) &&
           (parent_type == UHDM_OBJECT_TYPE::uhdmindexed_part_select)) {
         skip_name = true;
       }
-      if ((child_type == UHDM_OBJECT_TYPE::uhdmref_obj) && (parent_type == UHDM_OBJECT_TYPE::uhdmhier_path)) {
+      if ((child_type == UHDM_OBJECT_TYPE::uhdmref_obj) &&
+          (parent_type == UHDM_OBJECT_TYPE::uhdmhier_path)) {
         skip_name = true;
       }
     }

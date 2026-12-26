@@ -35,10 +35,10 @@
 #include <iostream>
 #include <map>
 #include <set>
-#include <string>
 #include <sstream>
-#include <vector>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace UHDM {
 class Serializer;
@@ -96,16 +96,9 @@ class SynthSubset final : public VpiListener {
 
   void leaveClass_var(const class_var* object, vpiHandle handle) override;
 
-
-
-
-
-
-
   void reportError(const any* object);
   void mark(const any* object);
   bool reportedParent(const any* object);
-
 
   void removeFromVector(VectorOfany* vec, const any* object);
   void removeFromStmt(any* parent, const any* object);
@@ -153,7 +146,8 @@ class SynthSubset final : public VpiListener {
   std::set<std::string, std::less<>> nonSynthSysCalls_;
   design* design_;
   bool reportErrors_;
-  std::vector<std::pair<VectorOfany*, const any*>> m_scheduledFilteredObjectsInVector;
+  std::vector<std::pair<VectorOfany*, const any*>>
+      m_scheduledFilteredObjectsInVector;
   std::vector<std::pair<any*, const any*>> m_scheduledFilteredObjectsInStmt;
 };
 

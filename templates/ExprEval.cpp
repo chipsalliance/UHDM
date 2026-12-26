@@ -121,11 +121,11 @@ namespace {
 // scan during -elabuhdm.
 //
 // NameIndex maps a name to the position of the FIRST element of a vector that
-// carries it and is eligible (nameOf returns {eligible, name}), i.e. exactly what the
-// linear scan returns.  Vectors grow while the design elaborates, so an index
-// is rebuilt whenever the vector's size, storage, or end elements change, and
-// every hit is re-checked against the element itself.  Short vectors keep the
-// plain scan.
+// carries it and is eligible (nameOf returns {eligible, name}), i.e. exactly
+// what the linear scan returns.  Vectors grow while the design elaborates, so
+// an index is rebuilt whenever the vector's size, storage, or end elements
+// change, and every hit is re-checked against the element itself.  Short
+// vectors keep the plain scan.
 constexpr size_t kNameIndexMinSize = 32;
 
 struct NameIndex {
@@ -278,7 +278,8 @@ static bool unpackedArrayBounds(ExprEval &eval, const any *decl,
         if (const array_typespec *at = rt->Actual_typespec<array_typespec>())
           rgs = at->Ranges();
     }
-  } else if (const array_typespec *at = any_cast<const array_typespec *>(decl)) {
+  } else if (const array_typespec *at =
+                 any_cast<const array_typespec *>(decl)) {
     rgs = at->Ranges();
   }
   if (rgs == nullptr || rgs->empty()) return false;
@@ -378,9 +379,8 @@ static bool inVhdlUnit(const any *o, const any *inst) {
 // left operand, vacated elements are '0', and a negative amount shifts the
 // other way.  The left operand is a bit string, of any width.  Null when it
 // is not a constant of 0s and 1s.
-static constant *vhdlLogicalShift(Serializer &s, ExprEval &eval,
-                                  int32_t opType, const expr *e0,
-                                  int64_t amount) {
+static constant *vhdlLogicalShift(Serializer &s, ExprEval &eval, int32_t opType,
+                                  const expr *e0, int64_t amount) {
   const constant *c0 = any_cast<const constant *>(e0);
   if ((c0 == nullptr) || (c0->VpiSize() <= 0)) return nullptr;
   std::string b0 = eval.toBinary(c0);
@@ -431,10 +431,17 @@ static constant *wideBitop(Serializer &s, ExprEval &eval, int32_t opType,
     const int32_t x = (a == '1'), y = (b == '1');
     int32_t v = 0;
     switch (opType) {
-      case vpiBitAndOp: v = x & y; break;
-      case vpiBitOrOp: v = x | y; break;
-      case vpiBitXorOp: v = x ^ y; break;
-      default: return nullptr;
+      case vpiBitAndOp:
+        v = x & y;
+        break;
+      case vpiBitOrOp:
+        v = x | y;
+        break;
+      case vpiBitXorOp:
+        v = x ^ y;
+        break;
+      default:
+        return nullptr;
     }
     res[i] = v ? '1' : '0';
   }
@@ -651,8 +658,8 @@ any *ExprEval::getValue(std::string_view name, const any *inst,
       parameters = spe->Parameters();
     }
     if (param_assigns) {
-      const int64_t pos = findFirstByName(
-          *param_assigns, the_name, [](const param_assign *pa) {
+      const int64_t pos =
+          findFirstByName(*param_assigns, the_name, [](const param_assign *pa) {
             return pa->Lhs() ? std::make_pair(true, pa->Lhs()->VpiName())
                              : std::make_pair(false, std::string_view());
           });
@@ -666,8 +673,7 @@ any *ExprEval::getValue(std::string_view name, const any *inst,
         if (result && (result->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation)) {
           operation *rop = (operation *)result;
           if (rop->Typespec() == nullptr) {
-            if (const parameter *lp =
-                    any_cast<const parameter *>(p->Lhs())) {
+            if (const parameter *lp = any_cast<const parameter *>(p->Lhs())) {
               if (lp->Typespec() && lp->Typespec()->Actual_typespec()) {
                 ref_typespec *rt = s.MakeRef_typespec();
                 rt->Actual_typespec(
@@ -683,8 +689,7 @@ any *ExprEval::getValue(std::string_view name, const any *inst,
     if ((result == nullptr) && parameters) {
       const int64_t pos =
           findFirstByName(*parameters, the_name, [](const any *p) {
-            return std::make_pair(p->UhdmType() == uhdmparameter,
-                                  p->VpiName());
+            return std::make_pair(p->UhdmType() == uhdmparameter, p->VpiName());
           });
       if (pos >= 0) result = (*parameters)[pos];
     }
@@ -1347,9 +1352,9 @@ expr *ExprEval::flattenPatternAssignments(Serializer &s, const typespec *tps,
     }
     operation *opres = (operation *)clone_tree((any *)op, &elaboratorContext);
     opres->VpiParent(const_cast<any *>(op->VpiParent()));
-    ref_typespec* rtps = s.MakeRef_typespec();
+    ref_typespec *rtps = s.MakeRef_typespec();
     opres->Typespec(rtps);
-    rtps->Actual_typespec((typespec*) tps);
+    rtps->Actual_typespec((typespec *)tps);
     opres->Operands(ordered);
     if (flatten) {
       opres->VpiFlattened(true);
@@ -1552,10 +1557,12 @@ void ExprEval::prettyPrint(Serializer &s, const any *object, uint32_t indent,
         case vpiMatchGtOp:
         case vpiMatchGeOp: {
           static std::unordered_map<int32_t, std::string_view> opToken = {
-              {vpiVhdlModOp, "mod"}, {vpiRolOp, "rol"},     {vpiRorOp, "ror"},
-              {vpiVhdlSlaOp, "sla"}, {vpiVhdlSraOp, "sra"}, {vpiBitNandOp, "nand"},
-              {vpiBitNorOp, "nor"},  {vpiMatchEqOp, "?="},  {vpiMatchNeqOp, "?/="},
-              {vpiMatchLtOp, "?<"},  {vpiMatchLeOp, "?<="}, {vpiMatchGtOp, "?>"},
+              {vpiVhdlModOp, "mod"},  {vpiRolOp, "rol"},
+              {vpiRorOp, "ror"},      {vpiVhdlSlaOp, "sla"},
+              {vpiVhdlSraOp, "sra"},  {vpiBitNandOp, "nand"},
+              {vpiBitNorOp, "nor"},   {vpiMatchEqOp, "?="},
+              {vpiMatchNeqOp, "?/="}, {vpiMatchLtOp, "?<"},
+              {vpiMatchLeOp, "?<="},  {vpiMatchGtOp, "?>"},
               {vpiMatchGeOp, "?>="},
           };
           std::stringstream out_op0;
@@ -1750,13 +1757,14 @@ uint64_t ExprEval::size(const any *ts, bool &invalidValue, const any *inst,
   VectorOfrange *ranges = nullptr;
   UHDM_OBJECT_TYPE ttps = ts->UhdmType();
   if (ttps == uhdmref_typespec) {
-    ref_typespec* rtps = (ref_typespec*) ts;
+    ref_typespec *rtps = (ref_typespec *)ts;
     ts = rtps->Actual_typespec();
     ttps = ts->UhdmType();
   }
   switch (ttps) {
     case UHDM_OBJECT_TYPE::uhdmhier_path: {
-      ts = decodeHierPath((hier_path *)ts, invalidValue, inst, nullptr, ReturnType::TYPESPEC);
+      ts = decodeHierPath((hier_path *)ts, invalidValue, inst, nullptr,
+                          ReturnType::TYPESPEC);
       if (ts)
         bits = size(ts, invalidValue, inst, pexpr, full);
       else
@@ -1867,7 +1875,8 @@ uint64_t ExprEval::size(const any *ts, bool &invalidValue, const any *inst,
       logic_net *lts = (logic_net *)ts;
       if (const ref_typespec *rt = lts->Typespec()) {
         bool tmpInvalidValue = false;
-        uint64_t tmpS = size(rt->Actual_typespec(), tmpInvalidValue, inst, pexpr, full);
+        uint64_t tmpS =
+            size(rt->Actual_typespec(), tmpInvalidValue, inst, pexpr, full);
         if (tmpInvalidValue == false) {
           bits = tmpS;
         }
@@ -1880,7 +1889,8 @@ uint64_t ExprEval::size(const any *ts, bool &invalidValue, const any *inst,
       logic_var *lts = (logic_var *)ts;
       if (const ref_typespec *rt = lts->Typespec()) {
         bool tmpInvalidValue = false;
-        uint64_t tmpS = size(rt->Actual_typespec(), tmpInvalidValue, inst, pexpr, full);
+        uint64_t tmpS =
+            size(rt->Actual_typespec(), tmpInvalidValue, inst, pexpr, full);
         if (tmpInvalidValue == false) {
           bits = tmpS;
         }
@@ -1991,7 +2001,7 @@ uint64_t ExprEval::size(const any *ts, bool &invalidValue, const any *inst,
     }
     case UHDM_OBJECT_TYPE::uhdmref_obj: {
       ref_obj *ref = (ref_obj *)ts;
-      const any* act = ref->Actual_group();
+      const any *act = ref->Actual_group();
       if (act == nullptr) {
         std::string_view name = ref->VpiName();
         act = getObject(name, inst, pexpr, muteError);
@@ -2127,7 +2137,7 @@ static bool getStringVal(std::string &result, expr *val) {
 
 void resize(expr *resizedExp, int32_t size) {
   ExprEval eval;
-  constant* c = any_cast<constant*>(resizedExp);
+  constant *c = any_cast<constant *>(resizedExp);
   if (c && c->VpiDecompile() == "'1") {
     uint64_t mask = NumUtils::getMask(size);
     c->VpiValue("UINT:" + std::to_string(mask));
@@ -2428,8 +2438,10 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   if ((!pbits0.empty() || !pbits1.empty()) &&
       (optype == vpiEqOp || optype == vpiNeqOp)) {
     // Compare the bit strings, so a struct wider than 64 bits folds too.
-    std::string b0 = pbits0.empty() ? toBinary((const constant *)reduc0) : pbits0;
-    std::string b1 = pbits1.empty() ? toBinary((const constant *)reduc1) : pbits1;
+    std::string b0 =
+        pbits0.empty() ? toBinary((const constant *)reduc0) : pbits0;
+    std::string b1 =
+        pbits1.empty() ? toBinary((const constant *)reduc1) : pbits1;
     if (reduc0->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
         reduc1->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
         ((const constant *)reduc0)->VpiSize() > 0 &&
@@ -2679,10 +2691,10 @@ uint64_t ExprEval::getWordSize(const expr *exp, const any *inst,
 }
 
 constant *ExprEval::reduceStructPatternBitSelect(const operation *op,
-                                                  uint64_t index,
-                                                  const any *inst,
-                                                  const any *pexpr,
-                                                  bool muteError) {
+                                                 uint64_t index,
+                                                 const any *inst,
+                                                 const any *pexpr,
+                                                 bool muteError) {
   if (op == nullptr || op->VpiOpType() != vpiAssignmentPatternOp)
     return nullptr;
   const ref_typespec *rt = op->Typespec();
@@ -2729,8 +2741,7 @@ constant *ExprEval::reduceStructPatternBitSelect(const operation *op,
     const constant *c = (const constant *)red;
     char bit = '0';
     const int32_t ctype = c->VpiConstType();
-    if (ctype == vpiIntConst || ctype == vpiDecConst ||
-        ctype == vpiUIntConst) {
+    if (ctype == vpiIntConst || ctype == vpiDecConst || ctype == vpiUIntConst) {
       int64_t v = get_value(invalid, c);
       if (invalid) return nullptr;
       bit = (k < 64) ? (((v >> k) & 1) ? '1' : '0') : (v < 0 ? '1' : '0');
@@ -2871,8 +2882,8 @@ bool ExprEval::structPatternBits(const operation *op, std::string &bits,
         int64_t v = get_value(invalid, c);
         if (invalid) return false;
         for (uint64_t k = width; k-- > 0;)
-          mbits += (k < 64) ? (((v >> k) & 1) ? '1' : '0')
-                            : (v < 0 ? '1' : '0');
+          mbits +=
+              (k < 64) ? (((v >> k) & 1) ? '1' : '0') : (v < 0 ? '1' : '0');
       } else {
         std::string bin = toBinary(c);
         if (bin.empty()) return false;
@@ -3277,7 +3288,6 @@ task_func *ExprEval::getTaskFunc(std::string_view name, const any *inst) {
   return nullptr;
 }
 
-
 // Fold an assignment-pattern (or concat) VALUE against its declared
 // typespec into a flat binary string, member/element-wise.  Handles nested
 // patterns, `'{default: v}` replication, tagged and positional operands,
@@ -3317,12 +3327,12 @@ static bool foldPatternBits(const any *val, const typespec *ts, ExprEval *ev,
       auto rangeCount = [&](VectorOfrange *rs) -> uint64_t {
         if (!rs || rs->empty()) return 0;
         bool iv = false;
-        int64_t l = ev->get_value(
-            iv, ev->reduceExpr((any *)rs->at(0)->Left_expr(), iv, inst, pexpr,
-                               muteError));
-        int64_t r = ev->get_value(
-            iv, ev->reduceExpr((any *)rs->at(0)->Right_expr(), iv, inst,
-                               pexpr, muteError));
+        int64_t l =
+            ev->get_value(iv, ev->reduceExpr((any *)rs->at(0)->Left_expr(), iv,
+                                             inst, pexpr, muteError));
+        int64_t r =
+            ev->get_value(iv, ev->reduceExpr((any *)rs->at(0)->Right_expr(), iv,
+                                             inst, pexpr, muteError));
         if (iv) return 0;
         return (uint64_t)(l > r ? l - r + 1 : r - l + 1);
       };
@@ -3348,8 +3358,8 @@ static bool foldPatternBits(const any *val, const typespec *ts, ExprEval *ev,
             if (const logic_typespec *elt2 =
                     any_cast<const logic_typespec *>(elemTs)) {
               if (elt2->Elem_typespec() &&
-                  elt2->Elem_typespec()->Actual_typespec() &&
-                  elt2->Ranges() && !elt2->Ranges()->empty()) {
+                  elt2->Elem_typespec()->Actual_typespec() && elt2->Ranges() &&
+                  !elt2->Ranges()->empty()) {
                 elemTs = elt2->Elem_typespec()->Actual_typespec();
                 bool wiv2 = false;
                 uint64_t ew3 =
@@ -3507,7 +3517,7 @@ static bool foldPatternBits(const any *val, const typespec *ts, ExprEval *ev,
   bool liv = false;
   expr *re = ev->reduceExpr((any *)val, liv, inst, pexpr, muteError);
   // A reference whose VALUE is itself a pattern -- a struct-typed formal
-  // bound to a pattern-valued package parameter (`obi_default_cfg(..., 
+  // bound to a pattern-valued package parameter (`obi_default_cfg(...,
   // ObiMinimalOptionalConfig)` with `OptionalCfg: OptionalCfg` in the
   // body): fold that pattern against this member's type instead of
   // refusing the non-constant.
@@ -3572,10 +3582,9 @@ static const typespec *unaliasPacked(const typespec *ts, ExprEval *ev,
                                      bool muteError) {
   const logic_typespec *alt = any_cast<const logic_typespec *>(ts);
   const logic_typespec *inner =
-      alt && alt->Elem_typespec()
-          ? any_cast<const logic_typespec *>(
-                alt->Elem_typespec()->Actual_typespec())
-          : nullptr;
+      alt && alt->Elem_typespec() ? any_cast<const logic_typespec *>(
+                                        alt->Elem_typespec()->Actual_typespec())
+                                  : nullptr;
   // Only a named copy over the typedef's unnamed body: `row_t [0:2]` of a
   // `typedef ut_e [0:2] row_t` (unnamed, element row_t) is a real 2-D type.
   if (!inner || alt->VpiName().empty() || !inner->VpiName().empty() ||
@@ -3601,11 +3610,10 @@ static const typespec *unaliasPacked(const typespec *ts, ExprEval *ev,
 // raw BIN value string; ascending ranges put element `low` at the MSBs.
 // Returns nullptr when the shape does not apply (caller falls back to a
 // plain bit select).
-static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
-                                        ExprEval *ev, Serializer &s,
-                                        bool &invalidValue, const any *inst,
-                                        const any *pexpr, bool muteError,
-                                        const typespec *cts_fallback = nullptr) {
+static constant *reducePackedElemSelect(
+    constant *c, int64_t selectIndex, ExprEval *ev, Serializer &s,
+    bool &invalidValue, const any *inst, const any *pexpr, bool muteError,
+    const typespec *cts_fallback = nullptr) {
   const typespec *cts =
       c->Typespec() ? c->Typespec()->Actual_typespec() : nullptr;
   if (!cts) cts = cts_fallback;
@@ -3616,73 +3624,73 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
   // typespec passed as cts_fallback is the one with the dimensions.  Try the
   // constant's first, then the declared one.
   for (int attempt = 0; attempt < 2 && !ets; attempt++) {
-  if (attempt == 1) {
-    if (!cts_fallback || cts_fallback == cts) break;
-    cts = cts_fallback;
-    rgs = nullptr;
-  }
-  if (cts) {
-    cts = unaliasPacked(cts, ev, inst, pexpr, muteError);
-    if (const packed_array_typespec *pt =
-            any_cast<const packed_array_typespec *>(cts)) {
-      if (pt->Elem_typespec()) ets = pt->Elem_typespec()->Actual_typespec();
-      rgs = pt->Ranges();
-    } else if (const logic_typespec *lt =
-                   any_cast<const logic_typespec *>(cts)) {
-      if (lt->Elem_typespec()) {
-        ets = lt->Elem_typespec()->Actual_typespec();
-        rgs = lt->Ranges();
-      } else if (lt->Ranges() && lt->Ranges()->size() >= 2) {
-        // MULTI-RANGE packed array (`logic [0:4][31:0]` — fpnew_pkg's
-        // fmt_unsigned_t): no Elem_typespec exists; the element type is the
-        // same logic type minus the outermost range.  Without this branch the
-        // select fell through to reduceBitSelect and `FmtPipeRegs[fmt]`
-        // returned BIT fmt of the 160-bit value — fpnew slices got
-        // NumPipeRegs 1,0,0,0,0 from a '{default:1} array, lost their
-        // pipeline registers at elaboration, and CVA6's fpu_wrap/ex_stage
-        // early_valid never asserted.
-        rgs = lt->Ranges();
-        ElaboratorContext elemCtx(&s, false, muteError);
-        logic_typespec *elt = (logic_typespec *)clone_tree(lt, &elemCtx);
-        if (elt->Ranges() && !elt->Ranges()->empty())
-          elt->Ranges()->erase(elt->Ranges()->begin());
-        ets = elt;
-      }
-    } else if (const bit_typespec *bt = any_cast<const bit_typespec *>(cts)) {
-      // The same shapes of a 2-state vector: `bit signed [1:-1][0:3] P`
-      // selected as `P[1]` is a row, not bit 1 of the value (Surelog#4725).
-      if (bt->Bit_typespec()) {
-        ets = bt->Bit_typespec()->Actual_typespec();
-        rgs = bt->Ranges();
-      } else if (bt->Ranges() && bt->Ranges()->size() >= 2) {
-        rgs = bt->Ranges();
-        // Made once per array type: a select in a loop or a function made
-        // one copy per evaluation (131k, +165 MB, for rggen).  The copy is
-        // checked to still be the one of `bt` (same serializer, same
-        // place), not of a type made since at the same address.
-        static thread_local std::map<const bit_typespec *, bit_typespec *>
-            elemOf;
-        bit_typespec *&elt = elemOf[bt];
-        if (elt && (elt->GetSerializer() != &s ||
-                    elt->VpiFile() != bt->VpiFile() ||
-                    elt->VpiLineNo() != bt->VpiLineNo() ||
-                    elt->VpiColumnNo() != bt->VpiColumnNo() ||
-                    elt->Ranges() == nullptr ||
-                    elt->Ranges()->size() + 1 != bt->Ranges()->size()))
-          elt = nullptr;
-        if (elt == nullptr) {
+    if (attempt == 1) {
+      if (!cts_fallback || cts_fallback == cts) break;
+      cts = cts_fallback;
+      rgs = nullptr;
+    }
+    if (cts) {
+      cts = unaliasPacked(cts, ev, inst, pexpr, muteError);
+      if (const packed_array_typespec *pt =
+              any_cast<const packed_array_typespec *>(cts)) {
+        if (pt->Elem_typespec()) ets = pt->Elem_typespec()->Actual_typespec();
+        rgs = pt->Ranges();
+      } else if (const logic_typespec *lt =
+                     any_cast<const logic_typespec *>(cts)) {
+        if (lt->Elem_typespec()) {
+          ets = lt->Elem_typespec()->Actual_typespec();
+          rgs = lt->Ranges();
+        } else if (lt->Ranges() && lt->Ranges()->size() >= 2) {
+          // MULTI-RANGE packed array (`logic [0:4][31:0]` — fpnew_pkg's
+          // fmt_unsigned_t): no Elem_typespec exists; the element type is the
+          // same logic type minus the outermost range.  Without this branch the
+          // select fell through to reduceBitSelect and `FmtPipeRegs[fmt]`
+          // returned BIT fmt of the 160-bit value — fpnew slices got
+          // NumPipeRegs 1,0,0,0,0 from a '{default:1} array, lost their
+          // pipeline registers at elaboration, and CVA6's fpu_wrap/ex_stage
+          // early_valid never asserted.
+          rgs = lt->Ranges();
           ElaboratorContext elemCtx(&s, false, muteError);
-          elt = (bit_typespec *)clone_tree(bt, &elemCtx);
+          logic_typespec *elt = (logic_typespec *)clone_tree(lt, &elemCtx);
           if (elt->Ranges() && !elt->Ranges()->empty())
             elt->Ranges()->erase(elt->Ranges()->begin());
-          // An element of a signed packed array is unsigned (IEEE 1800-2023
-          // 7.4.1).
-          elt->VpiSigned(false);
+          ets = elt;
         }
-        ets = elt;
+      } else if (const bit_typespec *bt = any_cast<const bit_typespec *>(cts)) {
+        // The same shapes of a 2-state vector: `bit signed [1:-1][0:3] P`
+        // selected as `P[1]` is a row, not bit 1 of the value (Surelog#4725).
+        if (bt->Bit_typespec()) {
+          ets = bt->Bit_typespec()->Actual_typespec();
+          rgs = bt->Ranges();
+        } else if (bt->Ranges() && bt->Ranges()->size() >= 2) {
+          rgs = bt->Ranges();
+          // Made once per array type: a select in a loop or a function made
+          // one copy per evaluation (131k, +165 MB, for rggen).  The copy is
+          // checked to still be the one of `bt` (same serializer, same
+          // place), not of a type made since at the same address.
+          static thread_local std::map<const bit_typespec *, bit_typespec *>
+              elemOf;
+          bit_typespec *&elt = elemOf[bt];
+          if (elt &&
+              (elt->GetSerializer() != &s || elt->VpiFile() != bt->VpiFile() ||
+               elt->VpiLineNo() != bt->VpiLineNo() ||
+               elt->VpiColumnNo() != bt->VpiColumnNo() ||
+               elt->Ranges() == nullptr ||
+               elt->Ranges()->size() + 1 != bt->Ranges()->size()))
+            elt = nullptr;
+          if (elt == nullptr) {
+            ElaboratorContext elemCtx(&s, false, muteError);
+            elt = (bit_typespec *)clone_tree(bt, &elemCtx);
+            if (elt->Ranges() && !elt->Ranges()->empty())
+              elt->Ranges()->erase(elt->Ranges()->begin());
+            // An element of a signed packed array is unsigned (IEEE 1800-2023
+            // 7.4.1).
+            elt->VpiSigned(false);
+          }
+          ets = elt;
+        }
       }
     }
-  }
   }
   if (!ets || !rgs || rgs->empty()) return nullptr;
   // The table's folded value is spelled however Surelog folded it -- a
@@ -3703,10 +3711,10 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
     return nullptr;
   }
   bool iv2 = false;
-  int64_t l = ev->get_value(
-      iv2, ev->reduceExpr(rgs->at(0)->Left_expr(), iv2, inst, pexpr, muteError));
-  int64_t r = ev->get_value(
-      iv2, ev->reduceExpr(rgs->at(0)->Right_expr(), iv2, inst, pexpr, muteError));
+  int64_t l = ev->get_value(iv2, ev->reduceExpr(rgs->at(0)->Left_expr(), iv2,
+                                                inst, pexpr, muteError));
+  int64_t r = ev->get_value(iv2, ev->reduceExpr(rgs->at(0)->Right_expr(), iv2,
+                                                inst, pexpr, muteError));
   if (iv2) return nullptr;
   int64_t lo = std::min(l, r);
   uint64_t n = (uint64_t)(std::abs(l - r) + 1);
@@ -3725,8 +3733,7 @@ static constant *reducePackedElemSelect(constant *c, int64_t selectIndex,
         bits = bits.substr(bits.size() - total);
       } else if (bits.size() < total) {
         // A signed value is sign-extended: not known here, left alone.
-        if (c->VpiConstType() == vpiIntConst ||
-            v.rfind("INT:", 0) == 0)
+        if (c->VpiConstType() == vpiIntConst || v.rfind("INT:", 0) == 0)
           return nullptr;
         bits.insert(0, total - bits.size(), '0');
       }
@@ -3775,8 +3782,7 @@ any *ExprEval::decodeHierPath(hier_path *path, bool &invalidValue,
   if (returnType == ReturnType::VALUE && object &&
       any_cast<variables *>(object) != nullptr) {
     if (any *valobj = getValue(baseObject, inst, pexpr, muteError)) {
-      if (valobj->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant)
-        object = valobj;
+      if (valobj->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) object = valobj;
     }
   }
   if (object) {
@@ -3864,12 +3870,12 @@ any *ExprEval::decodeHierPath(hier_path *path, bool &invalidValue,
         trailing_ps = (part_select *)lastElem;
     }
 
-    expr* result = (expr *)hierarchicalSelector(the_path, 0, object, invalidValue, inst,
-                                        pexpr, returnType, muteError);
+    expr *result = (expr *)hierarchicalSelector(
+        the_path, 0, object, invalidValue, inst, pexpr, returnType, muteError);
     if (result == nullptr) {
       invalidValue = true;
-      result = (expr *)hierarchicalSelector(the_path, 0, object, invalidValue, inst,
-                                        pexpr, returnType, muteError);
+      result = (expr *)hierarchicalSelector(the_path, 0, object, invalidValue,
+                                            inst, pexpr, returnType, muteError);
     } else if (result->UhdmType() == uhdmhier_path) {
       invalidValue = true;
     }
@@ -3891,13 +3897,13 @@ any *ExprEval::decodeHierPath(hier_path *path, bool &invalidValue,
       }
       if (!iv) {
         if (msb < lsb) std::swap(msb, lsb);
-        std::string bin = toBinary(cres);          // MSB first
+        std::string bin = toBinary(cres);  // MSB first
         const int64_t w = (int64_t)bin.size();
         // Every index is validated before it reaches substr(): an unevaluated
         // or negative bound must leave the member value alone, never throw.
         if (lsb >= 0 && msb >= lsb && msb < w) {
-          std::string sel = bin.substr((size_t)(w - 1 - msb),
-                                       (size_t)(msb - lsb + 1));
+          std::string sel =
+              bin.substr((size_t)(w - 1 - msb), (size_t)(msb - lsb + 1));
           constant *c = s.MakeConstant();
           c->VpiValue("BIN:" + sel);
           c->VpiDecompile(sel);
@@ -3949,9 +3955,9 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
       if (operation *fop = any_cast<operation *>(object)) {
         if (fop->VpiOpType() == vpiAssignmentPatternOp && fop->Typespec() &&
             fop->Typespec()->Actual_typespec()) {
-          if (constant *fc = foldPatternToConstant(
-                  fop, fop->Typespec()->Actual_typespec(), this, s, inst,
-                  pexpr, muteError))
+          if (constant *fc =
+                  foldPatternToConstant(fop, fop->Typespec()->Actual_typespec(),
+                                        this, s, inst, pexpr, muteError))
             return fc;
         }
       }
@@ -4114,8 +4120,8 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
             return res;
           } else {
             return hierarchicalSelector(select_path, level + 1, res,
-                                        invalidValue, inst, pexpr,
-                                        returnType, muteError);
+                                        invalidValue, inst, pexpr, returnType,
+                                        muteError);
           }
         }
       }
@@ -4131,12 +4137,13 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
               return res;
             } else {
               return hierarchicalSelector(select_path, level + 1, res,
-                                          invalidValue, inst, pexpr,
-                                          returnType, muteError);
+                                          invalidValue, inst, pexpr, returnType,
+                                          muteError);
             }
           }
         } else {
-          res = member->Actual_value() ? member->Actual_value() : member->Default_value();
+          res = member->Actual_value() ? member->Actual_value()
+                                       : member->Default_value();
         }
         if (lastElem) {
           return res;
@@ -4243,13 +4250,14 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
             const std::string_view param_name = param->Lhs()->VpiName();
             if (param_name == elemName) {
               const std::string_view param_value_name = param->Rhs()->VpiName();
-              any *objectrhs = getObject(param_value_name, inst, pexpr, muteError);
+              any *objectrhs =
+                  getObject(param_value_name, inst, pexpr, muteError);
               if (objectrhs == nullptr) {
                 objectrhs = getValue(param_value_name, inst, pexpr, muteError);
               }
-              return hierarchicalSelector(select_path, level + 1, objectrhs ? objectrhs : param->Rhs(),
-                                                invalidValue, inst, pexpr,
-                                                returnType, muteError);
+              return hierarchicalSelector(
+                  select_path, level + 1, objectrhs ? objectrhs : param->Rhs(),
+                  invalidValue, inst, pexpr, returnType, muteError);
             }
           }
         }
@@ -4296,16 +4304,16 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
       }
     }
   } else if (port *tport = any_cast<port *>(object)) {
-    any* low_conn = tport->Low_conn();
+    any *low_conn = tport->Low_conn();
     if (low_conn) {
       if (low_conn->UhdmType() == uhdmref_obj) {
-        ref_obj* ref = (ref_obj*) low_conn;
-        any* actual = ref->Actual_group();
+        ref_obj *ref = (ref_obj *)low_conn;
+        any *actual = ref->Actual_group();
         if (actual) {
           if (actual->UhdmType() == uhdmmodport) {
-            modport* mport = (modport*) actual;
+            modport *mport = (modport *)actual;
             if (mport->Io_decls()) {
-              for (io_decl* decl : *mport->Io_decls()) {
+              for (io_decl *decl : *mport->Io_decls()) {
                 if (elemName == decl->VpiName()) {
                   if (returnType == ReturnType::MEMBER) {
                     return decl;
@@ -4321,7 +4329,7 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
           }
         }
       }
-    }  
+    }
   } else if (constant *cons = any_cast<constant *>(object)) {
     if (ref_typespec *rt = cons->Typespec()) {
       if (const typespec *ts = rt->Actual_typespec()) {
@@ -4362,9 +4370,9 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
                   std::string_view bin =
                       val.substr(strlen("BIN:"), std::string::npos);
                   std::string_view res;
-                  if (bin == "0") 
+                  if (bin == "0")
                     res = bin;
-                  else 
+                  else
                     res = bin.substr(from, width);
                   cons->VpiValue("BIN:" + std::string(res));
                   cons->VpiSize(static_cast<int32_t>(width));
@@ -4447,12 +4455,12 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
             org = lt0->Ranges();
           if (org && !org->empty()) {
             bool giv = false;
-            int64_t gl = get_value(
-                giv, reduceExpr((any *)org->at(0)->Left_expr(), giv, inst,
-                                pexpr, muteError));
-            int64_t gr = get_value(
-                giv, reduceExpr((any *)org->at(0)->Right_expr(), giv, inst,
-                                pexpr, muteError));
+            int64_t gl =
+                get_value(giv, reduceExpr((any *)org->at(0)->Left_expr(), giv,
+                                          inst, pexpr, muteError));
+            int64_t gr =
+                get_value(giv, reduceExpr((any *)org->at(0)->Right_expr(), giv,
+                                          inst, pexpr, muteError));
             uint64_t gn =
                 giv ? 0 : (uint64_t)(gl > gr ? gl - gr + 1 : gr - gl + 1);
             bool wiv = false;
@@ -4512,10 +4520,9 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
           const typespec *tts =
               tp0->Typespec() ? tp0->Typespec()->Actual_typespec() : nullptr;
           if (tts && tts->VpiName() == "default" && selectIndex >= 0) {
-            return hierarchicalSelector(select_path, level + 1,
-                                        tagElem((any *)tp0->Pattern()),
-                                        invalidValue, inst, pexpr, returnType,
-                                        muteError);
+            return hierarchicalSelector(
+                select_path, level + 1, tagElem((any *)tp0->Pattern()),
+                invalidValue, inst, pexpr, returnType, muteError);
           }
         }
         int32_t sInd = 0;
@@ -4600,10 +4607,8 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
               size_t lpos = ln.rfind("::");
               if (lpos != std::string_view::npos) ln.remove_prefix(lpos + 2);
               if (ln == baseName || pa->Lhs()->VpiName() == select_path[0]) {
-                if (const parameter *p =
-                        any_cast<const parameter *>(pa->Lhs()))
-                  if (p->Typespec())
-                    tps = p->Typespec()->Actual_typespec();
+                if (const parameter *p = any_cast<const parameter *>(pa->Lhs()))
+                  if (p->Typespec()) tps = p->Typespec()->Actual_typespec();
                 break;
               }
             }
@@ -4618,8 +4623,7 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
               return rt->Actual_typespec();
             return nullptr;
           } else if (t->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_typespec) {
-            if (const ref_typespec *rt =
-                    ((array_typespec *)t)->Elem_typespec())
+            if (const ref_typespec *rt = ((array_typespec *)t)->Elem_typespec())
               return rt->Actual_typespec();
             return nullptr;
           }
@@ -4650,9 +4654,9 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
         }
         walk_ts = cur;
       }
-      if (constant *ec = reducePackedElemSelect(c, selectIndex, this, s,
-                                                invalidValue, inst, pexpr,
-                                                muteError, walk_ts)) {
+      if (constant *ec =
+              reducePackedElemSelect(c, selectIndex, this, s, invalidValue,
+                                     inst, pexpr, muteError, walk_ts)) {
         if (lastElem) {
           if (returnType == ReturnType::TYPESPEC) {
             if (ref_typespec *rt = ec->Typespec()) return rt->Actual_typespec();
@@ -4744,19 +4748,21 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
             // `tps` is the DECLARED type of the ROOT base (select_path[0]).
             // Walk the already-consumed path elements (select_path[1..level-1])
             // down to the type that directly contains `elemName`, honoring both
-            // struct-member descents (e.g. `CFG.HSK.DLY` where `HSK` is a nested
-            // struct) and array-index tokens `[N]` (e.g. `FP_ENCODINGS[fmt]
-            // .exp_bits`, where the element type must be unwrapped).  Computing
-            // the containing struct lets a POSITIONAL pattern operand be indexed
-            // by member order below.
+            // struct-member descents (e.g. `CFG.HSK.DLY` where `HSK` is a
+            // nested struct) and array-index tokens `[N]` (e.g.
+            // `FP_ENCODINGS[fmt] .exp_bits`, where the element type must be
+            // unwrapped).  Computing the containing struct lets a POSITIONAL
+            // pattern operand be indexed by member order below.
             const typespec *cur = tps;
             auto unwrapArray = [](const typespec *t) -> const typespec * {
-              if (t->UhdmType() == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec) {
+              if (t->UhdmType() ==
+                  UHDM_OBJECT_TYPE::uhdmpacked_array_typespec) {
                 if (const ref_typespec *rt =
                         ((packed_array_typespec *)t)->Elem_typespec())
                   return rt->Actual_typespec();
                 return nullptr;
-              } else if (t->UhdmType() == UHDM_OBJECT_TYPE::uhdmarray_typespec) {
+              } else if (t->UhdmType() ==
+                         UHDM_OBJECT_TYPE::uhdmarray_typespec) {
                 if (const ref_typespec *rt =
                         ((array_typespec *)t)->Elem_typespec())
                   return rt->Actual_typespec();
@@ -4917,9 +4923,9 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
                 }
               }
               if (level < select_path.size()) {
-                ex = hierarchicalSelector(select_path, level + 1, ex,
-                                          invalidValue, inst, pexpr,
-                                          returnType);
+                ex =
+                    hierarchicalSelector(select_path, level + 1, ex,
+                                         invalidValue, inst, pexpr, returnType);
               }
               if (returnType == ReturnType::TYPESPEC) {
                 if (typespec *tp = any_cast<typespec>(ex)) {
@@ -4978,8 +4984,7 @@ any *ExprEval::hierarchicalSelector(std::vector<std::string> &select_path,
               }
             }
             return hierarchicalSelector(select_path, level + 1, (expr *)operand,
-                                        invalidValue, inst, pexpr,
-                                        returnType);
+                                        invalidValue, inst, pexpr, returnType);
           }
         } else if (operandType == UHDM_OBJECT_TYPE::uhdmoperation) {
           // A positional operand that is itself an assignment-pattern (a nested
@@ -5095,7 +5100,6 @@ static bool exprRefsName(const any *e, std::string_view name, int depth = 0) {
   }
 }
 
-
 // Element `index` of dimension `dim` of a packed table held as a CONCAT:
 // the operands are listed MSB-first as written (`{row4, row3, ..., row0}`
 // for a `[4:0]` dimension), or LSB-first when Surelog has already
@@ -5123,33 +5127,45 @@ static int64_t concatElementPosition(const var_select *sel, uint32_t dim,
   if (ts) {
     switch (ts->UhdmType()) {
       case UHDM_OBJECT_TYPE::uhdmlogic_typespec:
-        ranges = ((const logic_typespec *)ts)->Ranges(); break;
+        ranges = ((const logic_typespec *)ts)->Ranges();
+        break;
       case UHDM_OBJECT_TYPE::uhdmbit_typespec:
-        ranges = ((const bit_typespec *)ts)->Ranges(); break;
+        ranges = ((const bit_typespec *)ts)->Ranges();
+        break;
       case UHDM_OBJECT_TYPE::uhdmint_typespec:
-        ranges = ((const int_typespec *)ts)->Ranges(); break;
+        ranges = ((const int_typespec *)ts)->Ranges();
+        break;
       case UHDM_OBJECT_TYPE::uhdmpacked_array_typespec:
-        ranges = ((const packed_array_typespec *)ts)->Ranges(); break;
+        ranges = ((const packed_array_typespec *)ts)->Ranges();
+        break;
       case UHDM_OBJECT_TYPE::uhdmarray_typespec:
-        ranges = ((const array_typespec *)ts)->Ranges(); break;
-      default: break;
+        ranges = ((const array_typespec *)ts)->Ranges();
+        break;
+      default:
+        break;
     }
   }
   if (ranges && dim < ranges->size()) {
     range *r = ranges->at(dim);
     bool iv = false;
-    int64_t l = (int64_t)ev->get_value(iv, ev->reduceExpr(r->Left_expr(), iv, inst, pexpr, muteError));
+    int64_t l = (int64_t)ev->get_value(
+        iv, ev->reduceExpr(r->Left_expr(), iv, inst, pexpr, muteError));
     bool iv1 = iv;  // each operand's own validity
-    int64_t rr = (int64_t)ev->get_value(iv1, ev->reduceExpr(r->Right_expr(), iv1, inst, pexpr, muteError));
+    int64_t rr = (int64_t)ev->get_value(
+        iv1, ev->reduceExpr(r->Right_expr(), iv1, inst, pexpr, muteError));
     iv = iv || iv1;
-    if (!iv) { left = l; right = rr; have = true; }
+    if (!iv) {
+      left = l;
+      right = rr;
+      have = true;
+    }
   }
   int64_t pos;
   if (have && (std::abs(left - right) + 1) == n) {
     // position in the MSB-first (as-written) order
     pos = (left >= right) ? (left - (int64_t)index) : ((int64_t)index - left);
   } else {
-    pos = n - 1 - (int64_t)index;   // assume a descending [N-1:0] dimension
+    pos = n - 1 - (int64_t)index;  // assume a descending [N-1:0] dimension
   }
   if (op->VpiReordered()) pos = n - 1 - pos;
   if (pos < 0 || pos >= n) return -1;
@@ -5175,8 +5191,10 @@ static bool wildcardBinaryImage(const constant *c, std::string &out) {
   }
   if (bits.find_first_of("xXzZ?") == std::string::npos) return false;
   for (char &ch : bits) {
-    if (ch == 'X') ch = 'x';
-    else if (ch == 'Z') ch = 'z';
+    if (ch == 'X')
+      ch = 'x';
+    else if (ch == 'Z')
+      ch = 'z';
   }
   int32_t size = c->VpiSize();
   if (size > 0) {
@@ -5203,7 +5221,7 @@ static bool wildcardBinaryImage(const constant *c, std::string &out) {
 static size_t reduceStackBudget() {
   size_t budget = size_t{4} << 20;
 #if !defined(_WIN32)
-  struct rlimit rl {};
+  struct rlimit rl{};
   if (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY)
     budget = std::min(budget, static_cast<size_t>(rl.rlim_cur) / 2);
 #endif
@@ -5265,8 +5283,7 @@ static bool packedMultiDim(const typespec *ts) {
   if (ts == nullptr) return false;
   if (any_cast<const packed_array_typespec *>(ts)) return true;
   if (const logic_typespec *lt = any_cast<const logic_typespec *>(ts))
-    return lt->Elem_typespec() ||
-           (lt->Ranges() && lt->Ranges()->size() >= 2);
+    return lt->Elem_typespec() || (lt->Ranges() && lt->Ranges()->size() >= 2);
   if (const bit_typespec *bt = any_cast<const bit_typespec *>(ts))
     return bt->Bit_typespec() || (bt->Ranges() && bt->Ranges()->size() >= 2);
   return false;
@@ -5368,8 +5385,8 @@ static bool charArrayTypespec(const typespec *ts) {
 // folded to false).  Null when the element cannot be told.
 static constant *stringElement(ExprEval &eval, Serializer &s,
                                const constant *str, const typespec *ts,
-                               int64_t index, const any *inst,
-                               const any *pexpr, bool muteError) {
+                               int64_t index, const any *inst, const any *pexpr,
+                               bool muteError) {
   if (str == nullptr || str->VpiConstType() != vpiStringConst) return nullptr;
   std::string_view v = str->VpiValue();
   if (v.find("STRING:") != 0) return nullptr;
@@ -5377,8 +5394,7 @@ static constant *stringElement(ExprEval &eval, Serializer &s,
   // A constrained VHDL STRING (`string(1 to 3)`): of CHARACTERs.
   const string_typespec *st = any_cast<const string_typespec *>(ts);
   const array_typespec *at = any_cast<const array_typespec *>(ts);
-  const VectorOfrange *rgs =
-      st ? st->Ranges() : (at ? at->Ranges() : nullptr);
+  const VectorOfrange *rgs = st ? st->Ranges() : (at ? at->Ranges() : nullptr);
   if (rgs == nullptr || rgs->size() != 1) return nullptr;
   int64_t left = 0, right = 0;
   if (!rangeBounds(eval, rgs->at(0), inst, pexpr, muteError, left, right))
@@ -5436,7 +5452,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     int64_t width = -1;  // -1: unknown (no declared range)
     int64_t lsbOf(int64_t i) const { return ascending ? right - i : i - right; }
   };
-  auto declaredRange = [&](std::string_view name, const any *from) -> DeclRange {
+  auto declaredRange = [&](std::string_view name,
+                           const any *from) -> DeclRange {
     DeclRange dr;
     if (name.empty()) return dr;
     // A FUNCTION LOCAL (or formal) is declared on the enclosing task_func,
@@ -5454,14 +5471,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       if (tf->Variables()) {
         for (variables *v : *tf->Variables()) {
           if (v->VpiName() != name) continue;
-          if (const ref_typespec *rt = v->Typespec()) tsobj = (any *)rt->Actual_typespec();
+          if (const ref_typespec *rt = v->Typespec())
+            tsobj = (any *)rt->Actual_typespec();
           break;
         }
       }
       if (!tsobj && tf->Io_decls()) {
         for (io_decl *io : *tf->Io_decls()) {
           if (io->VpiName() != name) continue;
-          if (const ref_typespec *rt = io->Typespec()) tsobj = (any *)rt->Actual_typespec();
+          if (const ref_typespec *rt = io->Typespec())
+            tsobj = (any *)rt->Actual_typespec();
           break;
         }
       }
@@ -5485,26 +5504,25 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       // A one-dimensional array of single bits (VHDL `type t is array
       // (integer range <>) of bit`, constrained `t(-2 to 1)`): its value is
       // a vector, one bit per element.
-      const typespec *ets =
-          at->Elem_typespec() ? at->Elem_typespec()->Actual_typespec()
-                              : nullptr;
+      const typespec *ets = at->Elem_typespec()
+                                ? at->Elem_typespec()->Actual_typespec()
+                                : nullptr;
       const bool scalarBit =
-          ets &&
-          ((any_cast<const bit_typespec *>(ets) &&
-            (((const bit_typespec *)ets)->Ranges() == nullptr ||
-             ((const bit_typespec *)ets)->Ranges()->empty())) ||
-           (any_cast<const logic_typespec *>(ets) &&
-            (((const logic_typespec *)ets)->Ranges() == nullptr ||
-             ((const logic_typespec *)ets)->Ranges()->empty())));
+          ets && ((any_cast<const bit_typespec *>(ets) &&
+                   (((const bit_typespec *)ets)->Ranges() == nullptr ||
+                    ((const bit_typespec *)ets)->Ranges()->empty())) ||
+                  (any_cast<const logic_typespec *>(ets) &&
+                   (((const logic_typespec *)ets)->Ranges() == nullptr ||
+                    ((const logic_typespec *)ets)->Ranges()->empty())));
       if (scalarBit) rs = at->Ranges();
     }
     if (!rs || rs->size() != 1) return dr;
     bool iv = false;
-    int64_t l = get_value(iv, reduceExpr((any *)rs->at(0)->Left_expr(), iv,
-                                         inst, pexpr, true));
+    int64_t l = get_value(
+        iv, reduceExpr((any *)rs->at(0)->Left_expr(), iv, inst, pexpr, true));
     bool iv1 = iv;  // each operand's own validity
     int64_t r = get_value(iv1, reduceExpr((any *)rs->at(0)->Right_expr(), iv1,
-                                         inst, pexpr, true));
+                                          inst, pexpr, true));
     iv = iv || iv1;
     if (iv) return dr;
     dr.right = r;
@@ -5570,8 +5588,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (inVhdlUnit(op, inst)) {
                 if (invalidValue) break;
                 bool amtInvalid = false;
-                expr *amt = reduceExpr(operands[1], amtInvalid, inst, pexpr,
-                                       muteError);
+                expr *amt =
+                    reduceExpr(operands[1], amtInvalid, inst, pexpr, muteError);
                 const int64_t n = get_value(amtInvalid, amt);
                 if (amtInvalid) break;
                 result = vhdlLogicalShift(s, *this, op->VpiOpType(), arg0, n);
@@ -5581,8 +5599,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // giving up (the shift amount itself is always small).
               if (!invalidValue) {
                 bool amtInvalid = false;
-                expr *arg1w = reduceExpr(operands[1], amtInvalid, inst, pexpr,
-                                         muteError);
+                expr *arg1w =
+                    reduceExpr(operands[1], amtInvalid, inst, pexpr, muteError);
                 const uint64_t amt = get_uvalue(amtInvalid, arg1w);
                 if (!amtInvalid) {
                   if (constant *wc =
@@ -5684,8 +5702,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               if (op->VpiOpType() == vpiLShiftOp && inVhdlUnit(op, inst)) {
                 if (invalidValue) break;
                 bool amtInvalid = false;
-                expr *amt = reduceExpr(operands[1], amtInvalid, inst, pexpr,
-                                       muteError);
+                expr *amt =
+                    reduceExpr(operands[1], amtInvalid, inst, pexpr, muteError);
                 const int64_t n = get_value(amtInvalid, amt);
                 if (amtInvalid) break;
                 result = vhdlLogicalShift(s, *this, op->VpiOpType(), arg0, n);
@@ -5748,14 +5766,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueD = false;
               if (unsignedOperation) {
                 uint64_t val0 = get_uvalue(invalidValueI, expr0);
-                bool invalidValueI1 = invalidValueI;  // each operand's own validity
+                bool invalidValueI1 =
+                    invalidValueI;  // each operand's own validity
                 uint64_t val1 = get_uvalue(invalidValueI1, expr1);
                 invalidValueI = invalidValueI || invalidValueI1;
                 if ((invalidValue == false) && (invalidValueI == false) &&
                     sizedUnsignedFoldOverflows(
                         expr0, expr1, (long double)val0 + (long double)val1)) {
                   // context-dependent: keep the operation (see the helper)
-                } else if ((invalidValue == false) && (invalidValueI == false)) {
+                } else if ((invalidValue == false) &&
+                           (invalidValueI == false)) {
                   uint64_t val = val0 + val1;
                   constant *c = s.MakeConstant();
                   c->VpiValue("UINT:" + std::to_string(val));
@@ -5768,7 +5788,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 }
               } else {
                 int64_t val0 = get_value(invalidValueI, expr0);
-                bool invalidValueI1 = invalidValueI;  // each operand's own validity
+                bool invalidValueI1 =
+                    invalidValueI;  // each operand's own validity
                 int64_t val1 = get_value(invalidValueI1, expr1);
                 invalidValueI = invalidValueI || invalidValueI1;
                 if ((invalidValue == false) && (invalidValueI == false)) {
@@ -5784,7 +5805,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 } else {
                   invalidValueD = false;
                   long double val0 = get_double(invalidValueD, expr0);
-                  bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                  bool invalidValueD1 =
+                      invalidValueD;  // each operand's own validity
                   long double val1 = get_double(invalidValueD1, expr1);
                   invalidValueD = invalidValueD || invalidValueD1;
                   if ((invalidValue == false) && (invalidValueD == false)) {
@@ -5811,10 +5833,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // CALIPTRA_SLAVE_ADDR_WIDTH macro) came back invalid, the
               // parameter fell back to the module DEFAULT, and every width and
               // generate condition derived from it was wrong.
-              expr *wr0 = reduceExpr(operands[0], invalidValue, inst, pexpr,
-                                     muteError);
-              expr *wr1 = reduceExpr(operands[1], invalidValue, inst, pexpr,
-                                     muteError);
+              expr *wr0 =
+                  reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
+              expr *wr1 =
+                  reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
               if (invalidValue) break;
               if (constant *wc = wideBitop(s, *this, vpiBitOrOp, wr0, wr1)) {
                 result = wc;
@@ -5840,10 +5862,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // CALIPTRA_SLAVE_ADDR_WIDTH macro) came back invalid, the
               // parameter fell back to the module DEFAULT, and every width and
               // generate condition derived from it was wrong.
-              expr *wr0 = reduceExpr(operands[0], invalidValue, inst, pexpr,
-                                     muteError);
-              expr *wr1 = reduceExpr(operands[1], invalidValue, inst, pexpr,
-                                     muteError);
+              expr *wr0 =
+                  reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
+              expr *wr1 =
+                  reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
               if (invalidValue) break;
               if (constant *wc = wideBitop(s, *this, vpiBitAndOp, wr0, wr1)) {
                 result = wc;
@@ -5872,10 +5894,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // CALIPTRA_SLAVE_ADDR_WIDTH macro) came back invalid, the
               // parameter fell back to the module DEFAULT, and every width and
               // generate condition derived from it was wrong.
-              expr *wr0 = reduceExpr(operands[0], invalidValue, inst, pexpr,
-                                     muteError);
-              expr *wr1 = reduceExpr(operands[1], invalidValue, inst, pexpr,
-                                     muteError);
+              expr *wr0 =
+                  reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
+              expr *wr1 =
+                  reduceExpr(operands[1], invalidValue, inst, pexpr, muteError);
               if (invalidValue) break;
               if (constant *wc = wideBitop(s, *this, vpiBitXorOp, wr0, wr1)) {
                 result = wc;
@@ -5987,7 +6009,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              bool invalidValueI1 =
+                  invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
               if ((invalidValue == false) && (invalidValueI == false) &&
@@ -6005,7 +6028,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                bool invalidValueD1 =
+                    invalidValueD;  // each operand's own validity
                 long double val1 = get_double(invalidValueD1, expr1);
                 invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
@@ -6036,7 +6060,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              bool invalidValueI1 =
+                  invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
               if ((invalidValue == false) && (invalidValueI == false) &&
@@ -6054,7 +6079,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                bool invalidValueD1 =
+                    invalidValueD;  // each operand's own validity
                 long double val1 = get_double(invalidValueD1, expr1);
                 invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
@@ -6279,7 +6305,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              bool invalidValueI1 =
+                  invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
               int64_t val = 0;
@@ -6294,7 +6321,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                bool invalidValueD1 =
+                    invalidValueD;  // each operand's own validity
                 long double val1 = get_double(invalidValueD1, expr1);
                 invalidValueD = invalidValueD || invalidValueD1;
                 if (val1 && (invalidValue == false) &&
@@ -6339,7 +6367,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t val0 = get_value(invalidValueI, expr0);
-              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              bool invalidValueI1 =
+                  invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
               int64_t val = 0;
@@ -6354,7 +6383,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double val0 = get_double(invalidValueD, expr0);
-                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                bool invalidValueD1 =
+                    invalidValueD;  // each operand's own validity
                 long double val1 = get_double(invalidValueD1, expr1);
                 invalidValueD = invalidValueD || invalidValueD1;
                 if ((invalidValue == false) && (invalidValueD == false)) {
@@ -6387,7 +6417,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               bool invalidValueI = false;
               bool invalidValueD = false;
               int64_t divisor = get_value(invalidValueI, div_expr);
-              bool invalidValueI1 = invalidValueI;  // each operand's own validity
+              bool invalidValueI1 =
+                  invalidValueI;  // each operand's own validity
               int64_t num = get_value(invalidValueI1, num_expr);
               invalidValueI = invalidValueI || invalidValueI1;
               if (divisor && (invalidValue == false) &&
@@ -6403,7 +6434,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               } else {
                 invalidValueD = false;
                 long double divisor = get_double(invalidValueD, div_expr);
-                bool invalidValueD1 = invalidValueD;  // each operand's own validity
+                bool invalidValueD1 =
+                    invalidValueD;  // each operand's own validity
                 long double num = get_double(invalidValueD1, num_expr);
                 invalidValueD = invalidValueD || invalidValueD1;
                 if (divisor && (invalidValue == false) &&
@@ -6609,11 +6641,12 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             // e0}`) whose operands are unfolded arithmetic (`{Width{1'b1}} -
             // ResetValue`) reduces each element to a DEFAULT-width 64-bit int.
             // The vpiIntConst / vpiUIntConst cases below then hit the
-            // `size == 64` guard and abort the whole fold (c1 = nullptr), so the
-            // concat is never folded and the parameter value is wrong (OpenTitan
-            // prim_count's ResetValues).  Derive the true per-operand element
-            // width from the concat's OWN typespec (total width / operand count)
-            // so those 64-bit operands are truncated to W bits instead.
+            // `size == 64` guard and abort the whole fold (c1 = nullptr), so
+            // the concat is never folded and the parameter value is wrong
+            // (OpenTitan prim_count's ResetValues).  Derive the true
+            // per-operand element width from the concat's OWN typespec (total
+            // width / operand count) so those 64-bit operands are truncated to
+            // W bits instead.
             int64_t concatElemW = 0;
             if (const ref_typespec *ort = op->Typespec()) {
               if (const typespec *ots = ort->Actual_typespec()) {
@@ -6663,9 +6696,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                       // zero-extended it matched only the low 64 KiB
                       // (black-parrot bp_sacc_vdp's register decode).
                       char pad = '0';
-                      if (!sv.empty() && (sv[0] == 'x' || sv[0] == 'X' ||
-                                          sv[0] == 'z' || sv[0] == 'Z' ||
-                                          sv[0] == '?'))
+                      if (!sv.empty() &&
+                          (sv[0] == 'x' || sv[0] == 'X' || sv[0] == 'z' ||
+                           sv[0] == 'Z' || sv[0] == '?'))
                         pad = sv[0];
                       value.append(size - sv.size(), pad);
                     }
@@ -6696,8 +6729,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                     std::string value;
                     if (size > (int32_t)tmp.size()) {
                       char pad = '0';
-                      if (!tmp.empty() && (tmp[0] == 'x' || tmp[0] == 'z' ||
-                                           tmp[0] == '?'))
+                      if (!tmp.empty() &&
+                          (tmp[0] == 'x' || tmp[0] == 'z' || tmp[0] == '?'))
                         pad = tmp[0];
                       value.append(size - tmp.size(), pad);
                     } else if (size < (int32_t)tmp.size()) {
@@ -6951,7 +6984,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             // reduceExpr() would hand back a number with those digits as 0.
             // Keep its binary image for the size-cast branch below.
             std::string castWildcardImg;
-            wildcardBinaryImage(any_cast<const constant *>(operands[0]), castWildcardImg);
+            wildcardBinaryImage(any_cast<const constant *>(operands[0]),
+                                castWildcardImg);
             expr *oper =
                 reduceExpr(operands[0], invalidValue, inst, pexpr, muteError);
             // A size/type cast of a STRUCT assignment pattern — directly or
@@ -6969,10 +7003,12 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 const typespec *pts = nullptr;
                 if (pop->Typespec()) pts = pop->Typespec()->Actual_typespec();
                 if (pts == nullptr) {
-                  if (const ref_obj *ro = any_cast<const ref_obj *>(operands[0])) {
+                  if (const ref_obj *ro =
+                          any_cast<const ref_obj *>(operands[0])) {
                     if (const parameter *pp =
                             any_cast<const parameter *>(ro->Actual_group())) {
-                      if (pp->Typespec()) pts = pp->Typespec()->Actual_typespec();
+                      if (pp->Typespec())
+                        pts = pp->Typespec()->Actual_typespec();
                     }
                   }
                 }
@@ -6988,7 +7024,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             uint64_t val0 = get_value(invalidValue, oper);
             if (invalidValue) {
               if (castWildcardImg.empty()) break;
-              invalidValue = false;   // the wildcard image is folded below
+              invalidValue = false;  // the wildcard image is folded below
             }
             const typespec *tps = nullptr;
             if (const ref_typespec *rt = op->Typespec()) {
@@ -7018,7 +7054,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   if (const scope *sc = any_cast<const scope *>(scopeInst)) {
                     if (sc->Parameters()) {
                       for (any *p : *sc->Parameters()) {
-                        if (p->UhdmType() != UHDM_OBJECT_TYPE::uhdmtype_parameter)
+                        if (p->UhdmType() !=
+                            UHDM_OBJECT_TYPE::uhdmtype_parameter)
                           continue;
                         if (p->VpiName() != tpname) continue;
                         if (const ref_typespec *brt =
@@ -7123,8 +7160,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 if (const expr *we = itps->Expr()) {
                   bool wiv = false;
                   uint64_t w = get_value(
-                      wiv,
-                      reduceExpr((any *)we, wiv, inst, pexpr, muteError));
+                      wiv, reduceExpr((any *)we, wiv, inst, pexpr, muteError));
                   if (!wiv && w > 0) cast_to = w;
                 }
               } else if (val.find("UINT:") == 0) {
@@ -7153,29 +7189,34 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   if (const typespec *ots = ort->Actual_typespec()) {
                     UHDM_OBJECT_TYPE ott = ots->UhdmType();
                     if (ott == UHDM_OBJECT_TYPE::uhdmlogic_typespec)
-                      oper_signed = ((const logic_typespec*)ots)->VpiSigned();
+                      oper_signed = ((const logic_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdmbit_typespec)
-                      oper_signed = ((const bit_typespec*)ots)->VpiSigned();
+                      oper_signed = ((const bit_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdmint_typespec)
-                      oper_signed = ((const int_typespec*)ots)->VpiSigned();
+                      oper_signed = ((const int_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdminteger_typespec)
-                      oper_signed = ((const integer_typespec*)ots)->VpiSigned();
+                      oper_signed =
+                          ((const integer_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdmbyte_typespec)
-                      oper_signed = ((const byte_typespec*)ots)->VpiSigned();
+                      oper_signed = ((const byte_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdmshort_int_typespec)
-                      oper_signed = ((const short_int_typespec*)ots)->VpiSigned();
+                      oper_signed =
+                          ((const short_int_typespec *)ots)->VpiSigned();
                     else if (ott == UHDM_OBJECT_TYPE::uhdmlong_int_typespec)
-                      oper_signed = ((const long_int_typespec*)ots)->VpiSigned();
+                      oper_signed =
+                          ((const long_int_typespec *)ots)->VpiSigned();
                   }
                 }
               }
               constant *c = s.MakeConstant();
               // `1ULL << 64` is undefined (x86 yields 1, so the mask became
               // 0): a 64-bit-or-wider size cast `64'(X)` folded to ZERO
-              // (OpenTitan hmac_core: `localparam bit [63:0] BlockSizeSHA256in64
-              // = 64'(BlockSizeSHA256)` and every constant derived from it).
-              uint64_t mask = (cast_to >= 64) ? ~0ULL
-                                              : ((uint64_t)(1ULL << cast_to)) - 1ULL;
+              // (OpenTitan hmac_core: `localparam bit [63:0]
+              // BlockSizeSHA256in64 = 64'(BlockSizeSHA256)` and every constant
+              // derived from it).
+              uint64_t mask = (cast_to >= 64)
+                                  ? ~0ULL
+                                  : ((uint64_t)(1ULL << cast_to)) - 1ULL;
               // A wildcard operand (`(dev_addr_width_gp)'('h0_8???)`, an
               // address MATCH pattern) has no numeric value: the fold below
               // produced UINT:8 and black-parrot's ucode-match register took
@@ -7184,7 +7225,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               {
                 std::string wimg = castWildcardImg;
                 if (!wimg.empty() ||
-                    wildcardBinaryImage(any_cast<const constant *>(oper), wimg)) {
+                    wildcardBinaryImage(any_cast<const constant *>(oper),
+                                        wimg)) {
                   if ((int64_t)wimg.size() < (int64_t)cast_to) {
                     char pad = '0';
                     char msb = wimg.empty() ? '0' : wimg[0];
@@ -7283,7 +7325,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 if (oc->VpiValue().rfind("INT:-", 0) == 0) break;
                 if (const ref_typespec *ort = oc->Typespec())
                   if (const logic_typespec *olt =
-                          any_cast<const logic_typespec *>(ort->Actual_typespec()))
+                          any_cast<const logic_typespec *>(
+                              ort->Actual_typespec()))
                     if (olt->VpiSigned()) break;
               }
               if (cast_to > 64 || (oc && oc->VpiSize() > 64)) {
@@ -7301,8 +7344,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 c->VpiConstType(vpiBinaryConst);
                 result = c;
               } else {
-                uint64_t mask = (cast_to >= 64) ? ~0ULL
-                                                : ((uint64_t)(1ULL << cast_to)) - 1ULL;
+                uint64_t mask = (cast_to >= 64)
+                                    ? ~0ULL
+                                    : ((uint64_t)(1ULL << cast_to)) - 1ULL;
                 constant *c = s.MakeConstant();
                 c->VpiValue("UINT:" + std::to_string(val0 & mask));
                 c->VpiSize(static_cast<int32_t>(cast_to));
@@ -7361,7 +7405,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       // last) of the first call argument.  `strip_outer` counts
       // bit_select / var_select indices we still need to strip from
       // the front of the dim list.
-      struct DimEntry { int64_t left, right; expr *lexpr, *rexpr; };
+      struct DimEntry {
+        int64_t left, right;
+        expr *lexpr, *rexpr;
+      };
       std::vector<DimEntry> alldims;
       int strip_outer = 0;
       bool dim_ok = true;
@@ -7382,7 +7429,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
         if (tt == uhdmlogic_typespec) {
           auto *t = (logic_typespec *)ts;
           rs = t->Ranges();
-          if (t->Elem_typespec()) elem_ts = t->Elem_typespec()->Actual_typespec();
+          if (t->Elem_typespec())
+            elem_ts = t->Elem_typespec()->Actual_typespec();
         } else if (tt == uhdmbit_typespec) {
           rs = ((bit_typespec *)ts)->Ranges();
         } else if (tt == uhdmint_typespec) {
@@ -7390,11 +7438,13 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
         } else if (tt == uhdmpacked_array_typespec) {
           auto *t = (packed_array_typespec *)ts;
           rs = t->Ranges();
-          if (t->Elem_typespec()) elem_ts = t->Elem_typespec()->Actual_typespec();
+          if (t->Elem_typespec())
+            elem_ts = t->Elem_typespec()->Actual_typespec();
         } else if (tt == uhdmarray_typespec) {
           auto *t = (array_typespec *)ts;
           rs = t->Ranges();
-          if (t->Elem_typespec()) elem_ts = t->Elem_typespec()->Actual_typespec();
+          if (t->Elem_typespec())
+            elem_ts = t->Elem_typespec()->Actual_typespec();
         }
         if (rs) {
           for (range *r : *rs) {
@@ -7403,7 +7453,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             expr *re = reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError);
             int64_t lv = getValue(le);
             int64_t rv = getValue(re);
-            if (inv) { dim_ok = false; return; }
+            if (inv) {
+              dim_ok = false;
+              return;
+            }
             alldims.push_back({lv, rv, le, re});
           }
         }
@@ -7411,18 +7464,26 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       };
 
       walk_obj = [&](const any *obj) {
-        if (!obj) { dim_ok = false; return; }
+        if (!obj) {
+          dim_ok = false;
+          return;
+        }
         UHDM_OBJECT_TYPE ot = obj->UhdmType();
         if (ot == uhdmarray_net) {
           auto *an = (array_net *)obj;
           if (an->Ranges()) {
             for (range *r : *an->Ranges()) {
               bool inv = false;
-              expr *le = reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError);
-              expr *re = reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError);
+              expr *le =
+                  reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError);
+              expr *re =
+                  reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError);
               int64_t lv = getValue(le);
               int64_t rv = getValue(re);
-              if (inv) { dim_ok = false; return; }
+              if (inv) {
+                dim_ok = false;
+                return;
+              }
               alldims.push_back({lv, rv, le, re});
             }
           }
@@ -7438,11 +7499,16 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           if (var->Ranges()) {
             for (range *r : *var->Ranges()) {
               bool inv = false;
-              expr *le = reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError);
-              expr *re = reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError);
+              expr *le =
+                  reduceExpr(r->Left_expr(), inv, inst, pexpr, muteError);
+              expr *re =
+                  reduceExpr(r->Right_expr(), inv, inst, pexpr, muteError);
               int64_t lv = getValue(le);
               int64_t rv = getValue(re);
-              if (inv) { dim_ok = false; return; }
+              if (inv) {
+                dim_ok = false;
+                return;
+              }
               alldims.push_back({lv, rv, le, re});
             }
           }
@@ -7493,8 +7559,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       int64_t dim_index = 1;
       if (dim_ok && scall->Tf_call_args()->size() >= 2) {
         bool inv = false;
-        dim_index = getValue(
-            reduceExpr(scall->Tf_call_args()->at(1), inv, inst, pexpr, muteError));
+        dim_index = getValue(reduceExpr(scall->Tf_call_args()->at(1), inv, inst,
+                                        pexpr, muteError));
         if (inv) dim_ok = false;
       }
 
@@ -7526,10 +7592,14 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           // object counts alone.  Only `$size` has no node to hand back.
           if (name != "$size") {
             expr *node = nullptr;
-            if (name == "$left") node = d.lexpr;
-            else if (name == "$right") node = d.rexpr;
-            else if (name == "$high") node = (d.left > d.right) ? d.lexpr : d.rexpr;
-            else node = (d.left > d.right) ? d.rexpr : d.lexpr;  // $low
+            if (name == "$left")
+              node = d.lexpr;
+            else if (name == "$right")
+              node = d.rexpr;
+            else if (name == "$high")
+              node = (d.left > d.right) ? d.lexpr : d.rexpr;
+            else
+              node = (d.left > d.right) ? d.rexpr : d.lexpr;  // $low
             if (node && node->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant)
               return node;
           }
@@ -7739,7 +7809,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             size_t first_one = bits.find('1');
             if ((first_one != std::string::npos) &&
                 (bits.find_first_not_of("01") == std::string::npos)) {
-              const size_t msb = bits.size() - first_one;   // value < 2^msb
+              const size_t msb = bits.size() - first_one;  // value < 2^msb
               const bool exact_pow2 =
                   (bits.find('1', first_one + 1) == std::string::npos);
               constant *c = s.MakeConstant();
@@ -7931,7 +8001,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       if (!invalidValue && actual_func && actual_func->Io_decls() &&
           tmp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
         for (auto io : *actual_func->Io_decls())
-          if (exprRefsName(tmp, io->VpiName())) { leaks_formal = true; break; }
+          if (exprRefsName(tmp, io->VpiName())) {
+            leaks_formal = true;
+            break;
+          }
       // A VHDL call is replaced only by its value, a constant.  What the
       // body reduces to otherwise is not the call's value: the evaluator
       // does not model every statement of a VHDL body, and `rs(s, l, r)`,
@@ -7941,8 +8014,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       const bool vhdlNonConstant =
           tmp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant &&
           inVhdlUnit(actual_func, inst);
-      if (!invalidValue && !leaks_formal && !vhdlNonConstant) result = tmp;
-      else if (leaks_formal) invalidValue = true;
+      if (!invalidValue && !leaks_formal && !vhdlNonConstant)
+        result = tmp;
+      else if (leaks_formal)
+        invalidValue = true;
     }
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmref_obj) {
     ref_obj *ref = (ref_obj *)result;
@@ -8036,7 +8111,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
         }
       }
     }
-    return (expr *)decodeHierPath(path, invalidValue, inst, pexpr, ReturnType::VALUE);
+    return (expr *)decodeHierPath(path, invalidValue, inst, pexpr,
+                                  ReturnType::VALUE);
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmstruct_var) {
     // A struct value computed by a constant function keeps its member values
     // as typespec_member Actual_value annotations (evalStmt's hier_path LHS
@@ -8065,8 +8141,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           tmpInvalid = false;
           mw = 0;
           if (ets->Base_typespec() && ets->Base_typespec()->Actual_typespec())
-            mw = size(ets->Base_typespec()->Actual_typespec(), tmpInvalid,
-                      inst, pexpr, true, muteError);
+            mw = size(ets->Base_typespec()->Actual_typespec(), tmpInvalid, inst,
+                      pexpr, true, muteError);
           if (tmpInvalid || mw == 0) {
             tmpInvalid = false;
             mw = 32;
@@ -8096,11 +8172,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           bits += sub;
         } else {
           bool iv = false;
-          expr *rme =
-              reduceExpr((any *)mv, iv, inst, pexpr, muteError);
+          expr *rme = reduceExpr((any *)mv, iv, inst, pexpr, muteError);
           std::string b;
-          if (!iv && rme &&
-              rme->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
+          if (!iv && rme && rme->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
             // Convert through the binary string, not a 64-bit integer —
             // config structs carry members far wider than 64 bits (CVA6's
             // region address/length arrays).
@@ -8121,25 +8195,24 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               // assignment widening zero-extends — the generic left-pad
               // below applies it.
               bool eiv = false;
-              expr *re = reduceExpr((*op->Operands())[0], eiv, inst, pexpr,
-                                    muteError);
+              expr *re =
+                  reduceExpr((*op->Operands())[0], eiv, inst, pexpr, muteError);
               if (eiv || !re ||
                   re->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant) {
                 return false;
               }
               b = toBinary((constant *)re);
             } else if (op && op->Operands() && op->Operands()->size() == 2 &&
-                (optype == vpiMultiAssignmentPatternOp ||
-                 optype == vpiMultiConcatOp)) {
+                       (optype == vpiMultiAssignmentPatternOp ||
+                        optype == vpiMultiConcatOp)) {
               // Replication (`'{N{value}}` / `{N{value}}`): repeat the
               // element's bits N times.
               bool civ = false;
-              int64_t cnt = get_value(
-                  civ, reduceExpr((*op->Operands())[0], civ, inst, pexpr,
-                                  muteError));
+              int64_t cnt = get_value(civ, reduceExpr((*op->Operands())[0], civ,
+                                                      inst, pexpr, muteError));
               bool eiv = false;
-              expr *re = reduceExpr((*op->Operands())[1], eiv, inst, pexpr,
-                                    muteError);
+              expr *re =
+                  reduceExpr((*op->Operands())[1], eiv, inst, pexpr, muteError);
               if (civ || eiv || cnt <= 0 || !re ||
                   re->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant ||
                   (mw % (uint64_t)cnt) != 0) {
@@ -8153,7 +8226,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 while (eb.size() < ew) eb.insert(eb.begin(), '0');
               for (int64_t r = 0; r < cnt; r++) b += eb;
             } else if (op && op->Operands() && !op->Operands()->empty() &&
-                (optype == vpiAssignmentPatternOp || optype == vpiConcatOp)) {
+                       (optype == vpiAssignmentPatternOp ||
+                        optype == vpiConcatOp)) {
               size_t n = op->Operands()->size();
               if (mw % n) {
                 return false;
@@ -8226,9 +8300,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       // hands back P's already-folded value CONSTANT — which no longer carries
       // the packed-array dimensions — so a later element-select loses the
       // geometry and degrades to a single-bit select (OpenTitan prim_count's
-      // `ResetValues[k]` returned 1 bit instead of the W-bit element).  Grab the
-      // declared typespec by name and pass it to reducePackedElemSelect below as
-      // cts_fallback so it can still find the ranges.
+      // `ResetValues[k]` returned 1 bit instead of the W-bit element).  Grab
+      // the declared typespec by name and pass it to reducePackedElemSelect
+      // below as cts_fallback so it can still find the ranges.
       const typespec *bsel_param_ts = nullptr;
       if (getTypespecFunctor) {
         if (any *tsobj = getTypespecFunctor(name, inst, pexpr))
@@ -8273,8 +8347,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           }
         }
       }
-      const int64_t selWidth =
-          selArray ? std::abs(selLeft - selRight) + 1 : 0;
+      const int64_t selWidth = selArray ? std::abs(selLeft - selRight) + 1 : 0;
       if (object) {
         if (param_assign *passign = any_cast<param_assign *>(object)) {
           object = (any *)passign->Rhs();
@@ -8484,13 +8557,13 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             // A character of a string of an array type (VHDL `f(1)` of
             // `constant f : t_abc_vec(1 to 3) := "abc"`): the element, or
             // left unfolded -- never a bit of the string's image.
-            if (constant *ec = stringElement(*this, s, (constant *)object,
-                                             sts, (int64_t)index_val, inst,
-                                             pexpr, muteError))
+            if (constant *ec =
+                    stringElement(*this, s, (constant *)object, sts,
+                                  (int64_t)index_val, inst, pexpr, muteError))
               result = ec;
           } else if (constant *ec = reducePackedElemSelect(
-                  (constant *)object, (int64_t)index_val, this, s,
-                  invalidValue, inst, pexpr, muteError, bsel_param_ts)) {
+                         (constant *)object, (int64_t)index_val, this, s,
+                         invalidValue, inst, pexpr, muteError, bsel_param_ts)) {
             result = ec;
           } else if (packedMultiDim(bsel_param_ts
                                         ? bsel_param_ts
@@ -8533,9 +8606,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             result = reduceBitSelect((constant *)object,
                                      static_cast<uint32_t>(index_val),
                                      invalidValue, inst, pexpr);
-                  }
+          }
         } else {
-              }
+        }
       }
     }
   } else if (objtype == UHDM_OBJECT_TYPE::uhdmpart_select) {
@@ -8669,7 +8742,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
     // the bit_select path reach it.
     if (decl_tts == nullptr) {
       if (any *bobj = getObject(name, inst, pexpr, muteError)) {
-        if (param_assign *bpa = any_cast<param_assign *>(bobj)) bobj = (any *)bpa->Lhs();
+        if (param_assign *bpa = any_cast<param_assign *>(bobj))
+          bobj = (any *)bpa->Lhs();
         if (const parameter *bp = any_cast<const parameter *>(bobj))
           if (bp->Typespec()) decl_tts = bp->Typespec()->Actual_typespec();
       }
@@ -8704,9 +8778,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           ((constant *)object)->VpiConstType() == vpiStringConst &&
           charArrayTypespec(this_ts)) {
         // A character of a string (see stringElement), or left unfolded.
-        if (constant *ec = stringElement(*this, s, (constant *)object, this_ts,
-                                         (int64_t)index_val, inst, pexpr,
-                                         muteError)) {
+        if (constant *ec =
+                stringElement(*this, s, (constant *)object, this_ts,
+                              (int64_t)index_val, inst, pexpr, muteError)) {
           object = ec;
           selection = true;
         } else {
@@ -8716,7 +8790,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
       }
       if (object) {
         UHDM_OBJECT_TYPE otype = object->UhdmType();
-        if (otype == UHDM_OBJECT_TYPE::uhdmconstant && !selection && !range_tail) {
+        if (otype == UHDM_OBJECT_TYPE::uhdmconstant && !selection &&
+            !range_tail) {
           // The table's value is ALREADY a folded constant (a flat concat
           // `{8'd3, 8'd5, 8'd6, 8'd7}` for a `logic [1:0][1:0][7:0]` table,
           // core-v-mcu's ClosRLut): no branch below handled a constant
@@ -8724,9 +8799,9 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           // generate loop bounded by it ran ZERO times.  Slice the first
           // dimension by the declared type; the element constant carries
           // the remaining type for the next index.
-          if (constant *ec = reducePackedElemSelect((constant *)object, (int64_t)index_val,
-                                                    this, s, invalidValue, inst, pexpr,
-                                                    muteError, decl_tts)) {
+          if (constant *ec = reducePackedElemSelect(
+                  (constant *)object, (int64_t)index_val, this, s, invalidValue,
+                  inst, pexpr, muteError, decl_tts)) {
             object = ec;
             selection = true;
             continue;
@@ -8743,25 +8818,32 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
           // element constant made by the flat-concat branch below carries
           // the table type minus the dimensions already selected): then the
           // index selects the next ELEMENT, not a bit.
-          if (constant *ec = reducePackedElemSelect(rc, (int64_t)index_val, this, s,
-                                                    invalidValue, inst, pexpr,
-                                                    muteError, nullptr)) {
+          if (constant *ec = reducePackedElemSelect(
+                  rc, (int64_t)index_val, this, s, invalidValue, inst, pexpr,
+                  muteError, nullptr)) {
             object = ec;
             continue;
           }
           std::string img;
           std::string_view v = rc->VpiValue();
-          if (v.find("BIN:") == 0) img = std::string(v.substr(4));
-          else if (v.find("HEX:") == 0) img = NumUtils::hexToBin(v.substr(4));
-          else if (v.find("UINT:") == 0 || v.find("INT:") == 0 || v.find("DEC:") == 0) {
+          if (v.find("BIN:") == 0)
+            img = std::string(v.substr(4));
+          else if (v.find("HEX:") == 0)
+            img = NumUtils::hexToBin(v.substr(4));
+          else if (v.find("UINT:") == 0 || v.find("INT:") == 0 ||
+                   v.find("DEC:") == 0) {
             bool iv2 = false;
             uint64_t uv = get_value(iv2, rc);
-            if (!iv2) img = NumUtils::toBinary(rc->VpiSize() > 0 ? rc->VpiSize() : 64, uv);
+            if (!iv2)
+              img = NumUtils::toBinary(rc->VpiSize() > 0 ? rc->VpiSize() : 64,
+                                       uv);
           }
           int32_t rsz = rc->VpiSize() > 0 ? rc->VpiSize() : (int32_t)img.size();
           if (!img.empty() && rsz > 0) {
-            if ((int32_t)img.size() < rsz) img.insert(0, rsz - img.size(), '0');
-            else if ((int32_t)img.size() > rsz) img.erase(0, img.size() - rsz);
+            if ((int32_t)img.size() < rsz)
+              img.insert(0, rsz - img.size(), '0');
+            else if ((int32_t)img.size() > rsz)
+              img.erase(0, img.size() - rsz);
             // The bit's position from the LSB, through the row's declared
             // range when its type is known: `P[1][0]` of `bit [1:-1][0:3] P`
             // is the row's most significant bit (Surelog#4725).
@@ -8773,15 +8855,17 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             const range *rowRange = nullptr;
             auto singleRange = [](const typespec *ts) -> const range * {
               VectorOfrange *rrg = nullptr;
-              if (const logic_typespec *lt = any_cast<const logic_typespec *>(ts))
+              if (const logic_typespec *lt =
+                      any_cast<const logic_typespec *>(ts))
                 rrg = lt->Ranges();
-              else if (const bit_typespec *bt = any_cast<const bit_typespec *>(ts))
+              else if (const bit_typespec *bt =
+                           any_cast<const bit_typespec *>(ts))
                 rrg = bt->Ranges();
               return (rrg && rrg->size() == 1) ? rrg->at(0) : nullptr;
             };
-            if (const typespec *rts =
-                    rc->Typespec() ? rc->Typespec()->Actual_typespec()
-                                   : nullptr)
+            if (const typespec *rts = rc->Typespec()
+                                          ? rc->Typespec()->Actual_typespec()
+                                          : nullptr)
               rowRange = singleRange(rts);
             if (rowRange == nullptr && this_ts != nullptr) {
               if (const array_typespec *at =
@@ -8835,8 +8919,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 dimKnown ? std::abs(dimLeft - dimRight) + 1 : 0;
             if (ops && dimKnown && dimWidth == (int64_t)ops->size() &&
                 std::none_of(ops->begin(), ops->end(), [](const any *o) {
-                  return o->UhdmType() ==
-                         UHDM_OBJECT_TYPE::uhdmtagged_pattern;
+                  return o->UhdmType() == UHDM_OBJECT_TYPE::uhdmtagged_pattern;
                 })) {
               const int64_t idx = (int64_t)index_val;
               int64_t pos = dimLeft <= dimRight ? idx - dimLeft : dimLeft - idx;
@@ -8864,27 +8947,40 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             int64_t dim_n = -1;
             const typespec *tts = decl_tts;
             if (tts == nullptr)
-              if (const ref_typespec *rt = op->Typespec()) tts = rt->Actual_typespec();
+              if (const ref_typespec *rt = op->Typespec())
+                tts = rt->Actual_typespec();
             if (tts) {
               VectorOfrange *trg = nullptr;
-              if (const logic_typespec *lt = any_cast<const logic_typespec *>(tts)) trg = lt->Ranges();
-              else if (const bit_typespec *bt = any_cast<const bit_typespec *>(tts)) trg = bt->Ranges();
-              else if (const packed_array_typespec *pt = any_cast<const packed_array_typespec *>(tts)) trg = pt->Ranges();
+              if (const logic_typespec *lt =
+                      any_cast<const logic_typespec *>(tts))
+                trg = lt->Ranges();
+              else if (const bit_typespec *bt =
+                           any_cast<const bit_typespec *>(tts))
+                trg = bt->Ranges();
+              else if (const packed_array_typespec *pt =
+                           any_cast<const packed_array_typespec *>(tts))
+                trg = pt->Ranges();
               if (trg && this_dim < trg->size()) {
                 bool iv = false;
-                int64_t l = get_value(iv, reduceExpr(trg->at(this_dim)->Left_expr(), iv, inst, pexpr, muteError));
+                int64_t l =
+                    get_value(iv, reduceExpr(trg->at(this_dim)->Left_expr(), iv,
+                                             inst, pexpr, muteError));
                 bool iv1 = iv;  // each operand's own validity
-                int64_t r = get_value(iv1, reduceExpr(trg->at(this_dim)->Right_expr(), iv1, inst, pexpr, muteError));
+                int64_t r =
+                    get_value(iv1, reduceExpr(trg->at(this_dim)->Right_expr(),
+                                              iv1, inst, pexpr, muteError));
                 iv = iv || iv1;
                 if (!iv) dim_n = std::abs(l - r) + 1;
               }
             }
-            if (ops && dim_n > 0 && (int64_t)ops->size() != dim_n && this_dim == 0 && !range_tail) {
-              expr *folded = reduceExpr(op, invalidValue, inst, pexpr, muteError);
+            if (ops && dim_n > 0 && (int64_t)ops->size() != dim_n &&
+                this_dim == 0 && !range_tail) {
+              expr *folded =
+                  reduceExpr(op, invalidValue, inst, pexpr, muteError);
               constant *fc = folded ? any_cast<constant *>(folded) : nullptr;
-              constant *ec = fc ? reducePackedElemSelect(fc, (int64_t)index_val, this, s,
-                                                         invalidValue, inst, pexpr,
-                                                         muteError, tts)
+              constant *ec = fc ? reducePackedElemSelect(
+                                      fc, (int64_t)index_val, this, s,
+                                      invalidValue, inst, pexpr, muteError, tts)
                                 : nullptr;
               if (ec) {
                 object = ec;
@@ -8919,8 +9015,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 }
               } else if (opType == vpiConcatOp) {
                 VectorOfany *ops = op->Operands();
-                int64_t pos = concatElementPosition(sel, this_dim, op, index_val,
-                                                    this, inst, pexpr, muteError);
+                int64_t pos = concatElementPosition(
+                    sel, this_dim, op, index_val, this, inst, pexpr, muteError);
                 if (ops && pos >= 0) {
                   object = ops->at(pos);
                   selection = true;
@@ -8943,17 +9039,15 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
   return (expr *)result;
 }
 
-
 // Splice a member write's constant bits into the whole-value constant stored
 // for the base variable (param_assigns keyed by base name): keeps `return
 // res` and later whole-var reads in sync with `res.member = ...` writes —
 // without this fpnew_pkg::super_format's accumulated members never reached
 // the returned value and the paramod stamped 0.
-static bool spliceMemberIntoWhole(ExprEval *ev, Serializer &s,
-                                  const any *inst, hier_path *path,
-                                  expr *rhsexp, bool muteError) {
-  if (rhsexp == nullptr ||
-      rhsexp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
+static bool spliceMemberIntoWhole(ExprEval *ev, Serializer &s, const any *inst,
+                                  hier_path *path, expr *rhsexp,
+                                  bool muteError) {
+  if (rhsexp == nullptr || rhsexp->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)
     return false;
   if (path->Path_elems() == nullptr || path->Path_elems()->size() < 2)
     return false;
@@ -8996,11 +9090,15 @@ static bool spliceMemberIntoWhole(ExprEval *ev, Serializer &s,
   }
   if (!found || mw == 0) return false;
   std::string bin = ev->toBinary(whole);
-  if (bin.size() < total) bin.insert(bin.begin(), total - bin.size(), '0');
-  else if (bin.size() > total) bin = bin.substr(bin.size() - total);
+  if (bin.size() < total)
+    bin.insert(bin.begin(), total - bin.size(), '0');
+  else if (bin.size() > total)
+    bin = bin.substr(bin.size() - total);
   std::string mbits = ev->toBinary(any_cast<constant *>(rhsexp));
-  if (mbits.size() < mw) mbits.insert(mbits.begin(), mw - mbits.size(), '0');
-  else if (mbits.size() > mw) mbits = mbits.substr(mbits.size() - mw);
+  if (mbits.size() < mw)
+    mbits.insert(mbits.begin(), mw - mbits.size(), '0');
+  else if (mbits.size() > mw)
+    mbits = mbits.substr(mbits.size() - mw);
   bin.replace(off, mw, mbits);
   constant *nc = s.MakeConstant();
   nc->VpiValue("BIN:" + bin);
@@ -9378,8 +9476,8 @@ bool ExprEval::setValueInInstance(
                                     ahi)) {
               bool sinv = false;
               int64_t sidx = get_value(
-                  sinv, reduceExpr(sel->VpiIndex(), sinv, inst, lhsexp,
-                                   muteError));
+                  sinv,
+                  reduceExpr(sel->VpiIndex(), sinv, inst, lhsexp, muteError));
               if (sinv) return false;
               int64_t sl = unpackedSlot(sidx, alo, ahi);
               // LRM 7.4.6: a write to an out-of-range element is ignored.
@@ -9460,16 +9558,16 @@ bool ExprEval::setValueInInstance(
             }
             if (wrgs && wrgs->size() == 1) {
               bool rinv = false;
-              int64_t wl = get_value(
-                  rinv, reduceExpr(wrgs->at(0)->Left_expr(), rinv, inst,
-                                   lhsexp, muteError));
-              int64_t wr = get_value(
-                  rinv, reduceExpr(wrgs->at(0)->Right_expr(), rinv, inst,
-                                   lhsexp, muteError));
+              int64_t wl =
+                  get_value(rinv, reduceExpr(wrgs->at(0)->Left_expr(), rinv,
+                                             inst, lhsexp, muteError));
+              int64_t wr =
+                  get_value(rinv, reduceExpr(wrgs->at(0)->Right_expr(), rinv,
+                                             inst, lhsexp, muteError));
               if (!rinv) {
                 size_rhs = 1;
-                int64_t wi = (wl < wr) ? (wr - (int64_t)index)
-                                       : ((int64_t)index - wr);
+                int64_t wi =
+                    (wl < wr) ? (wr - (int64_t)index) : ((int64_t)index - wr);
                 windex = (wi < 0) ? (uint64_t)si : (uint64_t)wi;
               }
             }
@@ -9489,10 +9587,17 @@ bool ExprEval::setValueInInstance(
                 int ob = (oldc == '1');
                 int nb = (newc == '1');
                 switch (opType) {
-                  case vpiBitOrOp:  newc = (ob | nb) ? '1' : '0'; break;
-                  case vpiBitAndOp: newc = (ob & nb) ? '1' : '0'; break;
-                  case vpiBitXorOp: newc = (ob ^ nb) ? '1' : '0'; break;
-                  default: break;
+                  case vpiBitOrOp:
+                    newc = (ob | nb) ? '1' : '0';
+                    break;
+                  case vpiBitAndOp:
+                    newc = (ob & nb) ? '1' : '0';
+                    break;
+                  case vpiBitXorOp:
+                    newc = (ob ^ nb) ? '1' : '0';
+                    break;
+                  default:
+                    break;
                 }
               }
               lhsbinary[(windex * size_rhs) + i] = newc;
@@ -9761,7 +9866,6 @@ static bool exprHasHierPath(const any *e, int depth = 0) {
   }
 }
 
-
 expr *ExprEval::reduceStmtExpr(const any *object, bool &invalidValue,
                                const any *inst, const any *stmt,
                                bool muteErrors) {
@@ -9794,8 +9898,7 @@ expr *ExprEval::reduceStmtExpr(const any *object, bool &invalidValue,
   }
   bool retryInvalid = invalidValue;
   if (expr *retry = reduceExpr(object, retryInvalid, inst, stmt, muteErrors)) {
-    if (!retryInvalid &&
-        retry->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
+    if (!retryInvalid && retry->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
       invalidValue = retryInvalid;
       return retry;
     }
@@ -10230,8 +10333,7 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
       io_decl *io = func->Io_decls()->at(k);
       if (io->Expr() == nullptr) break;
       bool defInvalid = false;
-      expr *def = reduceExpr((any *)io->Expr(), defInvalid, inst, pexpr,
-                             true);
+      expr *def = reduceExpr((any *)io->Expr(), defInvalid, inst, pexpr, true);
       argsWithDefaults.push_back((def && !defInvalid) ? (any *)def
                                                       : (any *)io->Expr());
     }
@@ -10282,10 +10384,16 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
             bool selfRef = false;
             if (nfunc && nfunc->Io_decls()) {
               for (auto io2 : *nfunc->Io_decls())
-                if (exprRefsName(exparg, io2->VpiName())) { selfRef = true; break; }
+                if (exprRefsName(exparg, io2->VpiName())) {
+                  selfRef = true;
+                  break;
+                }
             } else {
               for (auto io2 : *func->Io_decls())
-                if (exprRefsName(exparg, io2->VpiName())) { selfRef = true; break; }
+                if (exprRefsName(exparg, io2->VpiName())) {
+                  selfRef = true;
+                  break;
+                }
             }
             if (selfRef) {
               invalidValue = true;
@@ -10314,12 +10422,11 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
           // (`1` → -1), and a subsequent assignment to a wider return
           // type fails to sign-extend correctly
           // (yosys/tests/verilog/func_typename_ret.sv gold module).
-          if (exparg->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant &&
-              tps && tps->UhdmType() ==
-                     UHDM_OBJECT_TYPE::uhdmlogic_typespec) {
+          if (exparg->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant && tps &&
+              tps->UhdmType() == UHDM_OBJECT_TYPE::uhdmlogic_typespec) {
             bool sz_invalid = false;
-            uint64_t formal_w = size(tps, sz_invalid, modinst, pexpr,
-                                     true, true);
+            uint64_t formal_w =
+                size(tps, sz_invalid, modinst, pexpr, true, true);
             constant *cexp = (constant *)exparg;
             if (!sz_invalid && formal_w > 0 &&
                 cexp->VpiConstType() != vpiBinaryConst &&
@@ -10342,8 +10449,8 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
                   cexp->VpiValue("INT:" + std::to_string(truncated));
                   cexp->VpiConstType(vpiIntConst);
                 } else {
-                  cexp->VpiValue("UINT:" +
-                                 std::to_string(static_cast<uint64_t>(truncated)));
+                  cexp->VpiValue("UINT:" + std::to_string(static_cast<uint64_t>(
+                                               truncated)));
                   cexp->VpiConstType(vpiUIntConst);
                 }
                 cexp->VpiDecompile(std::to_string(truncated));
@@ -10440,18 +10547,18 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         bool break_flag = false;
         // An empty body (VHDL `begin end`) has no statement list.
         if (st->Stmts())
-        for (auto stmt : *st->Stmts()) {
-          evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
-                   return_flag, modinst, stmt, vars, muteError);
-          if (return_flag || !m_disableTarget.empty()) break;
-          if (continue_flag || break_flag) {
-            if (muteError == false && m_muteError == false) {
-              const std::string errMsg(inst->VpiName());
-              s.GetErrorHandler()(ErrorType::UHDM_UNSUPPORTED_STMT, errMsg,
-                                  stmt, nullptr);
+          for (auto stmt : *st->Stmts()) {
+            evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
+                     return_flag, modinst, stmt, vars, muteError);
+            if (return_flag || !m_disableTarget.empty()) break;
+            if (continue_flag || break_flag) {
+              if (muteError == false && m_muteError == false) {
+                const std::string errMsg(inst->VpiName());
+                s.GetErrorHandler()(ErrorType::UHDM_UNSUPPORTED_STMT, errMsg,
+                                    stmt, nullptr);
+              }
             }
           }
-        }
         break;
       }
       case UHDM_OBJECT_TYPE::uhdmnamed_begin: {
@@ -10460,24 +10567,24 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         bool break_flag = false;
         // An empty body (VHDL `begin end`) has no statement list.
         if (st->Stmts())
-        for (auto stmt : *st->Stmts()) {
-          evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
-                   return_flag, modinst, stmt, vars, muteError);
-          if (return_flag) break;
-          // `disable <the function's outer block>` (constfunc9's `begin:body
-          // ... disable body;`) ends the body.
-          if (!m_disableTarget.empty()) {
-            if (m_disableTarget == st->VpiName()) m_disableTarget.clear();
-            break;
-          }
-          if (continue_flag || break_flag) {
-            if (muteError == false && m_muteError == false) {
-              const std::string errMsg(inst->VpiName());
-              s.GetErrorHandler()(ErrorType::UHDM_UNSUPPORTED_STMT, errMsg,
-                                  stmt, nullptr);
+          for (auto stmt : *st->Stmts()) {
+            evalStmt(name, scopes, invalidValue, continue_flag, break_flag,
+                     return_flag, modinst, stmt, vars, muteError);
+            if (return_flag) break;
+            // `disable <the function's outer block>` (constfunc9's `begin:body
+            // ... disable body;`) ends the body.
+            if (!m_disableTarget.empty()) {
+              if (m_disableTarget == st->VpiName()) m_disableTarget.clear();
+              break;
+            }
+            if (continue_flag || break_flag) {
+              if (muteError == false && m_muteError == false) {
+                const std::string errMsg(inst->VpiName());
+                s.GetErrorHandler()(ErrorType::UHDM_UNSUPPORTED_STMT, errMsg,
+                                    stmt, nullptr);
+              }
             }
           }
-        }
         break;
       }
       default: {
@@ -10526,14 +10633,15 @@ expr *ExprEval::evalFunc(function *func, std::vector<any *> *args,
         }
         if (p->Rhs() &&
             (p->Rhs()->UhdmType() == UHDM_OBJECT_TYPE::uhdmref_obj)) {
-          ref_obj* ref = (ref_obj *)p->Rhs(); 
+          ref_obj *ref = (ref_obj *)p->Rhs();
           std::string_view refname = ref->VpiName();
-          std::map<std::string, const typespec *>::iterator vitr = vars.find(std::string(refname));
+          std::map<std::string, const typespec *>::iterator vitr =
+              vars.find(std::string(refname));
           if (vitr != vars.end()) {
-            UHDM::struct_var* structv = s.MakeStruct_var();
-            UHDM::ref_typespec* rtps = s.MakeRef_typespec();
+            UHDM::struct_var *structv = s.MakeStruct_var();
+            UHDM::ref_typespec *rtps = s.MakeRef_typespec();
             structv->Typespec(rtps);
-            rtps->Actual_typespec((typespec*) (*vitr).second);
+            rtps->Actual_typespec((typespec *)(*vitr).second);
             return structv;
           }
           for (auto p1 : *modinst->Param_assigns()) {

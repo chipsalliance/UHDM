@@ -137,7 +137,7 @@ class SymbolFactory {
   typedef std::deque<std::string> Id2SymbolMap;
   typedef std::unordered_map<std::string_view, RawSymbolId> Symbol2IdMap;
 
-  const SymbolFactory *const m_parent;
+  const SymbolFactory* const m_parent;
   const RawSymbolId m_idOffset;
 
   RawSymbolId m_idCounter = 0;

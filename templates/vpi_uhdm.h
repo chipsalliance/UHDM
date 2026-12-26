@@ -39,9 +39,9 @@
 #include <string_view>
 
 namespace UHDM {
-  class Serializer;
-  class design;
-};
+class Serializer;
+class design;
+};  // namespace UHDM
 
 /// What a vpiHandle of UHDM points to. To get the object of a handle `h`,
 /// use `(const BaseClass*)((const uhdm_handle*)h)->object`. A handle is
@@ -49,8 +49,8 @@ namespace UHDM {
 /// vpi_release_handle(). Releasing a handle does not delete its object,
 /// which the Serializer owns.
 struct uhdm_handle {
-  uhdm_handle(UHDM::UHDM_OBJECT_TYPE type, const void* object) :
-    type(type), object(object), index(0) {}
+  uhdm_handle(UHDM::UHDM_OBJECT_TYPE type, const void* object)
+      : type(type), object(object), index(0) {}
   /// The UHDM type of the object; for an iterator, the type of the
   /// relation iterated over.
   const UHDM::UHDM_OBJECT_TYPE type;
@@ -82,7 +82,7 @@ class uhdm_handleFactory {
 /** Obtain a vpiHandle from a BaseClass (any) object */
 /// The handle is new, allocated on the heap: release it with
 /// vpi_release_handle(). `object` must not be nullptr.
-vpiHandle NewVpiHandle (const UHDM::BaseClass* object);
+vpiHandle NewVpiHandle(const UHDM::BaseClass* object);
 
 /// Parses the text form of a value, as UHDM stores it (a format prefix and
 /// the value: "INT:5", "UINT:5", "SCAL:1", "BIN:0101", "HEX:FF", "OCT:17",

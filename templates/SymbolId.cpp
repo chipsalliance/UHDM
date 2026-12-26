@@ -21,8 +21,8 @@
  * Created on July 4, 2022, 1:30 AM
  */
 
-#include <uhdm/SymbolId.h>
 #include <uhdm/SymbolFactory.h>
+#include <uhdm/SymbolId.h>
 
 namespace UHDM {
 inline std::ostream &operator<<(std::ostream &strm, const SymbolIdPP &id) {

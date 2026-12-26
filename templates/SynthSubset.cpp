@@ -24,22 +24,21 @@
  * Created on Feb 16, 2022, 9:03 PM
  */
 #include <string.h>
-
-#include <algorithm>
-#include <uhdm/SynthSubset.h>
-#include <uhdm/ExprEval.h>
 #include <uhdm/ElaboratorListener.h>
+#include <uhdm/ExprEval.h>
+#include <uhdm/Serializer.h>
+#include <uhdm/SynthSubset.h>
 #include <uhdm/clone_tree.h>
 #include <uhdm/uhdm.h>
 #include <uhdm/vpi_visitor.h>
-#include <uhdm/Serializer.h>
+
+#include <algorithm>
 
 namespace UHDM {
 
 SynthSubset::SynthSubset(Serializer* serializer,
                          std::set<const any*>& nonSynthesizableObjects,
-                         design* des,
-                         bool reportErrors, bool /*allowFormal*/)
+                         design* des, bool reportErrors, bool /*allowFormal*/)
     : serializer_(serializer),
       nonSynthesizableObjects_(nonSynthesizableObjects),
       design_(des),
@@ -308,19 +307,19 @@ void SynthSubset::removeFromVector(VectorOfany* vec, const any* object) {
 
 void SynthSubset::removeFromStmt(any* parent, const any* object) {
   if (parent->UhdmType() == uhdmfor_stmt) {
-    for_stmt* st = (for_stmt*) parent;
+    for_stmt* st = (for_stmt*)parent;
     st->VpiStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdmif_stmt) {
-    if_stmt* st = (if_stmt*) parent;
+    if_stmt* st = (if_stmt*)parent;
     st->VpiStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdmif_else) {
-    if_else* st = (if_else*) parent;
+    if_else* st = (if_else*)parent;
     if (st->VpiStmt() && (st->VpiStmt() == object))
       st->VpiStmt(makeRemovedStmt(object));
     else if (st->VpiElseStmt() && (st->VpiElseStmt() == object))
       st->VpiElseStmt(makeRemovedStmt(object));
   } else if (parent->UhdmType() == uhdminitial) {
-    initial* st = (initial*) parent;
+    initial* st = (initial*)parent;
     st->Stmt(makeRemovedStmt(object));
   }
 }
@@ -494,10 +493,10 @@ void SynthSubset::leaveVhdl(const any* object) {
     case uhdmwait_stmt: {
       const wait_stmt* w = static_cast<const wait_stmt*>(object);
       const bool timed = w->Timeout() != nullptr;
-      const bool forever = w->VpiCondition() == nullptr &&
-                           (w->Sensitivities() == nullptr ||
-                            w->Sensitivities()->empty()) &&
-                           !timed;
+      const bool forever =
+          w->VpiCondition() == nullptr &&
+          (w->Sensitivities() == nullptr || w->Sensitivities()->empty()) &&
+          !timed;
       if (timed || forever)
         vhdlEvents_.emplace_back(object, timed ? "wait for" : "wait");
       return;
@@ -518,8 +517,8 @@ void SynthSubset::reportDropped(const any* object, const std::string& why) {
       .append(":")
       .append(why);
   if (!vhdlReported_.insert(std::move(key)).second) return;
-  serializer_->GetErrorHandler()(ErrorType::UHDM_NON_SYNTHESIZABLE,
-                                 why, object, nullptr);
+  serializer_->GetErrorHandler()(ErrorType::UHDM_NON_SYNTHESIZABLE, why, object,
+                                 nullptr);
 }
 
 // Drops the innermost statement (or concurrent assignment) holding object; a
@@ -572,9 +571,10 @@ SynthSubset::VhdlDrop SynthSubset::vhdlDropTarget(const any* object) {
         if (isWait) continue;  // up to the process
         // A declaration's initial value (variable t : time := now): the
         // declaration is not a statement of the block.
-        const VectorOfany* stmts = p->UhdmType() == uhdmbegin
-                                       ? static_cast<const begin*>(p)->Stmts()
-                                       : static_cast<const named_begin*>(p)->Stmts();
+        const VectorOfany* stmts =
+            p->UhdmType() == uhdmbegin
+                ? static_cast<const begin*>(p)->Stmts()
+                : static_cast<const named_begin*>(p)->Stmts();
         if (stmts == nullptr ||
             std::find(stmts->begin(), stmts->end(), child) == stmts->end())
           return {};
@@ -752,8 +752,8 @@ class VhdlWrites final : public VpiListener {
     if (object->VpiCondition() == nullptr) return;
     for (const any* p = object->VpiParent(); p != nullptr; p = p->VpiParent()) {
       if (p->UhdmType() == uhdmfunction) {
-        writes.emplace_back(nullptr, "the result of function " +
-                                         std::string(p->VpiName()));
+        writes.emplace_back(
+            nullptr, "the result of function " + std::string(p->VpiName()));
         return;
       }
     }
@@ -944,15 +944,16 @@ void SynthSubset::leaveDesign(const design* object, vpiHandle handle) {
   }
   for (const any* d : vhdlDeclOrder_) {
     if (!vhdlDeclsReported_.insert(d).second) continue;
-    const char* what = d->UhdmType() == uhdmchandle_var ? "file or access object "
-                       : d->UhdmType() == uhdmclass_var ? "shared variable "
-                                                         : "real or time object ";
+    const char* what =
+        d->UhdmType() == uhdmchandle_var ? "file or access object "
+        : d->UhdmType() == uhdmclass_var ? "shared variable "
+                                         : "real or time object ";
     auto k = keptDecls.find(d);
     if (k == keptDecls.end()) {
       reportDropped(d, what + std::string(d->VpiName()));
     } else {
-      reportDropped(d, what + std::string(d->VpiName()) +
-                           ", kept: it drives " + k->second);
+      reportDropped(d, what + std::string(d->VpiName()) + ", kept: it drives " +
+                           k->second);
     }
   }
   for (const auto& k : keptDecls) vhdlDecls_.erase(k.first);
@@ -1046,32 +1047,32 @@ void SynthSubset::scheduleRemoval(const any* object) {
   const any* parent = object->VpiParent();
   if (parent == nullptr) return;
   if (parent->UhdmType() == uhdmbegin) {
-    begin* st = (begin*) parent;
+    begin* st = (begin*)parent;
     if (st->Stmts()) {
       m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
     }
   } else if (parent->UhdmType() == uhdmnamed_begin) {
-    named_begin* st = (named_begin*) parent;
+    named_begin* st = (named_begin*)parent;
     if (st->Stmts()) {
       m_scheduledFilteredObjectsInVector.emplace_back(st->Stmts(), object);
     }
   } else if (parent->UhdmType() == uhdmfor_stmt) {
-    for_stmt* st = (for_stmt*) parent;
+    for_stmt* st = (for_stmt*)parent;
     if (st->VpiStmt() == object) {
       m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
     }
   } else if (parent->UhdmType() == uhdmif_stmt) {
-    if_stmt* st = (if_stmt*) parent;
+    if_stmt* st = (if_stmt*)parent;
     if (st->VpiStmt() == object) {
       m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
     }
   } else if (parent->UhdmType() == uhdmif_else) {
-    if_else* st = (if_else*) parent;
+    if_else* st = (if_else*)parent;
     if (st->VpiStmt() == object || st->VpiElseStmt() == object) {
       m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
     }
   } else if (parent->UhdmType() == uhdminitial) {
-    initial* st = (initial*) parent;
+    initial* st = (initial*)parent;
     if (st->Stmt() == object) {
       m_scheduledFilteredObjectsInStmt.emplace_back(st, object);
     }

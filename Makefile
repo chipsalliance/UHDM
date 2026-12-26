@@ -76,6 +76,15 @@ doc-hierarchy:
 doc-hierarchy-check:
 	python3 scripts/class_hierarchy_doc.py --check
 
+# clang-format 20 (CMakeLists.txt UHDM_CLANG_FORMAT_VERSION): the plain
+# templates are formatted, and the formatted generation is idempotent (#77).
+CLANG_FORMAT ?= clang-format
+format:
+	python3 scripts/check_format.py --clang-format $(CLANG_FORMAT) --fix
+
+format-check:
+	python3 scripts/check_format.py --clang-format $(CLANG_FORMAT)
+
 # Renders docs/class_hierarchy.dot (Graphviz) to build/class_hierarchy.svg.
 doc-hierarchy-svg:
 	@command -v dot >/dev/null || { echo "doc-hierarchy-svg: Graphviz 'dot' is not installed"; exit 1; }
@@ -100,4 +109,4 @@ test_install_pkgconfig: install
 	echo -e "pkg-config:\n\tCXXFLAGS=$$PKG_CONFIG_CXXFLAGS\n\tLDFLAGS=$$PKG_CONFIG_LDFLAGS" && \
 	$(CXX) --std=c++17 $$PKG_CONFIG_CXXFLAGS util/uhdm-dump.cpp -obuild/uhdm-dump_pkg-config_test-compile $$PKG_CONFIG_LDFLAGS
 
-.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install doc-hierarchy doc-hierarchy-check doc-hierarchy-svg docs
+.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install doc-hierarchy doc-hierarchy-check format format-check doc-hierarchy-svg docs
