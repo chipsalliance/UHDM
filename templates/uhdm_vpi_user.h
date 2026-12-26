@@ -14,10 +14,20 @@
  See the License for the specific language governing permissions and
  limitations under the License.
  */
+/// \file uhdm_vpi_user.h
+/// The VPI constants UHDM adds to those of IEEE 1800 (vpi_user.h,
+/// sv_vpi_user.h): object types, relations and properties for what the
+/// standard does not define (3000s, 4000s, 5000s), for VHDL (6000s, see
+/// docs/vhdl.md) and for the source view (7000s, see docs/source_view.md),
+/// and the values of the new properties. Use them with vpi_get(),
+/// vpi_handle() and vpi_iterate(), and compare them with VpiType().
+/// Included by `uhdm/uhdm.h` and by every generated class header.
 #ifndef UHDM_VPI_USER_H
 #define UHDM_VPI_USER_H
 
 // Missing defines from vpi_user.h, sv_vpi_user.h
+/// \name Object types, relations and properties missing from the standard headers
+/// @{
 #define vpiDesign            3000
 #define vpiInterfaceTypespec 3001
 #define vpiNets              3002
@@ -54,13 +64,19 @@
 // Include file details
 #define vpiIncludeFileInfo   3023
 #define vpiIncludedFile      3024
+/// @}
 
 // Tags used to model unsupported nodes
+/// \name Object types of the constructs UHDM does not model (unsupported_stmt, unsupported_expr, unsupported_typespec)
+/// @{
 #define vpiUnsupportedStmt   4000
 #define vpiUnsupportedExpr   4001
 #define vpiUnsupportedTypespec 4002
+/// @}
 
 // Objects/properties not in the Standard
+/// \name UHDM objects, relations and properties not in the standard
+/// @{
 #define vpiHierPath         5000 // Represents a hierarchical path
 #define vpiReordered        5001 // Boolean for operations (pattern assign, concat) that has been reordered
 #define vpiElaborated       5002 // Boolean indicating UHDM has been elaborated/uniquified
@@ -80,19 +96,25 @@
 #define vpiGenCase          5016 // Handle to case-generate for folded (Non-elaborated) model
 #define vpiGenRegion        5017 // Handle to generate region for folded (Non-elaborated) model
 #define vpiImplements       5018 // Handles to the interface classes a class implements (or an interface class extends)
+/// @}
 
 // VHDL (IEEE 1076-2019), see docs/vhdl.md.  A VHDL object reuses the VPI
 // constant of the UHDM class it maps to, or the VHPI constant of vhpi_user.h
 // (vhpiIsPostponedP, vhpiModeP, ...).  Only what neither defines is here.
 
 // Properties
+/// \name VHDL properties
+/// @{
 #define vpiLanguage          6000 // int: language of a design unit or instance (values below)
 #define vpiArchitectureName  6001 // string: architecture of a VHDL design entity
 #define vpiObjectClass       6002 // int: class of a VHDL subprogram parameter (values below)
 #define vpiExternalName      6003 // bool: a hier_path that is a VHDL external name (2008)
+/// @}
 
 // Object types of the VHDL classes, also the relations to them.  Where VHPI
 // has the class, the value is its VHPI class kind (vhpi_user.h).
+/// \name VHDL object types, also the relations to them
+/// @{
 #define vpiAccessTypespec    1001 // = vhpiAccessTypeDeclK: an access type
 #define vpiCompDecl          1023 // = vhpiCompDeclK: a component declaration
 #define vpiFileTypespec      1045 // = vhpiFileTypeDeclK: a file type
@@ -100,8 +122,11 @@
 #define vpiAttributeName     1096 // = vhpiSimpAttrNameK: a predefined attribute name
 #define vpiWaveformElem      1113 // = vhpiWaveformElemK: a waveform element
 #define vpiModeView          6020 // a mode view declaration (2019; no VHPI class)
+/// @}
 
 // Relations
+/// \name VHDL relations
+/// @{
 #define vpiGenericSubprogram 6022 // a design unit's or subprogram's generic subprograms (2008)
 #define vpiGenericPackage    6023 // a design unit's or subprogram's generic packages (2008)
 #define vpiIndexTypespecs    6024 // the index type of each dimension of an array type
@@ -110,21 +135,30 @@
 #define vpiTimeout           6028 // the timeout of a wait statement (`for`)
 #define vpiChoice            6030 // the choices of an aggregate element (`a | b | c to d =>`)
 #define vpiPhysicalUnit      6031 // the units of a physical type
+/// @}
 
 // vpiLanguage values (0, the default, is SystemVerilog)
+/// \name Values of vpiLanguage
+/// @{
 #define vpiSystemVerilogLanguage 0
 #define vpiVhdlLanguage          1
+/// @}
 
 // vpiObjectClass values
+/// \name Values of vpiObjectClass
+/// @{
 #define vpiConstantClass     1
 #define vpiSignalClass       2
 #define vpiVariableClass     3
 #define vpiFileClass         4
+/// @}
 
 // vpiCaseType value: VHDL matching case `case?` (2008), '-' matches anything
 #define vpiCaseMatching      6100
 
 // vpiOpType values for the VHDL operators that have no VPI operation type
+/// \name Values of vpiOpType for the VHDL operators
+/// @{
 #define vpiVhdlModOp         6200 // mod: the sign of the divisor (rem is vpiModOp)
 #define vpiRolOp             6201 // rol
 #define vpiRorOp             6202 // ror
@@ -142,12 +176,15 @@
 #define vpiMatchGeOp         6214 // ?>= (2008)
 #define vpiVhdlNewOp         6215 // new: an allocator; the operand is the initial value, the typespec the designated subtype
 #define vpiVhdlDerefOp       6216 // .all: the object an access value designates
+/// @}
 
 // Source view (docs/source_view.md): the original files of a design, their
 // language-specific source records, and links from them to the semantic
 // objects.  Only present when the compiler retains it.
 
 // Object types, also the relations to them
+/// \name Source view object types, also the relations to them
+/// @{
 #define vpiSourceView        7000 // the design's source view
 #define vpiSourceFile        7001 // an original file, with its bytes
 #define vpiSourceNode        7002 // a syntax construct: a byte range of a file
@@ -159,8 +196,11 @@
 #define vpiSourceDefinition  7011 // the macro definition an expansion uses
 #define vpiParentOccurrence  7012 // the occurrence an occurrence is nested in
 #define vpiLinkedObject      7013 // the semantic object of a source link
+/// @}
 
 // Properties
+/// \name Source view properties
+/// @{
 #define vpiSourceFormatVersion 7020 // int: version of the source view records
 #define vpiPhysicalPath      7021 // string: absolute path of a source file
 #define vpiSourceContent     7022 // blob: the bytes of a source file
@@ -179,24 +219,33 @@
 #define vpiInstancePath      7035 // string: the instance an elaborated object belongs to
 #define vpiSettingValue      7036 // string: the value of a build setting
 #define vpiSettingOrigin     7037 // string: where a build setting came from
+/// @}
 
 // vpiLanguage value of a file: an SV file only included
 #define vpiSystemVerilogHeader 2
 
 // vpiEncoding values
+/// \name Values of vpiEncoding
+/// @{
 #define vpiEncodingUtf8      0 // UTF-8, or ASCII
 #define vpiEncodingUtf8Bom   1 // UTF-8 with a byte order mark
 #define vpiEncodingLatin1    2 // ISO 8859-1 (read as Latin-1 by the VHDL front end)
+/// @}
 
 // vpiOriginKind values
+/// \name Values of vpiOriginKind
+/// @{
 #define vpiOriginExact       1 // the node is the object's own source
 #define vpiOriginShared      2 // the node is the definition an elaborated object came from
 #define vpiOriginContaining  3 // the node encloses the object, which has no node of its own
 #define vpiOriginMacro       4 // the object comes from a macro expansion at the node
 #define vpiOriginSynthetic   5 // the object is in a file the compiler generated
+/// @}
 
 
 // vpiSourceKind values of a source_node: SystemVerilog
+/// \name Values of vpiSourceKind
+/// @{
 #define vpiSrcSvModule          100 // module ... endmodule
 #define vpiSrcSvInterface       101
 #define vpiSrcSvProgram         102
@@ -278,8 +327,11 @@
 #define vpiSrcSettingParam      605 // -P
 #define vpiSrcSettingLibFile    606 // -v / -y
 #define vpiSrcSettingCommandLine 607 // the whole command line
+/// @}
 
 // vpiLinkRole values
+/// \name Values of vpiLinkRole
+/// @{
 #define vpiRoleDesignUnit       1
 #define vpiRoleDeclaration      2
 #define vpiRoleInstance         3
@@ -288,5 +340,6 @@
 #define vpiRoleRange            6
 #define vpiRoleStatement        7
 #define vpiRoleExpression       8
+/// @}
 
 #endif  // UHDM_VPI_USER_H

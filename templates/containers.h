@@ -23,6 +23,15 @@
  * Created on December 14, 2019, 10:03 PM
  */
 
+/// \file containers.h
+/// The vector types of the UHDM members that hold many objects: for each
+/// class `x` used that way, `VectorOfx` is a std::vector of `x` pointers and
+/// `VectorOfxItr` its iterator, e.g. VectorOfmodule_inst. A relation to a
+/// group holds a VectorOfany. Make a vector with the Serializer (e.g.
+/// MakeModule_instVec()), which owns it. A getter of such a member can
+/// return nullptr instead of an empty vector: test it before iterating.
+/// Generated from the model by
+/// scripts/containers_h.py; included by Serializer.h.
 #ifndef UHDM_CONTAINERS_H
 #define UHDM_CONTAINERS_H
 

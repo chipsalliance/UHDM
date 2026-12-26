@@ -1,3 +1,11 @@
+/// \file RTTI.h
+/// The run-time type information of UHDM: a light replacement for C++ RTTI
+/// and `dynamic_cast`, which works on every class deriving from RTTI
+/// (BaseClass, the clone and compare contexts). Each class gets a type id
+/// hashed from its name at compile time and the list of the ids of its
+/// ancestors, so a cast is a short search of that list. Included by
+/// BaseClass.h; use the casts any_cast() and RTTI::Cast() rather than the
+/// macros, which the generated classes use.
 #ifndef UHDM_RTTI_H
 #define UHDM_RTTI_H
 
@@ -12,6 +20,8 @@
 namespace UHDM
 {
   // Ref: https://gist.github.com/klemens-morgenstern/b75599292667a4f53007
+  /// Implementation details of RTTI: compile-time array joining and the
+  /// FNV-1a hash of the class names. Not for use outside this header.
   namespace internal
   {
     template<std::size_t ... Size>
@@ -66,6 +76,9 @@ namespace UHDM
     }
   }
 
+  /// The root of the UHDM run-time type information. A class takes part by
+  /// deriving from RTTI (directly or not) and expanding UHDM_IMPLEMENT_RTTI
+  /// in its body. Use Cast() to test and cast in one step.
   class RTTI
   {
   protected:
@@ -110,6 +123,10 @@ namespace UHDM
     }
 
   public:
+    /// Casts this object to `I` (a pointer type or a class) through the
+    /// class's AsOfType(): the cast for classes with several bases
+    /// (UHDM_IMPLEMENT_RTTI_2_BASES), where the address of the base may
+    /// differ. nullptr when the object is not of that class.
     template<
       typename I,
       typename T = typename std::remove_pointer<I>::type,
@@ -128,6 +145,10 @@ namespace UHDM
       return IsOfType(T::kTypeId) ? static_cast<const T *>(AsOfType(T::kTypeId)) : nullptr;
     }
 
+    /// Casts this object to `I` (a pointer type or a class), e.g.
+    /// `obj->Cast<const expr*>()`. nullptr when the object is not of that
+    /// class or of a subclass of it. Same result as any_cast(), which also
+    /// accepts a nullptr object.
     template<
       typename I,
       typename T = typename std::remove_pointer<I>::type,
@@ -170,6 +191,9 @@ namespace UHDM
 
 } // namespace UHDM
 
+/// Expanded in the body of a class `classType` with the single base
+/// `baseType` to give it its type id and its RTTI overrides. It ends in a
+/// private section.
 #define UHDM_IMPLEMENT_RTTI(classType, baseType)                                                                  \
   public:                                                                                                         \
     typedef classType thistype_t;                                                                                 \
@@ -190,6 +214,8 @@ namespace UHDM
     inline virtual const void *AsOfType(typeid_t tid) const override { return thistype_t::AsOfTypeRecurse(tid); } \
   private:
 
+/// UHDM_IMPLEMENT_RTTI for a class with two RTTI bases. Cast objects of
+/// such a class with VirtualCast().
 #define UHDM_IMPLEMENT_RTTI_2_BASES(classType, baseType1, baseType2)                                                            \
   public:                                                                                                                       \
     typedef classType thistype_t;                                                                                               \
@@ -222,6 +248,10 @@ namespace UHDM
     inline virtual const void *AsOfType(typeid_t tid) const override { return thistype_t::AsOfTypeRecurse(tid); }               \
   private:
 
+/// Defines the free cast functions `fname` for the classes derived from
+/// `baseType` (any_cast() is one): on a raw pointer and on a std::shared_ptr,
+/// const or not. Each returns nullptr when its argument is nullptr or is
+/// not of the requested class.
 #define UHDM_IMPLEMENT_RTTI_CAST_FUNCTIONS(fname, baseType)                                                                             \
   template<                                                                                                                             \
     typename I,                                                                                                                         \
@@ -246,6 +276,8 @@ namespace UHDM
     return (u && (u->template Cast<const T>() != nullptr)) ? std::static_pointer_cast<const T>(u) : std::shared_ptr<const T>(nullptr);  \
   }
 
+/// UHDM_IMPLEMENT_RTTI_CAST_FUNCTIONS with VirtualCast(), for classes
+/// with several bases.
 #define UHDM_IMPLEMENT_RTTI_VIRTUAL_CAST_FUNCTIONS(fname, baseType)                                                                           \
   template<                                                                                                                                   \
     typename I,                                                                                                                               \

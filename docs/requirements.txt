@@ -1,0 +1,5 @@
+sphinx>=7
+breathe>=4.35
+myst-parser>=2
+sphinx-rtd-theme>=2
+orderedmultidict

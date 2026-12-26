@@ -21,6 +21,12 @@
  * Created on Dec 29, 2020, 10:43 PM
  */
 
+/// \file NumUtils.h
+/// Number parsing and bit-string helpers used by UHDM (ExprEval, the VPI
+/// value conversions). The parse functions read a number at the start of a
+/// string_view, skipping leading white space and a leading '+', and return
+/// a pointer one past the last character parsed, or nullptr on failure:
+/// always check the return value.
 #ifndef UHDM_NUMUTILS_H
 #define UHDM_NUMUTILS_H
 #pragma once
@@ -32,7 +38,9 @@
 #include <string_view>
 
 namespace UHDM {
+/// Number parsing and bit-string helpers.
 namespace NumUtils {
+/// Implementation of the parse functions; use those instead.
 namespace internal {
 // These functions parse a number from a std::string_view into "result".
 // Returns the end of the number on success, nullptr otherwise.
@@ -82,12 +90,22 @@ const char* strToInt(std::string_view s, int32_t base, result_type* result) {
 }
 }  // namespace internal
 
+/// The binary digits of the hexadecimal digits in `s`, four per digit,
+/// e.g. "A" gives "1010". An x, z or ? digit gives four x, z or ? bits
+/// ('_' is skipped).
 std::string hexToBin(std::string_view s);
 
+/// The uppercase hexadecimal digits of the binary digits in `s`, one per
+/// four bits; a bit other than '1' counts as 0. The length of `s` must be a
+/// multiple of 4.
 std::string binToHex(std::string_view s);
 
+/// `val` as `size` binary digits, most significant first: truncated to
+/// `size` bits, or zero-extended past 64. With `size` 0 or less, as many
+/// digits as `val` needs (none for 0).
 std::string toBinary(int32_t size, uint64_t val);
 
+/// A mask of the `wide` low bits; all ones when `wide` is 64 or more.
 uint64_t getMask(uint64_t wide);
 
 // Parse int values.
@@ -99,6 +117,8 @@ uint64_t getMask(uint64_t wide);
 // The full signed negative range and positive unsigned range for the integer
 // of that size is allowed. The final value is cast to the signed or unsigned
 // potentially flipping the sign (but we're leniently allowing that).
+/// Parses a decimal integer into a 32- or 64-bit `result_type` (by size),
+/// accepting both the signed and the unsigned range of that size.
 template <typename result_type>
 [[nodiscard]] inline const char* parseIntLenient(std::string_view s,
                                                  result_type* result) {
@@ -110,27 +130,33 @@ template <typename result_type>
 }
 
 // Parse signed int32, stricly matching its range
+/// Parses a decimal int32_t; out of range fails.
 [[nodiscard]] inline const char* parseInt32(std::string_view s,
                                             int32_t* result) {
   return internal::strToNum(s, 10, result);
 }
 // Parse uint32, stricly matching its range; no negative numbers
+/// Parses a decimal uint32_t; a negative number or out of range fails.
 [[nodiscard]] inline const char* parseUint32(std::string_view s,
                                              uint32_t* result) {
   return internal::strToNum(s, 10, result);
 }
 
 // Parse signed int64, stricly matching its range; no negative numbers
+/// Parses a decimal int64_t, negative numbers included; out of range
+/// fails.
 [[nodiscard]] inline const char* parseInt64(std::string_view s,
                                             int64_t* result) {
   return internal::strToNum(s, 10, result);
 }
 // Parse uint64, stricly matching its range; no negative numbers
+/// Parses a decimal uint64_t; a negative number or out of range fails.
 [[nodiscard]] inline const char* parseUint64(std::string_view s,
                                              uint64_t* result) {
   return internal::strToNum(s, 10, result);
 }
 
+/// Parses a base-2 integer, leniently as parseIntLenient() does.
 template <typename result_type>
 [[nodiscard]] inline const char* parseBinary(std::string_view s,
                                              result_type* result) {
@@ -141,6 +167,7 @@ template <typename result_type>
   }
 }
 
+/// Parses a base-8 integer, leniently as parseIntLenient() does.
 template <typename result_type>
 [[nodiscard]] inline const char* parseOctal(std::string_view s,
                                             result_type* result) {
@@ -151,6 +178,8 @@ template <typename result_type>
   }
 }
 
+/// Parses a base-16 integer (no 0x prefix), leniently as
+/// parseIntLenient() does.
 template <typename result_type>
 [[nodiscard]] inline const char* parseHex(std::string_view s,
                                           result_type* result) {
@@ -164,16 +193,19 @@ template <typename result_type>
 // Parse float value.
 // Returns the pointer to one char after the parsed value or nullptr on
 // failure.
+/// Parses a float.
 [[nodiscard]] const char* parseFloat(std::string_view s, float* result);
 
 // Parse double value.
 // Returns the pointer to one char after the parsed value or nullptr on
 // failure.
+/// Parses a double.
 [[nodiscard]] const char* parseDouble(std::string_view s, double* result);
 
 // Parse long double value.
 // Returns the pointer to one char after the parsed value or nullptr on
 // failure.
+/// Parses a long double.
 [[nodiscard]] const char* parseLongDouble(std::string_view s,
                                           long double* result);
 }  // namespace NumUtils

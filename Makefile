@@ -82,6 +82,10 @@ doc-hierarchy-svg:
 	mkdir -p build
 	dot -Tsvg docs/class_hierarchy.dot -o build/class_hierarchy.svg
 
+# The Sphinx site (docs/conf.py): needs Doxygen and docs/requirements.txt.
+docs:
+	sphinx-build -W --keep-going -b html docs build/docs
+
 test_install:
 	cmake --build build --target test_inst --config Release -j $(CPU_CORES)
 	find build/bin -name test_inst* -exec {} \;
@@ -96,4 +100,4 @@ test_install_pkgconfig: install
 	echo -e "pkg-config:\n\tCXXFLAGS=$$PKG_CONFIG_CXXFLAGS\n\tLDFLAGS=$$PKG_CONFIG_LDFLAGS" && \
 	$(CXX) --std=c++17 $$PKG_CONFIG_CXXFLAGS util/uhdm-dump.cpp -obuild/uhdm-dump_pkg-config_test-compile $$PKG_CONFIG_LDFLAGS
 
-.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install doc-hierarchy doc-hierarchy-check doc-hierarchy-svg
+.PHONY: build build-shared build-static release debug test test-junit clean install uninstall test_install doc-hierarchy doc-hierarchy-check doc-hierarchy-svg docs
