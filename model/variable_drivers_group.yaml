@@ -27,3 +27,5 @@
   - class_ref: atomic_stmt
   - obj_ref: for_stmt
   - obj_ref: foreach_stmt
+  # A primitive output terminal (chipsalliance/UHDM#1101).
+  - obj_ref: prim_term

@@ -139,6 +139,8 @@ def _main():
             config.get_template_filepath('UhdmAdjuster.cpp'): config.get_output_source_filepath('UhdmAdjuster.cpp'),
             config.get_template_filepath('SynthSubset.h'): config.get_output_header_filepath('SynthSubset.h'),
             config.get_template_filepath('SynthSubset.cpp'): config.get_output_source_filepath('SynthSubset.cpp'),
+            config.get_template_filepath('DriversLoads.h'): config.get_output_header_filepath('DriversLoads.h'),
+            config.get_template_filepath('DriversLoads.cpp'): config.get_output_source_filepath('DriversLoads.cpp'),
             config.get_template_filepath('RTTI.h'): config.get_output_header_filepath('RTTI.h'),
             config.get_template_filepath('SymbolId.h'): config.get_output_header_filepath('SymbolId.h'),
             config.get_template_filepath('SymbolId.cpp'): config.get_output_source_filepath('SymbolId.cpp'),

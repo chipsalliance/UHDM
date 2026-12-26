@@ -224,6 +224,7 @@ add_custom_target(GenerateCode DEPENDS ${model-CAPNP_STAMP})
 set(uhdm-GENERATED_SRC
     ${GENDIR}/src/BaseClass.cpp
     ${GENDIR}/src/clone_tree.cpp
+    ${GENDIR}/src/DriversLoads.cpp
     ${GENDIR}/src/ElaboratorListener.cpp
     ${GENDIR}/src/ExprEval.cpp
     ${GENDIR}/src/NumUtils.cpp
@@ -366,6 +367,7 @@ if (UHDM_BUILD_TESTS)
     # grained testing.
     tests/classes_test.cpp
     tests/constraint_test.cpp
+    tests/drivers_loads_test.cpp
     tests/error-handler_test.cpp
     tests/expr_reduce_test.cpp
     tests/full_elab_test.cpp

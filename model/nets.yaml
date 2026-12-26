@@ -111,22 +111,25 @@
     vpi: vpiPortInst
     type: ports
     card: any
-  - class_ref: drivers
+  # vpiDriver / vpiLoad (IEEE 1800-2017 37.17): filled by the DriversLoads
+  # pass (chipsalliance/UHDM#1101).  net_drivers / net_loads were empty
+  # classes no class extended, so nothing could be stored; they are groups.
+  - group_ref: drivers
     name: drivers
     vpi: vpiDriver
     type: net_drivers
     card: any
-  - class_ref: loads
+  - group_ref: loads
     name: loads
     vpi: vpiLoad
     type: net_loads
     card: any
-  - class_ref: local_drivers
+  - group_ref: local_drivers
     name: local drivers
     vpi: vpiLocalDriver
     type: net_drivers
     card: any
-  - class_ref: local_loads
+  - group_ref: local_loads
     name: local loads
     vpi: vpiLocalLoad
     type: net_loads

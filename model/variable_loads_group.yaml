@@ -27,3 +27,8 @@
   - obj_ref: for_stmt
   - obj_ref: foreach_stmt
 
+  # A port whose connection reads the variable (the high conn of an input
+  # port, the low conn of an output port) and a primitive input terminal
+  # (chipsalliance/UHDM#1101).
+  - class_ref: ports
+  - obj_ref: prim_term
