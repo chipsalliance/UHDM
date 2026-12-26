@@ -20,6 +20,17 @@ Before you guess a class or member name, look it up:
 - Headers are in `build/generated/uhdm/<class>.h`, or `include/uhdm/` after
   install.
 
+For working code, start from **`examples/`** (`examples/README.md`): small
+programs with a `main()` that build against an install with
+`pkg-config --cflags --libs UHDM` (`make -C examples PREFIX=...`). They load
+and walk a design, build one in memory and save it, write the hierarchy as
+HTML, use both listeners, trace a signal through `High_conn()` /
+`Low_conn()` / `Actual_group()`, and walk in Python. For a full front end
+that walks the whole elaborated design, see
+[uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil) (the Yosys
+frontend, `src/frontends/uhdm/`: module, port, expression, process and
+generate handling).
+
 ## 1. Load and save
 
 ```cpp
@@ -182,7 +193,8 @@ build with `UHDM_WITH_PYTHON=ON` (see the README, "Python API").
 
 ```sh
 make release && make test                 # build/, tests through ctest
-make install PREFIX=$HOME/uhdm            # include/uhdm, lib, share/uhdm/UHDM.capnp
+make install PREFIX=$HOME/uhdm            # include/uhdm, lib, lib/pkgconfig/UHDM.pc, share/uhdm/UHDM.capnp
+make -C examples PREFIX=$HOME/uhdm run    # build and run the examples against that install
 make doc-hierarchy                        # regenerate docs/class_hierarchy.* and llms.txt
 ```
 After an edit to `model/*.yaml` (a new member or class; add a new file to

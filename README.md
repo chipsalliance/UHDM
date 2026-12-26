@@ -132,6 +132,10 @@ The model additions are still moving while the Alpha matures; they only add to t
  * The API reference of the hand-written headers (`BaseClass.h`, `Serializer.h`, `ExprEval.h`, the listeners, ...) is in their Doxygen comments. `make docs` builds the Sphinx site of [`docs/`](docs/index.md) (API reference, this README, the class reference and the other docs) into `build/docs`. It needs Doxygen and `pip install -r docs/requirements.txt`. [`.readthedocs.yaml`](.readthedocs.yaml) builds the same site on Read the Docs.
  * For LLM agents: [`llms.txt`](llms.txt) indexes the docs. The Claude Code skill [`.claude/skills/uhdm-usage`](.claude/skills/uhdm-usage/SKILL.md) covers loading, navigating, casting, folding, the tools, and changing the model.
 
+# Examples
+ * [`examples/`](examples/README.md) has small, standalone programs built against an installed UHDM with `pkg-config` (`make install PREFIX=...`, then `make -C examples PREFIX=...`): load a `.uhdm` file and walk the instance tree, build a design in memory and save it, write the hierarchy as a foldable HTML page, count objects and list always blocks with the listeners, trace a signal through the port connections, and the walk again in Python. None of them needs Surelog to run.
+ * For a full, real-world use of UHDM, see [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil), below.
+
 # Design Navigation
  * After Deserialization of the persisted design (elaborated or not) (Read [`module-port_test.cpp`](tests/module-port_test.cpp))
  * Client applications can elaborate optionally and use the VPI interface to navigate the Object Model and create their own internal data structures (Read [`tests/listener_elab_test.cpp`](tests/listener_elab_test.cpp))
@@ -146,12 +150,12 @@ The model additions are still moving while the Alpha matures; they only add to t
  * An optional linter (Listener) that warns about non-Synthesizable constructs can be found here: [`SynthSubset.cpp`](templates/SynthSubset.cpp)
  * An optional linter (Listener) that warns about diverse Verilog compliances post-elaboration can be found here: [`UhdmLint.cpp`](templates/UhdmLint.cpp)
  * An optionnal expression evaluator can be found here: [`ExprEval.cpp`](templates/ExprEval.cpp)
- * The Yosys front-end for UHDM, the most comprehensive open-source usage of UHDM, is [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil): a Yosys plugin whose `read_uhdm` command turns a UHDM database (SystemVerilog, VHDL or mixed) into RTLIL
+ * The Yosys front-end for UHDM, the most comprehensive open-source usage of UHDM, is [uhdm2rtlil](https://github.com/chipsalliance/uhdm2rtlil): a Yosys plugin whose `read_uhdm` command turns a UHDM database (SystemVerilog, VHDL or mixed) into RTLIL. It walks the whole elaborated design; [`src/frontends/uhdm/`](https://github.com/chipsalliance/uhdm2rtlil/tree/main/src/frontends/uhdm) has the module, port, expression, process and generate handling
  * The earlier Yosys-UHDM plugin can be found here: https://github.com/chipsalliance/yosys-f4pga-plugins/tree/main/systemverilog-plugin
  * The Verilator-UHDM plugin code can be found here: https://github.com/antmicro/verilator/blob/uhdm-verilator/src/UhdmAst.cpp
 
 # Linking libuhdm.a to your application
- * After instaling (`make install`), create your own executable (Read [`Makefile`](Makefile)) , ie:
+ * After instaling (`make install PREFIX=...`), `pkg-config --cflags --libs UHDM` (with `PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig`) gives the flags; [`examples/Makefile`](examples/Makefile) uses it. Or by hand (Read [`Makefile`](Makefile)), ie:
  * `$(CXX) -std=c++17 tests/test1.cpp -I/usr/local/include/uhdm -I/usr/local/include/uhdm/include /usr/local/lib/libuhdm.a /usr/local/lib/libcapnp.a /usr/local/lib/libkj.a -ldl -lutil -lm -lrt -lpthread -o test_inst`
 
 

@@ -154,12 +154,31 @@ jobs:
         make test_install_pkgconfig
       if: ${{ matrix.vendored_dependencies }}
 
+    # examples/ built with its plain Makefile against the install, and run
+    # on the design build_in_memory writes.  The runner has no Surelog, so
+    # the examples on a Surelog .uhdm (make -C examples run-surelog) are not
+    # run here.
+    - name: Examples
+      run: |
+        make -C examples PREFIX=$PREFIX run
+        echo "Skipped: make -C examples run-surelog (needs surelog on the PATH)"
+      if: ${{ matrix.vendored_dependencies }}
+
     - name: Build & Test (Shared)
       run: |
         make release-shared UHDM_WITH_PYTHON=ON
         make test-shared UHDM_WITH_PYTHON=ON
         make install-shared
         make test_install
+      if: ${{ !matrix.vendored_dependencies }}
+
+    # The same against the shared install, and examples/python/walk.py with
+    # the Python module of the build tree.
+    - name: Examples (Shared, Python)
+      run: |
+        make -C examples PREFIX=$PREFIX run
+        make -C examples PREFIX=$PREFIX run-python UHDM_PYTHONPATH=$PWD/build/python
+        echo "Skipped: make -C examples run-surelog (needs surelog on the PATH)"
       if: ${{ !matrix.vendored_dependencies }}
 
   macos:
