@@ -371,6 +371,7 @@ if (UHDM_BUILD_TESTS)
     tests/full_elab_test.cpp
     tests/full_name_test.cpp
     tests/garbage_collect_test.cpp
+    tests/handle_by_name_test.cpp
     tests/share_package_tf_test.cpp
     tests/group_membership_test.cpp
     tests/listener_elab_test.cpp

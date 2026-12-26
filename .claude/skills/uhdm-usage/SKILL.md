@@ -91,7 +91,19 @@ To get from a handle to its object, use
 `(const BaseClass*)((const uhdm_handle*)h)->object` (`UhdmDesignFromVpiHandle(h)`
 for a design).
 To get from an object to a handle, use `NewVpiHandle(obj)`. Release every
-handle you get.
+handle you get, and do not use a handle after releasing it.
+
+To find an object by name, `vpi_handle_by_name(name, scope)`:
+- a direct member of `scope` (`"clk"`), as `GetByVpiName()` finds it;
+- a hierarchical name relative to `scope` (`"u_core.u_alu.acc"`, through
+  generate blocks: `"g[2].u"`), or an absolute one (`"top.u_core"`; Surelog's
+  `"work@top..."` full names work too);
+- with a NULL scope, from the top of "the design": the designs of every
+  live Serializer (`Serializer::LiveDesigns()`). Pass a design handle as the
+  scope when several Serializers are alive.
+An escaped identifier (`\foo.bar `) is not split on its dot. For many
+lookups, walk once and keep a map from `VpiFullName()` to the object: the
+objects live as long as the Serializer.
 
 To walk the whole design:
 - **`UhdmListener`** (`<uhdm/UhdmListener.h>`) walks objects. Override

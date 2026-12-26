@@ -43,7 +43,7 @@ $(OUT)/design.uhdm: $(OUT)/build_in_memory
 	$(OUT)/build_in_memory $@
 
 run: $(BINS) $(OUT)/design.uhdm
-	$(OUT)/load_and_walk $(OUT)/design.uhdm
+	$(OUT)/load_and_walk $(OUT)/design.uhdm 'top.g_sync[0].u_sync' top.u_wide.clk
 	$(OUT)/hierarchy_html $(OUT)/design.uhdm $(OUT)/design.html
 	$(OUT)/listener $(OUT)/design.uhdm
 	$(OUT)/connectivity $(OUT)/design.uhdm top.clk
@@ -56,7 +56,7 @@ $(SURELOG_UHDM): data/design.sv
 	$(SURELOG) -parse -elabuhdm -nocache $< -o $(OUT)/surelog
 
 run-surelog: $(BINS) $(SURELOG_UHDM)
-	$(OUT)/load_and_walk $(SURELOG_UHDM)
+	$(OUT)/load_and_walk $(SURELOG_UHDM) 'work@top.g_sync[1].u_sync' top.u_narrow.q
 	$(OUT)/hierarchy_html $(SURELOG_UHDM) $(OUT)/surelog.html
 	$(OUT)/listener $(SURELOG_UHDM)
 	$(OUT)/connectivity $(SURELOG_UHDM) top.async_in

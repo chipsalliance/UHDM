@@ -25,11 +25,13 @@
 #include <uhdm/sv_vpi_user.h>
 #include <uhdm/vhpi_user.h>
 
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <iostream>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include <uhdm/NumUtils.h>
@@ -229,15 +231,281 @@ static vpiHandle NewHandle(UHDM_OBJECT_TYPE type, const void* object) {
 
 vpiHandle vpi_handle_by_index(vpiHandle object, PLI_INT32 indx) { return 0; }
 
-vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle refHandle) {
-  const uhdm_handle* const handle = (const uhdm_handle*)refHandle;
-  const BaseClass* const object = (const BaseClass*)handle->object;
-  if (object->GetSerializer()->GetSymbolId(name) ==
-      SymbolFactory::getBadId()) {
-    return nullptr;
+namespace {
+// vpi_handle_by_name() beyond a direct member of the scope (#1080): a
+// hierarchical name, relative to the scope or absolute from the top of the
+// design, and a NULL scope (IEEE 1800-2017 38.21: search from the top).
+
+// Splits a hierarchical name on its dots: "top.g[2].u.clk" ->
+// {"top", "g[2]", "u", "clk"}.  A dot inside brackets, or inside an escaped
+// identifier (a backslash up to the next white space: "\foo.bar "), does not
+// split.  Empty when the name is malformed (an empty component).
+std::vector<std::string_view> SplitHierName(std::string_view name) {
+  std::vector<std::string_view> components;
+  size_t start = 0;
+  size_t i = 0;
+  int32_t depth = 0;
+  while (i < name.size()) {
+    const char c = name[i];
+    if (c == '\\' && i == start) {
+      // An escaped identifier: up to white space, which ends it.
+      while (i < name.size() && !std::isspace((unsigned char)name[i])) ++i;
+      while (i < name.size() && std::isspace((unsigned char)name[i])) ++i;
+      continue;
+    }
+    if (c == '[') ++depth;
+    if (c == ']') --depth;
+    if (c == '.' && depth == 0) {
+      if (i == start) return {};
+      components.emplace_back(name.substr(start, i - start));
+      start = i + 1;
+    }
+    ++i;
   }
-  const BaseClass *const ref = object->GetByVpiName(std::string_view(name));
-  return (ref != nullptr) ? NewVpiHandle(ref) : nullptr;
+  if (start >= name.size()) return {};
+  components.emplace_back(name.substr(start));
+  return components;
+}
+
+// The spellings an object name may have for a name component: as written,
+// and, for an escaped identifier, without its trailing white space and
+// without the backslash too.
+bool NameMatches(std::string_view objectName, std::string_view component) {
+  if (objectName.empty()) return false;
+  if (objectName == component) return true;
+  if (!component.empty() && component.front() == '\\') {
+    std::string_view trimmed = component;
+    while (!trimmed.empty() && std::isspace((unsigned char)trimmed.back())) {
+      trimmed.remove_suffix(1);
+    }
+    if (objectName == trimmed) return true;
+    trimmed.remove_prefix(1);
+    if (objectName == trimmed) return true;
+    // The object name may keep its white space and the component not.
+    std::string_view obj = objectName;
+    while (!obj.empty() && std::isspace((unsigned char)obj.back())) {
+      obj.remove_suffix(1);
+    }
+    if (!obj.empty() && obj.front() == '\\') obj.remove_prefix(1);
+    return obj == trimmed;
+  }
+  // A top module instance is named "work@top" by Surelog: "top" matches it.
+  const size_t at = objectName.find('@');
+  return (at != std::string_view::npos) && (objectName.substr(at + 1) == component);
+}
+
+// The relations followed to the scopes below a scope (the instance tree).
+constexpr int32_t kScopeRelations[] = {
+    uhdmtopModules, vpiModule,    vpiInterface,   vpiProgram,
+    vpiGenScopeArray, vpiGenScope, vpiModuleArray, vpiInterfaceArray,
+    vpiProgramArray,  vpiInstanceArray, vpiNamedBegin, vpiNamedFork,
+    vpiTaskFunc,      vpiPackage};
+// The relations searched first for the last component of a name: a net or
+// a variable wins over a port of the same name.
+constexpr int32_t kObjectRelations[] = {vpiNet, vpiVariables, vpiArrayNet,
+                                        vpiReg, vpiRegArray};
+
+// The child of `scope` through `relation` named `component`.
+const BaseClass* FindIn(const BaseClass* scope, int32_t relation,
+                        std::string_view component) {
+  auto [single, ignored, vect] = scope->GetByVpiType(relation);
+  if (single != nullptr) {
+    return NameMatches(single->VpiName(), component) ? single : nullptr;
+  }
+  if (vect == nullptr) return nullptr;
+  for (const BaseClass* child : *vect) {
+    if (child != nullptr && NameMatches(child->VpiName(), component)) {
+      return child;
+    }
+  }
+  return nullptr;
+}
+
+// An elaborated generate block is a gen_scope_array per iteration (Surelog
+// names it "g[2]") holding one gen_scope with no name: a name goes through
+// the array into that scope.  A gen_scope_array named "g" holding gen_scopes
+// named "g[2]", "g[3]" is handled by FindChild().
+const BaseClass* Enter(const BaseClass* object) {
+  if (object->UhdmType() != uhdmgen_scope_array) return object;
+  const gen_scope_array* ga = static_cast<const gen_scope_array*>(object);
+  if (ga->Gen_scopes() != nullptr && ga->Gen_scopes()->size() == 1) {
+    return ga->Gen_scopes()->front();
+  }
+  return object;
+}
+
+// The child of `scope` named `component`: a scope when `last` is false, any
+// named object (net or variable first, as GetByVpiName() otherwise) when it
+// is true.
+const BaseClass* FindChild(const BaseClass* scope, std::string_view component,
+                           bool last) {
+  if (last) {
+    for (int32_t relation : kObjectRelations) {
+      if (const BaseClass* found = FindIn(scope, relation, component)) {
+        return found;
+      }
+    }
+  }
+  for (int32_t relation : kScopeRelations) {
+    if (const BaseClass* found = FindIn(scope, relation, component)) {
+      return found;
+    }
+  }
+  if (scope->UhdmType() == uhdmdesign) {
+    // A definition (allModules, ...) when no instance has that name.
+    for (int32_t relation : {uhdmallModules, uhdmallInterfaces,
+                             uhdmallPrograms, uhdmallPackages}) {
+      if (const BaseClass* found = FindIn(scope, relation, component)) {
+        return found;
+      }
+    }
+  }
+  // "g[2]" with a gen_scope_array "g": the gen_scope named "g[2]" in it.
+  const size_t bracket = component.find('[');
+  if (bracket != std::string_view::npos && bracket > 0) {
+    const std::string_view base = component.substr(0, bracket);
+    if (const BaseClass* array = FindIn(scope, vpiGenScopeArray, base)) {
+      if (const BaseClass* found = FindIn(array, vpiGenScope, component)) {
+        return found;
+      }
+    }
+  }
+  if (last) {
+    if (const BaseClass* found = scope->GetByVpiName(component)) return found;
+    if (!component.empty() && component.front() == '\\') {
+      std::string_view trimmed = component.substr(1);
+      while (!trimmed.empty() && std::isspace((unsigned char)trimmed.back())) {
+        trimmed.remove_suffix(1);
+      }
+      if (const BaseClass* found = scope->GetByVpiName(trimmed)) return found;
+    }
+  }
+  return nullptr;
+}
+
+// Resolves the components one at a time from `scope`.
+const BaseClass* ResolvePath(const BaseClass* scope,
+                             const std::vector<std::string_view>& components) {
+  const BaseClass* current = scope;
+  for (size_t i = 0; i < components.size(); ++i) {
+    const bool last = (i + 1 == components.size());
+    const BaseClass* child = FindChild(current, components[i], last);
+    if (child == nullptr) return nullptr;
+    current = last ? child : Enter(child);
+  }
+  return current;
+}
+
+// The full name of an object without the "work@" library prefix of the top.
+std::string_view StripLibrary(std::string_view fullName) {
+  const size_t at = fullName.find('@');
+  const size_t dot = fullName.find('.');
+  if (at != std::string_view::npos && (dot == std::string_view::npos || at < dot)) {
+    return fullName.substr(at + 1);
+  }
+  return fullName;
+}
+
+// The VpiFullName() of any object ("" when it has none, or when it is its
+// VpiName()).
+std::string_view FullNameOf(const BaseClass* object) {
+  const BaseClass::vpi_property_value_t value =
+      object->GetVpiPropertyValue(vpiFullName);
+  if (const char* const* text = std::get_if<const char*>(&value)) {
+    if (*text != nullptr) return *text;
+  }
+  return {};
+}
+
+// The object below `scope` (scopes, and the named objects of each scope)
+// whose VpiFullName() is `name`: the last resort, for a full name that is
+// not the path of names leading to the object.
+const BaseClass* FindByFullName(const BaseClass* scope, std::string_view name,
+                                std::vector<const BaseClass*>& stack) {
+  const std::string_view stripped = StripLibrary(name);
+  stack.assign(1, scope);
+  std::vector<const BaseClass*> visited;
+  while (!stack.empty()) {
+    const BaseClass* object = stack.back();
+    stack.pop_back();
+    if (std::find(visited.begin(), visited.end(), object) != visited.end()) {
+      continue;
+    }
+    visited.push_back(object);
+    for (int32_t relation : kObjectRelations) {
+      auto [single, ignored, vect] = object->GetByVpiType(relation);
+      if (vect == nullptr) continue;
+      for (const BaseClass* child : *vect) {
+        if (child == nullptr) continue;
+        const std::string_view full = FullNameOf(child);
+        if (!full.empty() && (full == name || StripLibrary(full) == stripped)) {
+          return child;
+        }
+      }
+    }
+    for (int32_t relation : kScopeRelations) {
+      auto [single, ignored, vect] = object->GetByVpiType(relation);
+      if (single != nullptr) stack.push_back(single);
+      if (vect == nullptr) continue;
+      for (const BaseClass* child : *vect) {
+        if (child == nullptr) continue;
+        const std::string_view full = FullNameOf(child);
+        if (!full.empty() && (full == name || StripLibrary(full) == stripped)) {
+          return child;
+        }
+        stack.push_back(child);
+      }
+    }
+  }
+  return nullptr;
+}
+
+// `name` from one scope: a direct member first (the behavior before #1080),
+// then a hierarchical path, then a full name.
+const BaseClass* LookUp(const BaseClass* scope, std::string_view name) {
+  if (scope->GetSerializer()->GetSymbolId(name) != SymbolFactory::getBadId()) {
+    if (const BaseClass* found = scope->GetByVpiName(name)) return found;
+  }
+  const std::vector<std::string_view> components = SplitHierName(name);
+  if (components.empty()) return nullptr;
+  if (const BaseClass* found = ResolvePath(scope, components)) return found;
+  // An absolute name from a scope below the top: resolve it from the design.
+  if (scope->UhdmType() != uhdmdesign && components.size() > 1) {
+    const BaseClass* top = scope;
+    while (top->VpiParent() != nullptr) top = top->VpiParent();
+    if (top != scope && top->UhdmType() == uhdmdesign) {
+      if (const BaseClass* found = ResolvePath(top, components)) return found;
+    }
+  }
+  std::vector<const BaseClass*> stack;
+  return FindByFullName(scope, name, stack);
+}
+}  // namespace
+
+vpiHandle vpi_handle_by_name(PLI_BYTE8* name, vpiHandle refHandle) {
+  if (name == nullptr || *name == '\0') return nullptr;
+  const std::string_view sname(name);
+  if (refHandle != nullptr) {
+    const uhdm_handle* const handle = (const uhdm_handle*)refHandle;
+    const BaseClass* const object = (const BaseClass*)handle->object;
+    if (object == nullptr) return nullptr;
+    const BaseClass* const ref = LookUp(object, sname);
+    return (ref != nullptr) ? NewVpiHandle(ref) : nullptr;
+  }
+  // A NULL scope: the top of the design.  UHDM has no single current design;
+  // this searches the designs of every live Serializer (LiveDesigns()).
+  for (const design* d : Serializer::LiveDesigns()) {
+    const std::vector<std::string_view> components = SplitHierName(sname);
+    if (components.empty()) return nullptr;
+    if (const BaseClass* found = ResolvePath(d, components)) {
+      return NewVpiHandle(found);
+    }
+    std::vector<const BaseClass*> stack;
+    if (const BaseClass* found = FindByFullName(d, sname, stack)) {
+      return NewVpiHandle(found);
+    }
+  }
+  return nullptr;
 }
 
 vpiHandle vpi_handle(PLI_INT32 type, vpiHandle refHandle) {

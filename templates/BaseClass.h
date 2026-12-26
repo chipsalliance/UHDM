@@ -302,7 +302,8 @@ class BaseClass : public RTTI {
 
   // TODO: Make the next three functions pure-virtual after transition to pygen.
   /// The first object among the members of this object whose VpiName() is
-  /// `name`, or nullptr. Used by vpi_handle_by_name().
+  /// `name`, or nullptr. vpi_handle_by_name() tries it first, before a
+  /// hierarchical name.
   virtual const BaseClass* GetByVpiName(std::string_view name) const;
 
   /// The members of this object for the VPI relation `type` (e.g.

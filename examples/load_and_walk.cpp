@@ -3,6 +3,11 @@
 //
 //   ./out/load_and_walk out/design.uhdm
 //   ./out/load_and_walk out/surelog/slpp_all/surelog.uhdm
+//   ./out/load_and_walk out/design.uhdm 'top.g_sync[0].u_sync' top.u_wide.clk
+//
+// The names after the file are looked up with vpi_handle_by_name(), which
+// takes a full hierarchical name with a NULL scope: no walk needed to get
+// back to an instance whose name you kept.
 //
 // A design has two trees (see the uhdm-usage skill, "Navigate"):
 //  - AllModules(): the module DEFINITIONS, one per module, parameters
@@ -106,8 +111,8 @@ void WalkScope(const BaseClass* scope, int depth) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 2) {
-    std::cerr << "usage: " << argv[0] << " <file.uhdm>\n";
+  if (argc < 2) {
+    std::cerr << "usage: " << argv[0] << " <file.uhdm> [full name...]\n";
     return 2;
   }
 
@@ -144,6 +149,25 @@ int main(int argc, char** argv) {
     }
     std::cout << "instance tree:\n";
     for (const module_inst* top : *d->TopModules()) WalkInstance(top, 1);
+  }
+
+  // Look up full names: a NULL scope searches from the top of the design
+  // (the top instances of the designs of the live Serializers); a scope
+  // handle makes the name relative to it.  Keep the handles you will use
+  // again, and vpi_release_handle() each one only when done with it: a
+  // released handle must not be used.  (Or keep the object pointers:
+  // the objects live as long as the Serializer.)
+  for (int i = 2; i < argc; ++i) {
+    vpiHandle h = vpi_handle_by_name(argv[i], nullptr);
+    if (h == nullptr) {
+      std::cout << argv[i] << ": not found\n";
+      continue;
+    }
+    const any* object = static_cast<const any*>(
+        reinterpret_cast<const uhdm_handle*>(h)->object);
+    std::cout << argv[i] << ": " << UhdmName(object->UhdmType()) << " "
+              << vpi_get_str(vpiFullName, h) << "\n";
+    vpi_release_handle(h);
   }
   return 0;
 }

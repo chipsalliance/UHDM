@@ -30,6 +30,7 @@
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -155,8 +156,41 @@ bool Serializer::Erase(const BaseClass* p) {
   }
 }
 
+namespace {
+// The live Serializers, in construction order (Serializer::LiveDesigns()).
+std::mutex& LiveSerializersMutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+std::vector<const Serializer*>& LiveSerializers() {
+  static std::vector<const Serializer*> serializers;
+  return serializers;
+}
+}  // namespace
+
+Serializer::Serializer() {
+  std::lock_guard<std::mutex> lock(LiveSerializersMutex());
+  LiveSerializers().push_back(this);
+}
+
 Serializer::~Serializer() {
+  {
+    std::lock_guard<std::mutex> lock(LiveSerializersMutex());
+    std::vector<const Serializer*>& live = LiveSerializers();
+    live.erase(std::remove(live.begin(), live.end(), this), live.end());
+  }
   Purge();
+}
+
+std::vector<const design*> Serializer::LiveDesigns() {
+  std::vector<const design*> designs;
+  std::lock_guard<std::mutex> lock(LiveSerializersMutex());
+  for (const Serializer* serializer : LiveSerializers()) {
+    serializer->ForEachObject(uhdmdesign, [&designs](BaseClass* object) {
+      designs.push_back(static_cast<const design*>(object));
+    });
+  }
+  return designs;
 }
 
 void Serializer::Purge() {
