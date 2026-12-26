@@ -17,4 +17,5 @@
 ## Optional
 
 - [Class diagram (PlantUML)](docs/class_hierarchy.puml): the inheritance only
+- [Class graph (Graphviz)](docs/class_hierarchy.dot): the inheritance, concrete classes blue, abstract ones green, with the groups each class is a member of; `make doc-hierarchy-svg` renders it
 - [templates/BaseClass.h](templates/BaseClass.h): the root class, alias `any`
