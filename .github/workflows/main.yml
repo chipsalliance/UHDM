@@ -5,6 +5,38 @@ on:
   pull_request:
 
 jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Git pull
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    # The version CMakeLists.txt pins (UHDM_CLANG_FORMAT_VERSION).
+    - name: Install clang-format 20
+      run: pip3 install clang-format==20.1.8 orderedmultidict
+
+    # The plain templates are formatted; generating twice with the
+    # formatter rewrites nothing and leaves every generated file formatted.
+    - name: Check the format
+      run: make format-check CLANG_FORMAT=$(which clang-format)
+
+    # The formatted generated code compiles: sorted includes expose a header
+    # that relied on another one's includes.
+    - name: Build with the generated code formatted
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y build-essential cmake
+        make release CPU_CORES=4 ADDITIONAL_CMAKE_OPTIONS="-DUHDM_CLANG_FORMAT_EXECUTABLE=$(which clang-format)"
+        grep -q "clang-format" build/generated/generate_format.txt
+
   docs:
     name: docs
     runs-on: ubuntu-24.04

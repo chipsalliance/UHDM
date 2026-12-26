@@ -37,8 +37,8 @@
 #include <uhdm/uhdm_forward_decl.h>
 
 #include <functional>
-#include <map>
 #include <iostream>
+#include <map>
 #include <sstream>
 
 namespace UHDM {
@@ -65,11 +65,11 @@ typedef std::function<task_func*(std::string_view name, const any* inst)>
 /// Expression evaluator: folds UHDM expressions into constants.
 ///
 /// Make one ExprEval and call reduceExpr() on an expression, with the scope
-/// (`inst`: a module_inst, package, gen_scope, design, ...) its names are looked
-/// up in. Names are resolved in the param_assigns, parameters, variables, nets
-/// and typespecs of that scope and of its VpiParent() chain; `pkg::name` is
-/// resolved in the packages of the design. A client can add its own lookup with
-/// the setGet...Functor() hooks.
+/// (`inst`: a module_inst, package, gen_scope, design, ...) its names are
+/// looked up in. Names are resolved in the param_assigns, parameters,
+/// variables, nets and typespecs of that scope and of its VpiParent() chain;
+/// `pkg::name` is resolved in the packages of the design. A client can add its
+/// own lookup with the setGet...Functor() hooks.
 ///
 /// Conventions shared by most members:
 /// - `invalidValue` is an in/out flag: initialize it to false. It is set to
@@ -96,10 +96,11 @@ class ExprEval {
    */
   /// Size in bits of a typespec, or of the type of an object (variable, net,
   /// expression, ...). With `full` false only the last range is counted; with
-  /// `full` true all ranges are. Returns 0 for nullptr; sets `invalidValue` when
-  /// the size cannot be computed.
+  /// `full` true all ranges are. Returns 0 for nullptr; sets `invalidValue`
+  /// when the size cannot be computed.
   uint64_t size(
-      const any* typespec, bool& invalidValue, const any* inst, const any* pexpr,
+      const any* typespec, bool& invalidValue, const any* inst,
+      const any* pexpr,
       bool full /* false: use only last range size, true: use all ranges */,
       bool muteError = false);
 #endif
@@ -107,9 +108,7 @@ class ExprEval {
   /// Same as the object overload, from VPI handles (`inst` and `pexpr` may be
   /// null). This is the overload SWIG exposes.
   uint64_t size(
-      const vpiHandle typespec,
-      bool& invalidValue,
-      const vpiHandle inst,
+      const vpiHandle typespec, bool& invalidValue, const vpiHandle inst,
       const vpiHandle pexpr,
       bool full /* false: use only last range size, true: use all ranges */,
       bool muteError = false);
@@ -138,17 +137,16 @@ class ExprEval {
      retries with the statement when that produced no constant -- see
      reduceStmtExpr's comment in ExprEval.cpp. */
   /// reduceExpr() for the condition or return expression of a statement of a
-  /// constant function: reduces with no parent first, and retries with `stmt` as
-  /// parent only when the expression holds a hier_path and did not fold (so a
-  /// member of a struct formal resolves).
+  /// constant function: reduces with no parent first, and retries with `stmt`
+  /// as parent only when the expression holds a hier_path and did not fold (so
+  /// a member of a struct formal resolves).
   expr* reduceStmtExpr(const any* object, bool& invalidValue, const any* inst,
                        const any* stmt, bool muteErrors = false);
 
   /// Width in bits of one element of the type of `exp` (the element of a packed
-  /// or unpacked array, the width of an integer type, ...), as used to index bit
-  /// selects. 1 when unknown or when `exp` is nullptr.
-  uint64_t getWordSize(const expr *exp, const any *inst,
-                                const any *pexpr);
+  /// or unpacked array, the width of an integer type, ...), as used to index
+  /// bit selects. 1 when unknown or when `exp` is nullptr.
+  uint64_t getWordSize(const expr* exp, const any* inst, const any* pexpr);
 
   /// Unsigned value of a constant, parsed from its VpiValue(). 0 for nullptr, a
   /// non-constant or a value that does not parse; there is no validity flag, so
@@ -163,30 +161,33 @@ class ExprEval {
   /// The value of `name` seen from scope `inst`: looked up in the
   /// param_assigns, parameters and enum literals of `inst` and of its parents
   /// (`pkg::name` in package pkg), then reduced with reduceExpr() when it is an
-  /// expression. Falls back to the value functor. Returns nullptr when not found,
-  /// or when `inst` and `pexpr` are both nullptr. `checkLoop` is a loop guard:
-  /// nullptr is returned when the value found is that object.
+  /// expression. Falls back to the value functor. Returns nullptr when not
+  /// found, or when `inst` and `pexpr` are both nullptr. `checkLoop` is a loop
+  /// guard: nullptr is returned when the value found is that object.
   any* getValue(std::string_view name, const any* inst, const any* pexpr,
                 bool muteError = false, const any* checkLoop = nullptr);
 
   /// The object `name` declares, seen from `pexpr` then `inst`: first the
   /// variables, io_decls, parameters and loop variables of `pexpr` and its
-  /// parents (class members and base classes included), then the nets, variables,
-  /// param_assigns, typespecs and sub-scopes of `inst` and its parents up to the
-  /// enclosing module_inst, then getValue(). Falls back to the object functor;
-  /// nullptr when not found.
+  /// parents (class members and base classes included), then the nets,
+  /// variables, param_assigns, typespecs and sub-scopes of `inst` and its
+  /// parents up to the enclosing module_inst, then getValue(). Falls back to
+  /// the object functor; nullptr when not found.
   any* getObject(std::string_view name, const any* inst, const any* pexpr,
                  bool muteError = false);
 
   /// Signed 64-bit value of a constant, an enum_var or a parameter. Sets
-  /// `invalidValue` for any other object (nullptr included), for a constant wider
-  /// than 64 bits and for a value that does not parse. With `strict` false, a
-  /// binary constant that does not parse (e.g. x or z bits) is not flagged.
-  int64_t get_value(bool& invalidValue, const UHDM::expr* expr, bool strict = true);
+  /// `invalidValue` for any other object (nullptr included), for a constant
+  /// wider than 64 bits and for a value that does not parse. With `strict`
+  /// false, a binary constant that does not parse (e.g. x or z bits) is not
+  /// flagged.
+  int64_t get_value(bool& invalidValue, const UHDM::expr* expr,
+                    bool strict = true);
 
   /// Unsigned 64-bit value of a constant or an enum_var; same rules as
   /// get_value().
-  uint64_t get_uvalue(bool& invalidValue, const UHDM::expr* expr, bool strict = true);
+  uint64_t get_uvalue(bool& invalidValue, const UHDM::expr* expr,
+                      bool strict = true);
 
   /// Value of a constant as a long double: a real constant is parsed, any other
   /// constant goes through get_value(). Sets `invalidValue` for a non-constant.
@@ -225,8 +226,8 @@ class ExprEval {
      reorderAssignmentPattern has reversed them, VpiReordered), as a 1-bit
      constant; nullptr when it cannot be folded. */
   /// Bit `index` of the packed value of struct assignment pattern `op`
-  /// (operands in member order), as a new 1-bit constant; nullptr when it cannot
-  /// be folded.
+  /// (operands in member order), as a new 1-bit constant; nullptr when it
+  /// cannot be folded.
   constant* reduceStructPatternBitSelect(const operation* op, uint64_t index,
                                          const any* inst, const any* pexpr,
                                          bool muteError = false);
@@ -235,8 +236,8 @@ class ExprEval {
      MSB first (same operand conventions as reduceStructPatternBitSelect);
      false when a member cannot be folded to known bits. */
   /// The packed value of struct assignment pattern `op` as a bit string, most
-  /// significant bit first, in `bits`; false when a member does not fold to known
-  /// bits.
+  /// significant bit first, in `bits`; false when a member does not fold to
+  /// known bits.
   bool structPatternBits(const operation* op, std::string& bits,
                          const any* inst, const any* pexpr,
                          bool muteError = false);
@@ -247,16 +248,12 @@ class ExprEval {
                            const VectorOfany* ordered,
                            std::vector<const typespec*> fieldTypes);
 
-   /// What decodeHierPath() and hierarchicalSelector() return for a path: its
-   /// VALUE, its TYPESPEC, or the MEMBER object it names.
-   enum class ReturnType {
-    VALUE,
-    TYPESPEC,
-    MEMBER
-  };
+  /// What decodeHierPath() and hierarchicalSelector() return for a path: its
+  /// VALUE, its TYPESPEC, or the MEMBER object it names.
+  enum class ReturnType { VALUE, TYPESPEC, MEMBER };
   /// Resolves hierarchical path `path` (`a.b[2].c`): the first element with
-  /// getObject(), the rest with hierarchicalSelector(). Returns what `returnType`
-  /// asks for, or nullptr with `invalidValue` set when it cannot.
+  /// getObject(), the rest with hierarchicalSelector(). Returns what
+  /// `returnType` asks for, or nullptr with `invalidValue` set when it cannot.
   any* decodeHierPath(hier_path* path, bool& invalidValue, const any* inst,
                       const any* pexpr, ReturnType returnType,
                       bool muteError = false);
@@ -274,10 +271,10 @@ class ExprEval {
   typedef std::vector<const instance*> Scopes;
 
   /// Evaluates a call of constant function `func` with arguments `args`,
-  /// seen from scope `inst`, and returns its result, usually a constant. Returns
-  /// nullptr with `invalidValue` set when `func` is nullptr or the call cannot be
-  /// evaluated. The locals live in a scratch module_inst made in the Serializer
-  /// of `func`.
+  /// seen from scope `inst`, and returns its result, usually a constant.
+  /// Returns nullptr with `invalidValue` set when `func` is nullptr or the call
+  /// cannot be evaluated. The locals live in a scratch module_inst made in the
+  /// Serializer of `func`.
   UHDM::expr* evalFunc(UHDM::function* func, std::vector<UHDM::any*>* args,
                        bool& invalidValue, const any* inst, UHDM::any* pexpr,
                        bool muteError = false);
@@ -300,17 +297,16 @@ class ExprEval {
   // innermost `y` value instead of the enclosing scope's `y`.
   /// Evaluates the statements of a begin or named_begin block for evalStmt();
   /// the block's variables shadow outer ones of the same name while it runs.
-  void evalBlock_(std::string_view funcName, Scopes& scopes,
-                  bool& invalidValue, bool& continue_flag, bool& break_flag,
-                  bool& return_flag,
+  void evalBlock_(std::string_view funcName, Scopes& scopes, bool& invalidValue,
+                  bool& continue_flag, bool& break_flag, bool& return_flag,
                   VectorOfvariables* variables, VectorOfany* stmts,
                   std::map<std::string, const typespec*>& local_vars,
                   bool muteError);
 
   /// Constant-function helper: reduces `rhsexp` and stores it as the value of
   /// variable `lhs` (the name of `lhsexp` when `lhs` is empty) in the
-  /// param_assigns of scope `inst`. `opType` is vpiAddOp, vpiSubOp, vpiMultOp or
-  /// vpiDivOp for a compound assignment. Returns `invalidValue`.
+  /// param_assigns of scope `inst`. `opType` is vpiAddOp, vpiSubOp, vpiMultOp
+  /// or vpiDivOp for a compound assignment. Returns `invalidValue`.
   bool setValueInInstance(std::string_view lhs, any* lhsexp, expr* rhsexp,
                           bool& invalidValue, Serializer& s, const any* inst,
                           const any* scope_exp,
@@ -332,7 +328,9 @@ class ExprEval {
    * polluting value resolution. */
   /// Lookup of the declared typespec of a name (not its value), used for the
   /// struct layout of parameters whose value carries no typespec.
-  void setGetTypespecFunctor(GetObjectFunctor func) { getTypespecFunctor = func; }
+  void setGetTypespecFunctor(GetObjectFunctor func) {
+    getTypespecFunctor = func;
+  }
   /// Lookup consulted first by getTaskFunc().
   void setGetTaskFuncFunctor(GetTaskFuncFunctor func) {
     getTaskFuncFunctor = func;
@@ -346,7 +344,7 @@ class ExprEval {
   /// Splits `str` at each occurrence of `multichar_separator` (e.g. "::"). The
   /// views point into `str`. Empty for an empty `str`.
   std::vector<std::string_view> tokenizeMulti(
-    std::string_view str, std::string_view multichar_separator);
+      std::string_view str, std::string_view multichar_separator);
 #endif
  private:
   GetObjectFunctor getObjectFunctor = nullptr;

@@ -70,32 +70,32 @@ static inline constexpr std::string_view kEmpty("");
 /// necessarily pointing at the object, when it is present.
 class VisitedSet {
  public:
-  typedef const BaseClass *value_type;
-  typedef const BaseClass *key_type;
-  typedef std::vector<const BaseClass *>::const_iterator const_iterator;
+  typedef const BaseClass* value_type;
+  typedef const BaseClass* key_type;
+  typedef std::vector<const BaseClass*>::const_iterator const_iterator;
   typedef const_iterator iterator;
 
   /// Adds `object` if absent. The bool is true when it was added; the
   /// iterator is meaningful only in that case.
-  std::pair<iterator, bool> insert(const BaseClass *object) {
+  std::pair<iterator, bool> insert(const BaseClass* object) {
     if (contains(object)) return {members_.end(), false};
     add(object);
     return {members_.end() - 1, true};
   }
   /// Same as insert().
-  std::pair<iterator, bool> emplace(const BaseClass *object) {
+  std::pair<iterator, bool> emplace(const BaseClass* object) {
     return insert(object);
   }
   /// end() when `object` is absent; otherwise an iterator that is not end().
-  iterator find(const BaseClass *object) const {
+  iterator find(const BaseClass* object) const {
     return contains(object) ? members_.begin() : members_.end();
   }
   /// 1 when `object` is in the set, 0 otherwise.
-  size_t count(const BaseClass *object) const {
+  size_t count(const BaseClass* object) const {
     return contains(object) ? 1 : 0;
   }
   /// True when `object` is in the set.
-  bool contains(const BaseClass *object) const;
+  bool contains(const BaseClass* object) const;
   /// Iterates over the members in the order they were inserted.
   iterator begin() const { return members_.begin(); }
   iterator end() const { return members_.end(); }
@@ -112,12 +112,12 @@ class VisitedSet {
 
  private:
   static constexpr size_t kDenseAt = 4096;
-  void add(const BaseClass *object);
-  void mark(const BaseClass *object);
-  std::vector<const BaseClass *> members_;
-  std::unordered_set<const BaseClass *> small_;  // until kDenseAt members
-  std::vector<uint64_t> bits_;                   // after: a bit per UhdmId
-  std::unordered_set<const BaseClass *> noid_;   // after: objects with no id
+  void add(const BaseClass* object);
+  void mark(const BaseClass* object);
+  std::vector<const BaseClass*> members_;
+  std::unordered_set<const BaseClass*> small_;  // until kDenseAt members
+  std::vector<uint64_t> bits_;                  // after: a bit per UhdmId
+  std::unordered_set<const BaseClass*> noid_;   // after: objects with no id
   bool dense_ = false;
 };
 
@@ -192,8 +192,8 @@ class CompareContext : public RTTI {
 /// (vpi_user.cpp) and the tools call on any object.
 ///
 /// Objects are made only by a Serializer (e.g. MakeModule_inst()), which
-/// owns them: never `new` or `delete` one. An object lives until its Serializer is
-/// destroyed, purged or restored again, or the object is erased
+/// owns them: never `new` or `delete` one. An object lives until its Serializer
+/// is destroyed, purged or restored again, or the object is erased
 /// (Serializer::Erase(), Serializer::GarbageCollect()).
 ///
 /// To test or change the class of an object, use UhdmType() for an exact
@@ -455,7 +455,7 @@ class FactoryT final {
   /// Deletes every object not in `container` (which needs find() and
   /// end()); used by Serializer::GarbageCollect().
   template <typename Container>
-  void EraseIfNotIn(const Container &container) {
+  void EraseIfNotIn(const Container& container) {
     objects_t keepers;
     for (typename objects_t::reference obj : objects_) {
       if (container.find(obj) == container.end()) {

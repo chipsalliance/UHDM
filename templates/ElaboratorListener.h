@@ -88,8 +88,8 @@ class ElaboratorListener final : public VpiListener {
   bool sharePackageTaskFuncs() const { return sharePackageTaskFuncs_; }
   // The package-elaborated copy of a package task/function, if any.
   /// The package-elaborated copy of `tf` (the original or the copy itself), or
-  /// nullptr when there is none (not a package subroutine, or the package is not
-  /// elaborated yet).
+  /// nullptr when there is none (not a package subroutine, or the package is
+  /// not elaborated yet).
   task_func* packageTaskFuncClone(const task_func* tf) const {
     auto it = packageTaskFuncClones_.find(tf);
     return it == packageTaskFuncClones_.end() ? nullptr : it->second;
@@ -112,7 +112,9 @@ class ElaboratorListener final : public VpiListener {
   /// Set by VpiListener around a port's high conn: while set, the bind*()
   /// lookups skip the innermost scope, so names resolve in the instantiating
   /// one.
-  void ignoreLastInstance(bool ignore) override { ignoreLastInstance_ = ignore; }
+  void ignoreLastInstance(bool ignore) override {
+    ignoreLastInstance_ = ignore;
+  }
 
   // Bind to a net in the current instance
   /// The object `name` denotes in the net maps (nets, variables, interfaces,

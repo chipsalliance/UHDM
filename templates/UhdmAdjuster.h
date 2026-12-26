@@ -48,10 +48,10 @@ class UhdmAdjuster final : public VpiListener {
  public:
   /// \param serializer makes the new objects
   /// \param des the design walked; its packages resolve `pkg::f()` calls
-  UhdmAdjuster(Serializer* serializer, design* des) : serializer_(serializer), design_(des) {}
+  UhdmAdjuster(Serializer* serializer, design* des)
+      : serializer_(serializer), design_(des) {}
 
  private:
-  
   void leaveCase_stmt(const case_stmt* object, vpiHandle handle) final;
   void leaveOperation(const operation* object, vpiHandle handle) final;
   void leaveSys_func_call(const sys_func_call* object, vpiHandle handle) final;

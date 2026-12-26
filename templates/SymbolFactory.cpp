@@ -100,7 +100,7 @@ SymbolId SymbolFactory::copyFrom(SymbolId id, const SymbolFactory* rhs) {
 }
 
 void SymbolFactory::AppendSymbols(int64_t up_to,
-                                std::vector<std::string_view>* dest) const {
+                                  std::vector<std::string_view>* dest) const {
   if (m_parent) m_parent->AppendSymbols(m_idOffset, dest);
   up_to -= m_idOffset;
   assert(up_to >= 0);

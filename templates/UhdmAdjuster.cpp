@@ -134,7 +134,8 @@ void UhdmAdjuster::leaveCase_stmt(const case_stmt* object, vpiHandle handle) {
         expressions.push((const expr*)actual);
       } else if (type == UHDM_OBJECT_TYPE::uhdmlogic_net) {
         const any* parent = exp->VpiParent();
-        if (parent && (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst)) {
+        if (parent &&
+            (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmmodule_inst)) {
           module_inst* mod = (module_inst*)parent;
           if (mod->Cont_assigns()) {
             for (cont_assign* cass : *mod->Cont_assigns()) {
@@ -205,13 +206,11 @@ void UhdmAdjuster::leaveModule_inst(const module_inst* object,
   if (!scopes_.empty()) scopes_.pop_back();
 }
 
-void UhdmAdjuster::enterPackage(const package* object,
-                                    vpiHandle handle) {
+void UhdmAdjuster::enterPackage(const package* object, vpiHandle handle) {
   scopes_.push_back(object);
 }
 
-void UhdmAdjuster::leavePackage(const package* object,
-                                    vpiHandle handle) {
+void UhdmAdjuster::leavePackage(const package* object, vpiHandle handle) {
   if (!scopes_.empty()) scopes_.pop_back();
 }
 
@@ -279,8 +278,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
       } else if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmcont_assign) {
         cont_assign* assign = (cont_assign*)parent;
         const any* lhs = assign->Lhs();
-        if (assign->Rhs() != object)
-          return;
+        if (assign->Rhs() != object) return;
         if (lhs->UhdmType() == UHDM_OBJECT_TYPE::uhdmhier_path) {
           hier_path* path = (hier_path*)lhs;
           any* last = path->Path_elems()->back();
@@ -305,8 +303,8 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
         } else if (lhs->UhdmType() == UHDM_OBJECT_TYPE::uhdmref_obj) {
           ref_obj* ref = (ref_obj*)lhs;
           const any* actual = ref->Actual_group();
-          uint64_t tmp = eval.size(actual, invalidValue, currentInstance(), assign,
-                                   true, true);
+          uint64_t tmp = eval.size(actual, invalidValue, currentInstance(),
+                                   assign, true, true);
           if (!invalidValue) {
             size = static_cast<int32_t>(tmp);
           }
@@ -344,7 +342,8 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
   }
 }
 
-void UhdmAdjuster::updateParentWithReducedExpression(const any* object, const any* parent) {
+void UhdmAdjuster::updateParentWithReducedExpression(const any* object,
+                                                     const any* parent) {
   bool invalidValue = false;
   ExprEval eval(true);
   eval.reduceExceptions({vpiAssignmentPatternOp, vpiMultiAssignmentPatternOp,
@@ -380,7 +379,7 @@ void UhdmAdjuster::updateParentWithReducedExpression(const any* object, const an
       assign->Rhs(tmp);
     }
   } else if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmindexed_part_select) {
-    indexed_part_select* pselect = (indexed_part_select*) parent;
+    indexed_part_select* pselect = (indexed_part_select*)parent;
     if (pselect->Base_expr() == object) {
       pselect->Base_expr(tmp);
     }
@@ -388,7 +387,7 @@ void UhdmAdjuster::updateParentWithReducedExpression(const any* object, const an
       pselect->Width_expr(tmp);
     }
   } else if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmpart_select) {
-    part_select* pselect = (part_select*) parent;
+    part_select* pselect = (part_select*)parent;
     if (pselect->Left_range() == object) {
       pselect->Left_range(tmp);
     }
@@ -396,7 +395,7 @@ void UhdmAdjuster::updateParentWithReducedExpression(const any* object, const an
       pselect->Right_range(tmp);
     }
   } else if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmbit_select) {
-    bit_select* pselect = (bit_select*) parent;
+    bit_select* pselect = (bit_select*)parent;
     if (pselect->VpiIndex() == object) {
       pselect->VpiIndex(tmp);
     }

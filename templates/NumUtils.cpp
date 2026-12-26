@@ -95,7 +95,7 @@ std::string NumUtils::toBinary(int32_t size, uint64_t val) {
       result += tmp[i];
   } else {
     result.reserve(size);
-    for (uint32_t i = 0; i < (uint32_t) (size - bitFieldSize); i++) {
+    for (uint32_t i = 0; i < (uint32_t)(size - bitFieldSize); i++) {
       result += "0";
     }
     for (uint32_t i = 0; i < bitFieldSize; i++) {
@@ -138,7 +138,8 @@ inline constexpr bool from_chars_available_v = from_chars_available<T>::value;
 
 #if defined(_MSC_VER)
 #pragma warning(push)
-#pragma warning(disable: 4505)  // unreferenced function with internal linkage has been removed
+#pragma warning(disable : 4505)  // unreferenced function with internal linkage
+                                 // has been removed
 #endif
 // Copy everything that looks like a number into output iterator.
 static void CopyNumberTo(const char *in_begin, const char *in_end,

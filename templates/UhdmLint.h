@@ -42,15 +42,17 @@
 namespace UHDM {
 class Serializer;
 /// VpiListener that lints a design. Walk it with listenDesigns(). Each
-/// finding goes to the Serializer's error handler (Serializer::SetErrorHandler())
-/// as an ErrorType, a message and up to two objects; nothing is returned.
-/// Findings on objects of VHDL design units are dropped. Several checks skip
-/// the definitions (AllModules()) and look at the instance tree only.
+/// finding goes to the Serializer's error handler
+/// (Serializer::SetErrorHandler()) as an ErrorType, a message and up to two
+/// objects; nothing is returned. Findings on objects of VHDL design units are
+/// dropped. Several checks skip the definitions (AllModules()) and look at the
+/// instance tree only.
 class UhdmLint final : public VpiListener {
  public:
   /// \param serializer whose error handler receives the findings
   /// \param des the design to lint
-  UhdmLint(Serializer* serializer, design* des) : serializer_(serializer), design_(des) {}
+  UhdmLint(Serializer* serializer, design* des)
+      : serializer_(serializer), design_(des) {}
 
  private:
   // Reports a finding through the serializer's error handler.  The checks
@@ -112,7 +114,8 @@ class UhdmLint final : public VpiListener {
   void leaveProperty_spec(const property_spec* object,
                           vpiHandle handle) override;
 
-  void leaveSys_func_call(const sys_func_call* object, vpiHandle handle) override;
+  void leaveSys_func_call(const sys_func_call* object,
+                          vpiHandle handle) override;
 
   void leavePort(const port* object, vpiHandle handle) override;
   void leaveSwitch_tran(const switch_tran* object, vpiHandle handle) override;
@@ -165,8 +168,7 @@ class UhdmLint final : public VpiListener {
 
   void reportUndefinedTaskFunc(const tf_call* call, bool bound);
 
-  void leaveParam_assign(const param_assign* object,
-                         vpiHandle handle) override;
+  void leaveParam_assign(const param_assign* object, vpiHandle handle) override;
 
   void checkConstantExpr(const any* expr, bool netsOnly);
   void checkContAssignLhsSelects(const any* lhs);
@@ -179,8 +181,7 @@ class UhdmLint final : public VpiListener {
   void checkStreamFits(const any* lhs, const any* rhs, const any* where);
   const module_inst* elabInstanceOf(const module_inst* mi);
   const any* instHierVar(const hier_path* hp, const any* where);
-  void checkEnumDuplicateValues(const enum_typespec* object,
-                                uint64_t baseSize);
+  void checkEnumDuplicateValues(const enum_typespec* object, uint64_t baseSize);
 
   void checkMultiContAssign(const std::vector<UHDM::cont_assign*>* assigns);
 

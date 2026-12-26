@@ -120,11 +120,21 @@ static bool evalIndex(const expr* index, int64_t& result) {
     if (!evalIndex((const expr*)(*op->Operands())[0], lhs)) return false;
     if (!evalIndex((const expr*)(*op->Operands())[1], rhs)) return false;
     switch (op->VpiOpType()) {
-      case vpiAddOp: result = lhs + rhs; return true;
-      case vpiSubOp: result = lhs - rhs; return true;
-      case vpiMultOp: result = lhs * rhs; return true;
-      case vpiDivOp: if (rhs == 0) return false; result = lhs / rhs; return true;
-      default: return false;
+      case vpiAddOp:
+        result = lhs + rhs;
+        return true;
+      case vpiSubOp:
+        result = lhs - rhs;
+        return true;
+      case vpiMultOp:
+        result = lhs * rhs;
+        return true;
+      case vpiDivOp:
+        if (rhs == 0) return false;
+        result = lhs / rhs;
+        return true;
+      default:
+        return false;
     }
   }
   return false;
@@ -393,7 +403,8 @@ tf_call* method_task_call::DeepClone(BaseClass* parent,
 // The package `o` is declared in, if any.
 static const package* enclosingPackage(const any* o) {
   for (; o != nullptr; o = o->VpiParent()) {
-    if (o->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage) return (const package*)o;
+    if (o->UhdmType() == UHDM_OBJECT_TYPE::uhdmpackage)
+      return (const package*)o;
   }
   return nullptr;
 }
@@ -607,14 +618,12 @@ static const typespec* boundTypeParamTypespec(const typespec* ts,
   for (; inst != nullptr; inst = enclosingInstance(inst->VpiParent())) {
     if (inst->Parameters() == nullptr) continue;
     const instance* def = findDefinition(d, inst->VpiDefName());
-    if (def == nullptr || def == inst || def->Parameters() == nullptr)
-      continue;
+    if (def == nullptr || def == inst || def->Parameters() == nullptr) continue;
     for (const any* p : *def->Parameters()) {
       const type_parameter* tp = any_cast<const type_parameter*>(p);
       if (tp == nullptr || tp->Typespec() == nullptr) continue;
       const typespec* dts = tp->Typespec()->Actual_typespec();
-      if (dts == nullptr || (dts != ts && !sameSourceRange(dts, ts)))
-        continue;
+      if (dts == nullptr || (dts != ts && !sameSourceRange(dts, ts))) continue;
       for (const any* ip : *inst->Parameters()) {
         const type_parameter* itp = any_cast<const type_parameter*>(ip);
         if (itp == nullptr || itp->VpiName() != tp->VpiName()) continue;
@@ -966,14 +975,13 @@ cont_assign* cont_assign::DeepClone(BaseClass* parent,
   if (auto obj = Lhs()) {
     lhs = obj->DeepClone(clone, context);
     if (lhs->UhdmType() == uhdmhier_path) {
-      hier_path* path = (hier_path*) lhs;
+      hier_path* path = (hier_path*)lhs;
       any* last = path->Path_elems()->back();
       if (ref_obj* ro = any_cast<ref_obj*>(last)) {
         if (net* n = any_cast<net*>(ro->Actual_group())) {
           // The net parent has to be the same as a current scope
-          if (n->VpiParent() == parent)
-            lhs = n;
-        } 
+          if (n->VpiParent() == parent) lhs = n;
+        }
       }
     }
     clone->Lhs(lhs);
@@ -981,14 +989,13 @@ cont_assign* cont_assign::DeepClone(BaseClass* parent,
   if (auto obj = Rhs()) {
     expr* rhs = obj->DeepClone(clone, context);
     if (rhs->UhdmType() == uhdmhier_path) {
-      hier_path* path = (hier_path*) rhs;
+      hier_path* path = (hier_path*)rhs;
       any* last = path->Path_elems()->back();
       if (ref_obj* ro = any_cast<ref_obj*>(last)) {
         if (constant* c = any_cast<constant*>(ro->Actual_group())) {
           // The constant parrent's parent has to be the same as a current scope
-          if (c->VpiParent()->VpiParent() == parent)
-            rhs = c;
-        } 
+          if (c->VpiParent()->VpiParent() == parent) rhs = c;
+        }
       }
     }
     clone->Rhs(rhs);
@@ -1299,8 +1306,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
           if (const expr* cloned_index = cloned_bs->VpiIndex()) {
             int64_t indexVal = 0;
             if (evalIndex(cloned_index, indexVal)) {
-              nameResolved = std::string(name) + "[" +
-                             std::to_string(indexVal) + "]";
+              nameResolved =
+                  std::string(name) + "[" + std::to_string(indexVal) + "]";
             }
           }
         }
@@ -2071,10 +2078,10 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                   if (d == nullptr)
                     d = elaboratorContext->m_elaborator.currentDesign();
                   const std::string nestedName =
-                      std::string(mod->VpiDefName()) + "::" +
-                      std::string(name);
+                      std::string(mod->VpiDefName()) + "::" + std::string(name);
                   if (const instance* nested = findDefinition(d, nestedName)) {
-                    const module_inst* nm = any_cast<const module_inst*>(nested);
+                    const module_inst* nm =
+                        any_cast<const module_inst*>(nested);
                     if (nm != nullptr &&
                         (nm->Ports() == nullptr || nm->Ports()->empty())) {
                       if (ref_obj* cro = any_cast<ref_obj*>(current)) {
@@ -2223,12 +2230,13 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                   }
                 }
                 // An interface reached only through a modport PORT exposes its
-                // resolved parameters/localparams on Param_assigns() (elaborated
-                // by NetlistElaboration::elab_interface_), not on Parameters().
-                // Bind `<port>.CFG` / `<port>.CFG_BUS_OFF` to the param on the
-                // Lhs so a terminal read gets its value and a nested struct-param
-                // chain (`sub.CFG.HSK.DLY`) continues into the uhdmparameter case
-                // below (rp32 SoC TCB lib: logsize2byteena / register_* / demux).
+                // resolved parameters/localparams on Param_assigns()
+                // (elaborated by NetlistElaboration::elab_interface_), not on
+                // Parameters(). Bind `<port>.CFG` / `<port>.CFG_BUS_OFF` to the
+                // param on the Lhs so a terminal read gets its value and a
+                // nested struct-param chain (`sub.CFG.HSK.DLY`) continues into
+                // the uhdmparameter case below (rp32 SoC TCB lib:
+                // logsize2byteena / register_* / demux).
                 if (!found && interf->Param_assigns()) {
                   for (param_assign* pa : *interf->Param_assigns()) {
                     const any* lhs = pa->Lhs();
@@ -2275,13 +2283,14 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     }
                   }
                 }
-                // Interface signals (nets/vars) resolve BEFORE modport io_decls:
-                // for `iface.member` (direct interface access, previous is the
-                // interface instance) the member is the actual signal, not a
-                // modport I/O declaration.  Matching a modport io_decl here would
-                // bind `req` to an io_decl, and a following `.field` element could
-                // no longer resolve (io_decl has no member scope) — it would fall
-                // back to the global bind and hit a same-named enclosing signal.
+                // Interface signals (nets/vars) resolve BEFORE modport
+                // io_decls: for `iface.member` (direct interface access,
+                // previous is the interface instance) the member is the actual
+                // signal, not a modport I/O declaration.  Matching a modport
+                // io_decl here would bind `req` to an io_decl, and a following
+                // `.field` element could no longer resolve (io_decl has no
+                // member scope) — it would fall back to the global bind and hit
+                // a same-named enclosing signal.
                 if (!found && interf->Nets()) {
                   for (nets* n : *interf->Nets()) {
                     if (n->VpiName() == name) {
@@ -2407,8 +2416,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                       (ttype == UHDM_OBJECT_TYPE::uhdmpacked_array_typespec)
                           ? ((packed_array_typespec*)tps)->Elem_typespec()
                           : ((array_typespec*)tps)->Elem_typespec();
-                  typespec* ets = ert ? (typespec*)ert->Actual_typespec()
-                                      : nullptr;
+                  typespec* ets =
+                      ert ? (typespec*)ert->Actual_typespec() : nullptr;
                   if (ets == nullptr) break;
                   tps = ets;
                   ttype = ets->UhdmType();
@@ -2492,12 +2501,15 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                     if (inst->Param_assigns()) {
                       for (const param_assign* pa : *inst->Param_assigns()) {
                         if (pa->Lhs() != param) continue;
-                        if (const expr* rhs = any_cast<const expr*>(pa->Rhs())) {
+                        if (const expr* rhs =
+                                any_cast<const expr*>(pa->Rhs())) {
                           if (const ref_typespec* rrt = rhs->Typespec()) {
                             if (const typespec* rts = rrt->Actual_typespec()) {
                               const UHDM_OBJECT_TYPE rt_type = rts->UhdmType();
-                              if (rt_type == UHDM_OBJECT_TYPE::uhdmstruct_typespec ||
-                                  rt_type == UHDM_OBJECT_TYPE::uhdmunion_typespec)
+                              if (rt_type ==
+                                      UHDM_OBJECT_TYPE::uhdmstruct_typespec ||
+                                  rt_type ==
+                                      UHDM_OBJECT_TYPE::uhdmunion_typespec)
                                 tps = rts;
                             }
                           }
@@ -2676,8 +2688,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
                 const std::string errMsg(VpiName());
                 if (!pathViaHandle(clone_vec))
                   context->m_serializer->GetErrorHandler()(
-                    ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this,
-                    nullptr);
+                      ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this,
+                      nullptr);
               }
             }
           } else {
@@ -2704,7 +2716,8 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
               const std::string errMsg(VpiName());
               if (!pathViaHandle(clone_vec))
                 context->m_serializer->GetErrorHandler()(
-                  ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this, nullptr);
+                    ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this,
+                    nullptr);
             }
           }
         } else if (previous->UhdmType() ==
@@ -2785,7 +2798,7 @@ hier_path* hier_path::DeepClone(BaseClass* parent,
             const std::string errMsg(VpiName());
             if (!pathViaHandle(clone_vec))
               context->m_serializer->GetErrorHandler()(
-                ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this, nullptr);
+                  ErrorType::UHDM_UNRESOLVED_HIER_PATH, errMsg, this, nullptr);
           }
         } else if (previous->UhdmType() == UHDM_OBJECT_TYPE::uhdmparameter) {
           // A struct-typed PARAMETER member (`CFG.HSK`, where `CFG` is an

@@ -40,8 +40,12 @@ def _worker(params):
         return containers_h.generate(*args)
 
     elif key == 'Copier':
+        # The IEEE headers of include/ are copied as they are; the templates
+        # are formatted like the generated files.
         for source, destination in args[0].items():
-          file_utils.copy_file_if_changed(source, destination)
+          file_utils.copy_file_if_changed(
+              source, destination,
+              format=os.path.dirname(source) == os.path.dirname(config.get_template_filepath('BaseClass.h')))
         return True
 
     elif key == 'ElaboratorListener_cpp':
@@ -83,8 +87,13 @@ def _main():
     parser.add_argument('-output-dirpath', dest='output_dirpath', type=str, help='Output path')
     parser.add_argument('--parallel', dest='parallel', action='store_true', default=True)
     parser.add_argument('--source-dirpath', dest='source_dirpath', type=str, help='Path to UHDM source')
+    parser.add_argument('--clang-format', dest='clang_format', type=str, default=None,
+                        help='clang-format to run on the generated C++ files, with the style of .clang-format')
     args = parser.parse_args()
     config.configure(args)
+    if args.clang_format:
+        file_utils.set_clang_format(args.clang_format,
+                                    os.path.join(config.get_source_dirpath(), '.clang-format'))
 
     print('Generating UHDM models ...')
     print('   Loading models ...')

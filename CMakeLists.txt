@@ -153,14 +153,48 @@ file(GLOB py_SRC ${PROJECT_SOURCE_DIR}/scripts/*.py)
 # records that it ran.  Every model, template and script is a dependency, so
 # a UHDM change regenerates an existing build tree (#1248).
 set(model-GENERATED_STAMP ${GENDIR}/generate.stamp)
+# The generated C++ is formatted with clang-format and .clang-format (#77).
+# Versions of clang-format format differently, so only the pinned major
+# version is used: with another one the generated code would depend on the
+# machine.  UHDM_CLANG_FORMAT_GENERATED (ON by default) formats when that
+# version is found, and skips with a message otherwise.  The formatter is
+# recorded in a file the generation depends on, so changing it regenerates.
+set(UHDM_CLANG_FORMAT_VERSION 20)
+option(UHDM_CLANG_FORMAT_GENERATED
+       "Format the generated C++ with clang-format ${UHDM_CLANG_FORMAT_VERSION}" ON)
+find_program(UHDM_CLANG_FORMAT_EXECUTABLE
+             NAMES clang-format-${UHDM_CLANG_FORMAT_VERSION} clang-format)
+set(model-GENERATE_FORMAT_ARGS)
+set(model-GENERATE_FORMATTER "none")
+if(UHDM_CLANG_FORMAT_GENERATED)
+  set(_uhdm_cf_major "")
+  if(UHDM_CLANG_FORMAT_EXECUTABLE)
+    execute_process(COMMAND ${UHDM_CLANG_FORMAT_EXECUTABLE} --version
+                    OUTPUT_VARIABLE _uhdm_cf_version ERROR_QUIET)
+    if(_uhdm_cf_version MATCHES "clang-format version ([0-9]+)")
+      set(_uhdm_cf_major ${CMAKE_MATCH_1})
+    endif()
+  endif()
+  if(_uhdm_cf_major STREQUAL UHDM_CLANG_FORMAT_VERSION)
+    set(model-GENERATE_FORMAT_ARGS --clang-format=${UHDM_CLANG_FORMAT_EXECUTABLE})
+    set(model-GENERATE_FORMATTER "${UHDM_CLANG_FORMAT_EXECUTABLE} ${_uhdm_cf_major}")
+    message(STATUS "UHDM: formatting the generated code with ${UHDM_CLANG_FORMAT_EXECUTABLE}")
+  else()
+    message(STATUS "UHDM: the generated code is not formatted: needs clang-format ${UHDM_CLANG_FORMAT_VERSION} (found: '${UHDM_CLANG_FORMAT_EXECUTABLE}' ${_uhdm_cf_major}); set UHDM_CLANG_FORMAT_EXECUTABLE")
+  endif()
+endif()
+file(MAKE_DIRECTORY ${GENDIR})
+file(CONFIGURE OUTPUT ${GENDIR}/generate_format.txt CONTENT "${model-GENERATE_FORMATTER}\n")
 add_custom_command(
   OUTPUT ${model-GENERATED_STAMP}
   BYPRODUCTS ${model-GENERATED_UHDM}
-  COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/generate.py --source-dirpath=${UHDM_SOURCE_DIR} -output-dirpath=${GENDIR}
+  COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/generate.py --source-dirpath=${UHDM_SOURCE_DIR} -output-dirpath=${GENDIR} ${model-GENERATE_FORMAT_ARGS}
   COMMAND ${CMAKE_COMMAND} -E touch ${model-GENERATED_STAMP}
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   DEPENDS ${PROJECT_SOURCE_DIR}/model/models.lst
           ${PROJECT_SOURCE_DIR}/templates/UHDM.capnp
+          ${PROJECT_SOURCE_DIR}/.clang-format
+          ${GENDIR}/generate_format.txt
           ${py_SRC}
           ${yaml_SRC}
           ${templates_SRC}
