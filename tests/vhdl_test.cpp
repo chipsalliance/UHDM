@@ -668,6 +668,61 @@ TEST(Vhdl, Serialization) {
   EXPECT_EQ(orig, designs_to_string(restored));
 }
 
+// A folded definition's instance keeps its generic map: ref_module
+// param_assigns, through the VPI and a save / restore.
+TEST(Vhdl, RefModuleGenericMap) {
+  Serializer s;
+  design* d = s.MakeDesign();
+  d->VpiName("d");
+  module_inst* m = s.MakeModule_inst();
+  m->VpiName("work@top");
+  m->VpiDefName("work@top");
+  m->VpiParent(d);
+  d->AllModules(s.MakeModule_instVec());
+  d->AllModules()->push_back(m);
+  ref_module* rm = s.MakeRef_module();
+  rm->VpiName("u");
+  rm->VpiDefName("work@sub");
+  rm->VpiParent(m);
+  m->Ref_modules(s.MakeRef_moduleVec());
+  m->Ref_modules()->push_back(rm);
+  param_assign* pa = s.MakeParam_assign();
+  pa->VpiParent(rm);
+  pa->VpiConnByName(true);
+  parameter* formal = s.MakeParameter();
+  formal->VpiName("w");
+  formal->VpiParent(pa);
+  pa->Lhs(formal);
+  constant* actual = Int(&s, 4);
+  actual->VpiParent(pa);
+  pa->Rhs(actual);
+  rm->Param_assigns(s.MakeParam_assignVec());
+  rm->Param_assigns()->push_back(pa);
+
+  vpiHandle dh = s.MakeUhdmHandle(uhdmdesign, d);
+  auto count = [](vpiHandle rmh) {
+    int32_t n = 0;
+    vpiHandle it = vpi_iterate(vpiParamAssign, rmh);
+    while (vpiHandle h = vpi_scan(it)) {
+      vpiHandle lhs = vpi_handle(vpiLhs, h);
+      EXPECT_STREQ(vpi_get_str(vpiName, lhs), "w");
+      vpi_release_handle(lhs);
+      vpi_release_handle(h);
+      ++n;
+    }
+    return n;
+  };
+  EXPECT_EQ(count(s.MakeUhdmHandle(uhdmref_module, rm)), 1);
+
+  const std::string orig = designs_to_string({dh});
+  const std::string filename = testing::TempDir() + "/ref_module_test.uhdm";
+  s.Save(filename);
+  Serializer s2;
+  const std::vector<vpiHandle> restored = s2.Restore(filename);
+  EXPECT_EQ(orig, designs_to_string(restored));
+  EXPECT_NE(orig.find("vpiParamAssign"), std::string::npos);
+}
+
 // The lint implements SystemVerilog rules: a VHDL unit calling a library
 // subprogram whose package was not analyzed (rising_edge) is not an
 // undefined SystemVerilog function.

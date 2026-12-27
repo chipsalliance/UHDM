@@ -51,6 +51,7 @@ in the model.
 | entity + architecture pair, definition (`entityDecl`, `archBody`) | `module_inst` in `allModules`; `vpiDefName` = entity, NEW `vpiArchitectureName` = architecture, `vhpiLibLogicalNameP` = library |
 | elaborated design entity (`rootInst`, `compInstStmt`) | `module_inst`, NEW `vpiLanguage` = `vpiVhdlLanguage` on `instance` |
 | component instantiation | `module_inst`; `vhpiCompInstKindP` (component / entity / configuration), `vhpiCompNameP` |
+| generic map of an instance in a unit's folded definition | `ref_module` `param_assigns` (NEW): the formal as `lhs`, the actual as `rhs` -- a SystemVerilog `#(...)` override too |
 | component declaration (`compDecl`) | NEW `comp_decl` (generics = `parameters`, `ports`) under its scope |
 | configuration (`configDecl`) | resolved by elaboration: the chosen architecture is the instance's `vpiArchitectureName` |
 | package / package body (`packDecl`, `packBody`) | `package` (the body's declarations join the package) |

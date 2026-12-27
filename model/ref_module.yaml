@@ -37,3 +37,8 @@
     name: port
     type: port
     card: any
+  - obj_ref: param_assigns
+    name: param assign
+    vpi: vpiParamAssign
+    type: param_assign
+    card: any
