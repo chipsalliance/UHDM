@@ -393,7 +393,7 @@ Each member function, the highest classes that declare it (every descendant has 
 - `Nets()`: highest: array_net, gen_scope, instance, struct_net
 - `Operands()`: highest: operation
 - `Output_skew()`: highest: clocking_block, clocking_io_decl
-- `Param_assigns()`: highest: class_typespec, design, interface_array, interface_typespec, module_array, scope
+- `Param_assigns()`: highest: class_typespec, design, interface_array, interface_typespec, module_array, ref_module, scope
 - `Parameters()`: highest: class_typespec, design, scope
 - `Parent_occurrence()`: highest: source_occurrence
 - `Path_elems()`: highest: hier_path
@@ -6619,8 +6619,9 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Ancestors: ref_module -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of ref_module (13, inherited ones included):
+- Members of ref_module (14, inherited ones included):
   - `Actual_group()`: `const any*`, defined in ref_module (one of group actual_group: bit_select, clocking_io_decl, enum_const, expr, indexed_part_select, interface_array, interface_inst, io_decl, modport, named_event, named_event_array, nets, parameter, part_select, property_decl, ref_obj, scope, sequence_decl, task_func, type_parameter, typespec_member, variables; one; VPI `vpiActual`)
+  - `Param_assigns()`: `VectorOfparam_assign*`, defined in ref_module (to param_assign; many; VPI `vpiParamAssign`)
   - `Ports()`: `VectorOfport*`, defined in ref_module (to port; many; VPI `vpiPort`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
   - `UhdmType()`: `UHDM_OBJECT_TYPE`, defined in BaseClass (the class of the object (uhdm<class>, uhdm_object_type.h))

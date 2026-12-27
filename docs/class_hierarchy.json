@@ -30954,6 +30954,14 @@
      "type": "const any*",
      "vpi": "vpiActual"
     },
+    "Param_assigns": {
+     "card": "any",
+     "defined_in": "ref_module",
+     "kind": "relation",
+     "target": "param_assign",
+     "type": "VectorOfparam_assign*",
+     "vpi": "vpiParamAssign"
+    },
     "Ports": {
      "card": "any",
      "defined_in": "ref_module",
@@ -44567,6 +44575,7 @@
     "interface_array",
     "interface_typespec",
     "module_array",
+    "ref_module",
     "scope"
    ],
    "highest": [
@@ -44575,6 +44584,7 @@
     "interface_array",
     "interface_typespec",
     "module_array",
+    "ref_module",
     "scope"
    ]
   },
