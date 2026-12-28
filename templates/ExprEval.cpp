@@ -2460,16 +2460,18 @@ static const param_assign *scopeParamAssign(std::string_view name,
   return nullptr;
 }
 
+// The param_assign of a parameter, by name.
+using ParamResolver = std::function<const param_assign *(std::string_view)>;
+
 // Whether the operand `e` of a size cast is signed, by the rules of LRM
 // 11.8.1 over the expression as written: a literal by its form, a reference
 // by its declaration, an operation by its operands.  False with `known`
 // false when the expression gives no answer; the caller then falls back on
 // the folded value.  The folded value alone cannot tell: `-5` folds to a
 // vpiIntConst with no typespec, as does arithmetic over unsigned operands.
-// The param_assign of a parameter, by name.
-using ParamResolver = std::function<const param_assign *(std::string_view)>;
-static bool exprSigned(const any *e, const ParamResolver &resolve,
-                       bool &known) {
+// `nested`: `e` is an operand of an operation of the cast's operand.
+static bool exprSigned(const any *e, const ParamResolver &resolve, bool &known,
+                       bool nested = false) {
   known = false;
   if (e == nullptr) return false;
   switch (e->UhdmType()) {
@@ -2495,16 +2497,21 @@ static bool exprSigned(const any *e, const ParamResolver &resolve,
         known = true;
         return q + 1 < d.size() && (d[q + 1] == 's' || d[q + 1] == 'S');
       }
-      // An unsized decimal number (`5`) is a signed integer.
-      switch (c->VpiConstType()) {
-        case vpiIntConst:
-        case vpiUIntConst:
-        case vpiDecConst:
-          break;
-        default:
-          return false;
+      // A negative number is signed, and so is an unsized decimal number
+      // (`5`, a vpiUIntConst of 64 bits) written in an operation (`-5`,
+      // `1 << 15`).  Other plain numbers do not say: Surelog hands the
+      // operand of a cast over already folded when it can, and the folded
+      // value of an unsigned expression looks the same (`PartEnd - 4` as
+      // INT:96, `unsigned'($clog2(N))` as UINT:6 of 64 bits, a `bit`
+      // parameter as UINT:1 of 1 bit).
+      if (c->VpiSize() != 64) return false;
+      size_t i = 0;
+      if (c->VpiConstType() == vpiUIntConst && nested) {
+      } else if (c->VpiConstType() == vpiIntConst && d[0] == '-') {
+        i = 1;
+      } else {
+        return false;
       }
-      size_t i = (d[0] == '-') ? 1 : 0;
       if (i >= d.size()) return false;
       for (; i < d.size(); i++)
         if (!std::isdigit((unsigned char)d[i]) && d[i] != '_') return false;
@@ -2546,7 +2553,7 @@ static bool exprSigned(const any *e, const ParamResolver &resolve,
       const size_t n = ops ? ops->size() : 0;
       auto opSigned = [&](size_t i, bool &k) {
         k = false;
-        return i < n ? exprSigned(ops->at(i), resolve, k) : false;
+        return i < n ? exprSigned(ops->at(i), resolve, k, true) : false;
       };
       switch (op->VpiOpType()) {
         case vpiMinusOp:
@@ -7587,11 +7594,24 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   break;
                 }
               }
-              // A signed operand must SIGN-extend (LRM 6.24.1); leave those
-              // to the consumer rather than zero-extending here.
+              // A signed operand must SIGN-extend (LRM 6.24.1); leave a
+              // negative one widened to the consumer rather than
+              // zero-extending here.  An unsigned one is zero-extended from
+              // its own width.
               bool signKnown = false;
-              if (exprSigned(operands[0], resolveParam, signKnown) && signKnown)
+              const bool signedOperand =
+                  exprSigned(operands[0], resolveParam, signKnown);
+              if (signKnown && oc && oc->VpiSize() > 0 && oc->VpiSize() < 64) {
+                const int32_t osize = oc->VpiSize();
+                if (!signedOperand) {
+                  val0 &= NumUtils::getMask(osize);
+                } else if (((val0 >> (osize - 1)) & 1) &&
+                           cast_to > (uint64_t)osize) {
+                  break;
+                }
+              } else if (signKnown && signedOperand && (int64_t)val0 < 0) {
                 break;
+              }
               if (oc && !signKnown) {
                 if (oc->VpiValue().rfind("INT:-", 0) == 0) break;
                 if (const ref_typespec *ort = oc->Typespec())
