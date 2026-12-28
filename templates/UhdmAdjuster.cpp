@@ -233,13 +233,42 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
     if (parent) {
       if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation) {
         operation* op = (operation*)parent;
+        // An unbased unsized fill literal ('0, '1, 'x, 'z) takes the width
+        // of its context (LRM 5.7.1, 11.6.1).  In an operand of a
+        // comparison, the context is the other operand.  Elsewhere (an arm
+        // of ?:, an operand of an arithmetic or bitwise operator) the
+        // context reaches beyond the operation: `y = f ? '1 : n` is all
+        // ones at the width of y, not of n.  The fill is left unsized
+        // there, for its consumer to extend (Surelog #4950).
+        std::string_view fill = object->VpiDecompile();
+        const bool isFill =
+            fill.size() == 2 && fill[0] == '\'' &&
+            std::string_view("01xXzZ").find(fill[1]) != std::string_view::npos;
+        switch (op->VpiOpType()) {
+          case vpiEqOp:
+          case vpiNeqOp:
+          case vpiCaseEqOp:
+          case vpiCaseNeqOp:
+          case vpiWildEqOp:
+          case vpiWildNeqOp:
+          case vpiGtOp:
+          case vpiGeOp:
+          case vpiLtOp:
+          case vpiLeOp:
+            break;
+          default:
+            if (isFill) return;
+            break;
+        }
         int32_t indexSelf = 0;
         int32_t i = 0;
         for (any* oper : *op->Operands()) {
           if (oper != object) {
+            invalidValue = false;
             int32_t tmp = static_cast<int32_t>(eval.size(
                 oper, invalidValue, currentInstance(), op, true, true));
-            if (!invalidValue) {
+            // size() gives 0 for an operation it cannot size: no width.
+            if (!invalidValue && tmp > 0) {
               size = tmp;
             }
           } else {
@@ -247,7 +276,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
           }
           i++;
         }
-        if (size != object->VpiSize()) {
+        if (size > 0 && size != object->VpiSize()) {
           constant* newc = (constant*)clone_tree(object, &elaboratorContext);
           std::string_view val = object->VpiDecompile();
           if (val == "'1") {

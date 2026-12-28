@@ -365,6 +365,7 @@ if (UHDM_BUILD_TESTS)
   register_tests(
     # These are already gtest-ified, albeit some would need some finer
     # grained testing.
+    tests/adjuster_test.cpp
     tests/classes_test.cpp
     tests/constraint_test.cpp
     tests/drivers_loads_test.cpp
