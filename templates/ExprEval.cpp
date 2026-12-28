@@ -2394,6 +2394,238 @@ static bool isUnsignedLiteral(const any *e) {
   return true;
 }
 
+// Whether the integral type `ts` is signed.  False with `known` false when
+// `ts` does not say.  A logic / bit typespec is not authoritative when it
+// says unsigned: Surelog keeps `signed` on the declared object
+// (`parameter logic signed [7:0] P`), not on its typespec.
+static bool typespecSigned(const typespec *ts, bool &known) {
+  known = false;
+  if (ts == nullptr) return false;
+  switch (ts->UhdmType()) {
+    case UHDM_OBJECT_TYPE::uhdmlogic_typespec:
+      known = ((const logic_typespec *)ts)->VpiSigned();
+      return known;
+    case UHDM_OBJECT_TYPE::uhdmbit_typespec:
+      known = ((const bit_typespec *)ts)->VpiSigned();
+      return known;
+    case UHDM_OBJECT_TYPE::uhdmint_typespec:
+      known = true;
+      return ((const int_typespec *)ts)->VpiSigned();
+    case UHDM_OBJECT_TYPE::uhdminteger_typespec:
+      known = true;
+      return ((const integer_typespec *)ts)->VpiSigned();
+    case UHDM_OBJECT_TYPE::uhdmbyte_typespec:
+      known = true;
+      return ((const byte_typespec *)ts)->VpiSigned();
+    case UHDM_OBJECT_TYPE::uhdmshort_int_typespec:
+      known = true;
+      return ((const short_int_typespec *)ts)->VpiSigned();
+    case UHDM_OBJECT_TYPE::uhdmlong_int_typespec:
+      known = true;
+      return ((const long_int_typespec *)ts)->VpiSigned();
+    default:
+      return false;
+  }
+}
+
+// Whether the parameter `par` is signed: its declaration says so on the
+// parameter itself, or its type is a signed type.  Unknown for an untyped
+// parameter (`parameter P = -5`), whose value decides.
+static bool parameterSigned(const parameter *par, bool &known) {
+  known = false;
+  if (par == nullptr) return false;
+  if (par->VpiSigned()) {
+    known = true;
+    return true;
+  }
+  const typespec *ts =
+      par->Typespec() ? par->Typespec()->Actual_typespec() : nullptr;
+  if (ts == nullptr) return false;
+  bool tk = false;
+  const bool sg = typespecSigned(ts, tk);
+  known = true;
+  return tk && sg;
+}
+
+// The param_assign of the parameter `name` in the scope `inst` or in a scope
+// above it.
+static const param_assign *scopeParamAssign(std::string_view name,
+                                            const any *inst) {
+  for (int depth = 0; inst && depth < 16; depth++, inst = inst->VpiParent()) {
+    const scope *sc = any_cast<const scope *>(inst);
+    if (sc == nullptr || sc->Param_assigns() == nullptr) continue;
+    for (const param_assign *pa : *sc->Param_assigns())
+      if (pa->Lhs() && pa->Lhs()->VpiName() == name) return pa;
+  }
+  return nullptr;
+}
+
+// Whether the operand `e` of a size cast is signed, by the rules of LRM
+// 11.8.1 over the expression as written: a literal by its form, a reference
+// by its declaration, an operation by its operands.  False with `known`
+// false when the expression gives no answer; the caller then falls back on
+// the folded value.  The folded value alone cannot tell: `-5` folds to a
+// vpiIntConst with no typespec, as does arithmetic over unsigned operands.
+// The param_assign of a parameter, by name.
+using ParamResolver = std::function<const param_assign *(std::string_view)>;
+static bool exprSigned(const any *e, const ParamResolver &resolve,
+                       bool &known) {
+  known = false;
+  if (e == nullptr) return false;
+  switch (e->UhdmType()) {
+    case UHDM_OBJECT_TYPE::uhdmconstant: {
+      const constant *c = (const constant *)e;
+      if (const ref_typespec *rt = c->Typespec()) {
+        // The value of a parameter carries the parameter's typespec.
+        const typespec *ts = rt->Actual_typespec();
+        if (ts == nullptr) return false;
+        if (const parameter *par =
+                any_cast<const parameter *>(ts->VpiParent())) {
+          const bool sg = parameterSigned(par, known);
+          if (known) return sg;
+        }
+        return typespecSigned(ts, known);
+      }
+      const std::string_view d = c->VpiDecompile();
+      if (d.empty()) return false;
+      const size_t q = d.find('\'');
+      if (q != std::string_view::npos) {
+        // A based literal (`8'd5`, `'hF`) is unsigned unless it carries
+        // the `s` marker; so are '0 / '1 / 'x / 'z.
+        known = true;
+        return q + 1 < d.size() && (d[q + 1] == 's' || d[q + 1] == 'S');
+      }
+      // An unsized decimal number (`5`) is a signed integer.
+      switch (c->VpiConstType()) {
+        case vpiIntConst:
+        case vpiUIntConst:
+        case vpiDecConst:
+          break;
+        default:
+          return false;
+      }
+      size_t i = (d[0] == '-') ? 1 : 0;
+      if (i >= d.size()) return false;
+      for (; i < d.size(); i++)
+        if (!std::isdigit((unsigned char)d[i]) && d[i] != '_') return false;
+      known = true;
+      return true;
+    }
+    case UHDM_OBJECT_TYPE::uhdmpart_select:
+    case UHDM_OBJECT_TYPE::uhdmindexed_part_select:
+    case UHDM_OBJECT_TYPE::uhdmbit_select:
+      // 11.8.1: a bit-select or part-select is unsigned.
+      known = true;
+      return false;
+    case UHDM_OBJECT_TYPE::uhdmref_obj: {
+      const ref_obj *ro = (const ref_obj *)e;
+      const parameter *par = any_cast<const parameter *>(ro->Actual_group());
+      if (par == nullptr && ro->Actual_group() != nullptr) return false;
+      const param_assign *pa = resolve ? resolve(ro->VpiName()) : nullptr;
+      if (par == nullptr && pa != nullptr)
+        par = any_cast<const parameter *>(pa->Lhs());
+      const bool sg = parameterSigned(par, known);
+      if (known) return sg;
+      // An untyped parameter has the type of its value (6.20.2).
+      if (par != nullptr && pa != nullptr && pa->Rhs() != nullptr &&
+          pa->Rhs() != e)
+        return exprSigned(pa->Rhs(), nullptr, known);
+      return false;
+    }
+    case UHDM_OBJECT_TYPE::uhdmsys_func_call: {
+      const std::string_view name = e->VpiName();
+      if (name == "$signed" || name == "$unsigned") {
+        known = true;
+        return name == "$signed";
+      }
+      return false;
+    }
+    case UHDM_OBJECT_TYPE::uhdmoperation: {
+      const operation *op = (const operation *)e;
+      const VectorOfany *ops = op->Operands();
+      const size_t n = ops ? ops->size() : 0;
+      auto opSigned = [&](size_t i, bool &k) {
+        k = false;
+        return i < n ? exprSigned(ops->at(i), resolve, k) : false;
+      };
+      switch (op->VpiOpType()) {
+        case vpiMinusOp:
+        case vpiPlusOp:
+        case vpiBitNegOp:
+        // A shift or a power takes the type of its left operand.
+        case vpiLShiftOp:
+        case vpiRShiftOp:
+        case vpiArithLShiftOp:
+        case vpiArithRShiftOp:
+        case vpiPowerOp:
+          return opSigned(0, known);
+        case vpiSubOp:
+        case vpiDivOp:
+        case vpiModOp:
+        case vpiAddOp:
+        case vpiMultOp:
+        case vpiBitAndOp:
+        case vpiBitOrOp:
+        case vpiBitXorOp:
+        case vpiBitXnorOp:
+        case vpiConditionOp: {
+          // Signed when both operands are (the two branches of ?:);
+          // unsigned as soon as one is.
+          const size_t first = op->VpiOpType() == vpiConditionOp ? 1 : 0;
+          bool k0 = false, k1 = false;
+          const bool s0 = opSigned(first, k0);
+          const bool s1 = opSigned(first + 1, k1);
+          if ((k0 && !s0) || (k1 && !s1)) {
+            known = true;
+            return false;
+          }
+          known = k0 && k1;
+          return known;
+        }
+        // Concatenations, comparisons, reductions and logical operators
+        // are unsigned.
+        case vpiConcatOp:
+        case vpiMultiConcatOp:
+        case vpiNotOp:
+        case vpiUnaryAndOp:
+        case vpiUnaryNandOp:
+        case vpiUnaryOrOp:
+        case vpiUnaryNorOp:
+        case vpiUnaryXorOp:
+        case vpiUnaryXNorOp:
+        case vpiEqOp:
+        case vpiNeqOp:
+        case vpiCaseEqOp:
+        case vpiCaseNeqOp:
+        case vpiGtOp:
+        case vpiGeOp:
+        case vpiLtOp:
+        case vpiLeOp:
+        case vpiLogAndOp:
+        case vpiLogOrOp:
+          known = true;
+          return false;
+        case vpiCastOp: {
+          const typespec *ts =
+              op->Typespec() ? op->Typespec()->Actual_typespec() : nullptr;
+          // A size cast `N'(x)` (an integer_typespec holding the width)
+          // keeps the signedness of x (6.24.1); a type cast takes its type's.
+          if (const integer_typespec *its =
+                  any_cast<const integer_typespec *>(ts)) {
+            if (!its->VpiValue().empty() || its->Expr())
+              return opSigned(0, known);
+          }
+          return typespecSigned(ts, known);
+        }
+        default:
+          return false;
+      }
+    }
+    default:
+      return false;
+  }
+}
+
 expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
                              const any *pexpr, bool muteError) {
   expr *result = op;
@@ -6988,6 +7220,17 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
             break;
           }
           case vpiCastOp: {
+            // The parameter a name in the operand refers to, for the
+            // operand's signedness: the reference is not bound when
+            // Surelog reduces against its placeholder instance.
+            const ParamResolver resolveParam =
+                [&](std::string_view name) -> const param_assign * {
+              if (const param_assign *pa = scopeParamAssign(name, inst))
+                return pa;
+              if (getObjectFunctor == nullptr) return nullptr;
+              return any_cast<const param_assign *>(
+                  getObjectFunctor(name, inst, pexpr));
+            };
             // A literal operand with x / z / ? digits has no numeric value;
             // reduceExpr() would hand back a number with those digits as 0.
             // Keep its binary image for the size-cast branch below.
@@ -7183,16 +7426,20 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 }
               }
               // SV LRM §6.24.1: a size cast `N'(expr)` preserves the
-              // OPERAND's signedness.  We only treat the operand as
-              // signed when an EXPLICIT signed marker is present (a
-              // signed typespec on the folded constant) — `vpiIntConst`
-              // alone is unreliable because Surelog stores arithmetic
-              // results (e.g. `PartEnd - 4` from an unsigned PartEnd)
-              // as `vpiIntConst` regardless of operand signedness.
-              // `$signed(...)` attaches the signed typespec below so
+              // OPERAND's signedness, which the operand as written gives
+              // (exprSigned: `8'(-5)` is signed, `8'(8'hFB)` is not; Surelog
+              // #4919).  The folded value cannot: `vpiIntConst` alone is
+              // unreliable because Surelog stores arithmetic results (e.g.
+              // `PartEnd - 4` from an unsigned PartEnd) as `vpiIntConst`
+              // regardless of operand signedness.  When the operand does
+              // not say, an EXPLICIT signed marker on the folded constant
+              // decides: `$signed(...)` and a signed size cast attach one, so
               // that `8'(4'(signed'(-8'd1)))` correctly sign-extends.
-              bool oper_signed = false;
-              if (constant *oc = any_cast<constant *>(oper)) {
+              bool signKnown = false;
+              bool oper_signed =
+                  exprSigned(operands[0], resolveParam, signKnown);
+              if (constant *oc =
+                      signKnown ? nullptr : any_cast<constant *>(oper)) {
                 if (const ref_typespec *ort = oc->Typespec()) {
                   if (const typespec *ots = ort->Actual_typespec()) {
                     UHDM_OBJECT_TYPE ott = ots->UhdmType();
@@ -7253,6 +7500,19 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               }
               resize(oper, cast_to);
               val0 = get_value(invalidValue, oper);
+              // The operand's value at its own width first: sign-extended
+              // when it is signed (`32'($signed(8'hFB))` is -5, not 251),
+              // zero-extended when it is not (`32'(S8 + 8'd0)` is 251).
+              if (const constant *oc = any_cast<const constant *>(oper)) {
+                const int32_t osize = oc->VpiSize();
+                if (osize > 0 && osize < 64) {
+                  const uint64_t omask = NumUtils::getMask(osize);
+                  if (oper_signed && ((val0 >> (osize - 1)) & 1))
+                    val0 |= ~omask;
+                  else
+                    val0 &= omask;
+                }
+              }
               uint64_t res = val0 & mask;
               if (oper_signed) {
                 int64_t sres = (int64_t)res;
@@ -7329,7 +7589,10 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               }
               // A signed operand must SIGN-extend (LRM 6.24.1); leave those
               // to the consumer rather than zero-extending here.
-              if (oc) {
+              bool signKnown = false;
+              if (exprSigned(operands[0], resolveParam, signKnown) && signKnown)
+                break;
+              if (oc && !signKnown) {
                 if (oc->VpiValue().rfind("INT:-", 0) == 0) break;
                 if (const ref_typespec *ort = oc->Typespec())
                   if (const logic_typespec *olt =
@@ -7864,6 +8127,18 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               int64_t value = get_value(invalidValue, val);
               int64_t size = c->VpiSize();
               if (name == "$signed") {
+                // A sized value with its top bit set is negative:
+                // `$signed(8'd251)` is -5.
+                if (size > 0 && size < 64 && ((value >> (size - 1)) & 1) &&
+                    value >= 0) {
+                  constant *nc = s.MakeConstant();
+                  value = (int64_t)((uint64_t)value | ~NumUtils::getMask(size));
+                  nc->VpiValue("INT:" + std::to_string(value));
+                  nc->VpiDecompile(std::to_string(value));
+                  nc->VpiSize(static_cast<int32_t>(size));
+                  nc->VpiConstType(vpiIntConst);
+                  c = nc;
+                }
                 // Attach a signed typespec hint so downstream code (in
                 // particular the size-cast handler) can distinguish a
                 // genuinely-signed value from an incidental vpiIntConst
@@ -7901,9 +8176,19 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               uint64_t value = get_uvalue(invalidValue, val);
               int64_t size = c->VpiSize();
               if (name == "$signed") {
+                // The two's complement value of the operand's bits: its top
+                // bit is the sign (20.5).  Clearing the sign bit and negating
+                // the rest read 8'hFB as -123 (sign and magnitude, Surelog
+                // #4919) where it is -5.
                 int64_t res = value;
-                bool negsign = value & (1ULL << (size - 1));
-                if (optps) {
+                const bool negsign =
+                    size > 0 && size <= 64 && ((value >> (size - 1)) & 1);
+                if (negsign && size < 64)
+                  res = (int64_t)(value | ~NumUtils::getMask(size));
+                if (optps && negsign) {
+                  // Assigned to a wider UNSIGNED target (the typespec a
+                  // continuous assignment stamps on its right-hand side),
+                  // the sign-extended bits of the target's width.
                   uint32_t bits =
                       ExprEval::size(optps, invalidValue, inst, pexpr, false);
                   bool is_signed = false;
@@ -7912,23 +8197,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                     logic_typespec *ltps = (logic_typespec *)optps;
                     is_signed = ltps->VpiSigned();
                   }
-                  if (!is_signed) {
-                    if ((size >= 0) && (bits > size)) {
-                      for (uint32_t i = (uint32_t)size; i < bits; i++) {
-                        res |= 1ULL << i;
-                      }
-                    }
-                  } else {
-                    uint32_t half = (2 << (size - 2));
-                    if (res >= half) {
-                      res = (-(2 << (size - 1))) + res;
-                    }
-                  }
-                } else {
-                  if (negsign) {
-                    res &= ~(1ULL << (size - 1));
-                    res = -res;
-                  }
+                  if (!is_signed && bits > size && bits < 64)
+                    res = (int64_t)((uint64_t)res & NumUtils::getMask(bits));
                 }
                 constant *c = s.MakeConstant();
                 c->VpiValue("INT:" + std::to_string(res));
