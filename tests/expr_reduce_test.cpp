@@ -1319,6 +1319,18 @@ TEST(ExprReduceTest, SizeCastKeepsOperandSignedness) {
             "UINT:251/32");
   EXPECT_EQ(fold(size_cast(32, sys_call("$unsigned", size_cast(8, minus5())))),
             "UINT:251/32");
+  // An operand Surelog folded already does not say it is signed by its
+  // number: a `bit` parameter (UINT:1 of 1 bit), `PartEnd - 4` of an
+  // unsigned PartEnd (INT:96), `unsigned'($clog2(64))` (UINT:6).
+  EXPECT_EQ(fold(size_cast(32, make_const("UINT:1", 1, vpiUIntConst, "1"))),
+            "UINT:1/32");
+  EXPECT_EQ(fold(size_cast(7, make_const("INT:96", 64, vpiIntConst, "96"))),
+            "UINT:96/7");
+  EXPECT_EQ(fold(size_cast(3, make_const("UINT:6", 64, vpiUIntConst, "6"))),
+            "UINT:6/3");
+  // A negative number is signed: `4'(-5)` folded by Surelog first.
+  EXPECT_EQ(fold(size_cast(4, make_const("INT:-5", 64, vpiIntConst, "-5"))),
+            "INT:-5/4");
 }
 
 // VHDL sll / srl (VHDL-2008 9.2.4) keep the length of the left operand: a
