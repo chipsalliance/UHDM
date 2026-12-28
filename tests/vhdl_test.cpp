@@ -656,6 +656,46 @@ TEST(Vhdl, DeepClone) {
   EXPECT_NE(exit_stmt->Condition(), nullptr);
 }
 
+// Without typespec uniquification, as Surelog elaborates, a tagged_pattern
+// whose pattern refers to an object is cloned with its operation: in a copy
+// of a function, `(others => x(x'left))` names the copy's x, not another
+// copy's (Surelog #4946).  One whose pattern is a constant is shared.
+TEST(Vhdl, DeepCloneTaggedPatternWithReference) {
+  Serializer s;
+  ElaboratorContext ctx(&s, /*debug=*/false, /*muteErrors=*/true);
+  ctx.m_elaborator.uniquifyTypespec(false);
+  operation* agg = s.MakeOperation();
+  agg->VpiOpType(vpiAssignmentPatternOp);
+  VectorOfany* operands = s.MakeAnyVec();
+  agg->Operands(operands);
+  tagged_pattern* byRef = s.MakeTagged_pattern();
+  byRef->VpiParent(agg);
+  ref_obj* x = s.MakeRef_obj();
+  x->VpiName("x");
+  x->VpiParent(byRef);
+  byRef->Pattern(x);
+  operands->push_back(byRef);
+  tagged_pattern* byConst = s.MakeTagged_pattern();
+  byConst->VpiParent(agg);
+  constant* zero = s.MakeConstant();
+  zero->VpiValue("UINT:0");
+  zero->VpiSize(1);
+  zero->VpiParent(byConst);
+  byConst->Pattern(zero);
+  operands->push_back(byConst);
+  operation* copy = agg->DeepClone(nullptr, &ctx);
+  ASSERT_NE(copy, nullptr);
+  ASSERT_NE(copy->Operands(), nullptr);
+  ASSERT_EQ(copy->Operands()->size(), 2);
+  const any* clonedRef = copy->Operands()->at(0);
+  EXPECT_NE(clonedRef, byRef);
+  EXPECT_EQ(clonedRef->VpiParent(), copy);
+  const tagged_pattern* tp = any_cast<const tagged_pattern*>(clonedRef);
+  ASSERT_NE(tp, nullptr);
+  EXPECT_NE(tp->Pattern(), x);
+  EXPECT_EQ(copy->Operands()->at(1), byConst);
+}
+
 // Save and restore give back the same design.
 TEST(Vhdl, Serialization) {
   Serializer s;

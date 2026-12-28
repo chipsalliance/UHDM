@@ -319,7 +319,13 @@ tagged_pattern* tagged_pattern::DeepClone(BaseClass* parent,
                                           CloneContext* context) const {
   ElaboratorContext* const elaboratorContext =
       clonecontext_cast<ElaboratorContext*>(context);
-  if (elaboratorContext->m_elaborator.uniquifyTypespec()) {
+  // A pattern that is not a constant can refer to objects of the clone's
+  // scope (`(others => x(x'left))` in a function: x is a formal of the
+  // copy), so the clone has its own; a constant one is shared.
+  const any* const pattern = Pattern();
+  if (elaboratorContext->m_elaborator.uniquifyTypespec() ||
+      (pattern != nullptr &&
+       pattern->UhdmType() != UHDM_OBJECT_TYPE::uhdmconstant)) {
     tagged_pattern* const clone = context->m_serializer->MakeTagged_pattern();
     const uint32_t id = clone->UhdmId();
     *clone = *this;
