@@ -1504,3 +1504,27 @@ TEST(ExprReduceTest, FunctionLocalArrayReadByDeclaredBounds) {
   EXPECT_EQ(fold(0, 3, 0), 1);
   EXPECT_EQ(fold(0, 3, 2), 3);
 }
+
+// `-'1`: the fill '1 is all ones at the width of its context, so its
+// negation is 1 at any width (Surelog #4950: `y = -'1` was 8'hff for an
+// 8-bit y).
+TEST(ExprReduceTest, NegatedFillOneIsOne) {
+  Serializer s;
+  constant* fill = s.MakeConstant();
+  fill->VpiValue("BIN:1");
+  fill->VpiSize(-1);
+  fill->VpiConstType(vpiBinaryConst);
+  fill->VpiDecompile("'1");
+  operation* op = s.MakeOperation();
+  op->VpiOpType(vpiMinusOp);
+  op->Operands(s.MakeAnyVec());
+  op->Operands()->push_back(fill);
+  fill->VpiParent(op);
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* res = eval.reduceExpr(op, invalidValue, nullptr, nullptr, true);
+  ASSERT_FALSE(invalidValue);
+  const constant* c = any_cast<const constant*>(res);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiValue(), "INT:1");
+}

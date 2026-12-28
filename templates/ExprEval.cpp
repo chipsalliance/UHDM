@@ -6218,6 +6218,12 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 break;
               }
               int64_t val0 = get_value(invalidValueI, expr0);
+              // The fill '1 is all ones at the width of its context, which
+              // get_value() reads as 1: negated, it is 1 at any width
+              // (`y = -'1` is 8'h01 for an 8-bit y, not 8'hff).
+              if (const constant *c0 = any_cast<const constant *>(expr0);
+                  c0 && c0->VpiSize() == -1 && c0->VpiDecompile() == "'1")
+                val0 = -1;
               if ((invalidValue == false) && (invalidValueI == false)) {
                 int64_t val = -val0;
                 uint64_t size = 64;

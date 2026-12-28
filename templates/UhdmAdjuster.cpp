@@ -233,13 +233,113 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
     if (parent) {
       if (parent->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation) {
         operation* op = (operation*)parent;
+        // An unbased unsized fill literal ('0, '1, 'x, 'z) takes the width
+        // of its context (LRM 5.7.1, 11.6.1).  In an operand of a
+        // comparison, the context is the other operand.  Elsewhere (an arm
+        // of ?:, an operand of an arithmetic or bitwise operator) the
+        // context reaches beyond the operation: `y = f ? '1 : n` is all
+        // ones at the width of y, not of n (Surelog #4950).
+        std::string_view fill = object->VpiDecompile();
+        const bool isFill =
+            fill.size() == 2 && fill[0] == '\'' &&
+            std::string_view("01xXzZ").find(fill[1]) != std::string_view::npos;
+        switch (op->VpiOpType()) {
+          case vpiEqOp:
+          case vpiNeqOp:
+          case vpiCaseEqOp:
+          case vpiCaseNeqOp:
+          case vpiWildEqOp:
+          case vpiWildNeqOp:
+          case vpiGtOp:
+          case vpiGeOp:
+          case vpiLtOp:
+          case vpiLeOp:
+            break;
+          default:
+            if (isFill) {
+              // Up to a continuous assignment through operators whose low
+              // result bits depend only on the low bits of `child`, the
+              // fill can take the width of the assignment's target: the
+              // bits of the target are the same whether the context is
+              // that width or wider.  Anywhere else it is left unsized,
+              // for its consumer to extend.
+              auto lowBitsOnly = [](const operation* o, const any* child) {
+                const VectorOfany* ops = o->Operands();
+                const any* first =
+                    (ops && !ops->empty()) ? ops->at(0) : nullptr;
+                switch (o->VpiOpType()) {
+                  case vpiAddOp:
+                  case vpiSubOp:
+                  case vpiMultOp:
+                  case vpiBitAndOp:
+                  case vpiBitOrOp:
+                  case vpiBitXorOp:
+                  case vpiBitXnorOp:
+                  case vpiBitNegOp:
+                  case vpiMinusOp:
+                  case vpiPlusOp:
+                    return true;
+                  case vpiLShiftOp:
+                  case vpiArithLShiftOp:
+                    return child == first;
+                  case vpiConditionOp:
+                    return child != first;
+                  default:
+                    return false;
+                }
+              };
+              const any* child = object;
+              const any* up = parent;
+              while (up != nullptr &&
+                     up->UhdmType() == UHDM_OBJECT_TYPE::uhdmoperation) {
+                if (!lowBitsOnly((const operation*)up, child)) return;
+                child = up;
+                up = up->VpiParent();
+              }
+              const cont_assign* assign = any_cast<const cont_assign*>(up);
+              if (assign == nullptr || assign->Rhs() != child) return;
+              const ref_obj* lhs = any_cast<const ref_obj*>(assign->Lhs());
+              if (lhs == nullptr || lhs->Actual_group() == nullptr) return;
+              invalidValue = false;
+              const int32_t width = static_cast<int32_t>(
+                  eval.size(lhs->Actual_group(), invalidValue,
+                            currentInstance(), assign, true, true));
+              if (invalidValue || width <= 0) return;
+              // A mask holds 64 bits.
+              if (fill == "'1" && width > 64) return;
+              int32_t indexSelf = 0;
+              for (any* oper : *op->Operands()) {
+                if (oper == object) break;
+                indexSelf++;
+              }
+              constant* newc =
+                  (constant*)clone_tree(object, &elaboratorContext);
+              newc->VpiSize(width);
+              if (fill == "'1") {
+                uint64_t mask = NumUtils::getMask(width);
+                newc->VpiValue("UINT:" + std::to_string(mask));
+                newc->VpiDecompile(std::to_string(mask));
+                newc->VpiConstType(vpiUIntConst);
+              } else if (fill[1] != '0') {
+                std::string bits(
+                    width, (fill[1] == 'x' || fill[1] == 'X') ? 'x' : 'z');
+                newc->VpiDecompile(bits);
+                newc->VpiValue("BIN:" + bits);
+              }
+              op->Operands()->at(indexSelf) = newc;
+              return;
+            }
+            break;
+        }
         int32_t indexSelf = 0;
         int32_t i = 0;
         for (any* oper : *op->Operands()) {
           if (oper != object) {
+            invalidValue = false;
             int32_t tmp = static_cast<int32_t>(eval.size(
                 oper, invalidValue, currentInstance(), op, true, true));
-            if (!invalidValue) {
+            // size() gives 0 for an operation it cannot size: no width.
+            if (!invalidValue && tmp > 0) {
               size = tmp;
             }
           } else {
@@ -247,7 +347,7 @@ void UhdmAdjuster::leaveConstant(const constant* object, vpiHandle handle) {
           }
           i++;
         }
-        if (size != object->VpiSize()) {
+        if (size > 0 && size != object->VpiSize()) {
           constant* newc = (constant*)clone_tree(object, &elaboratorContext);
           std::string_view val = object->VpiDecompile();
           if (val == "'1") {
