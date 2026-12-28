@@ -1237,6 +1237,90 @@ TEST(ExprReduceTest, CompareSignedWithUnsignedLiteralIsUnsigned) {
             "BIN:1");
 }
 
+// `$signed` reads its operand's bits as two's complement (IEEE 1800-2017
+// 20.5), and a size cast keeps the signedness of its operand as written
+// (6.24.1, 11.8.1).  `32'($signed(8'(-5)))` folded to -123: `$signed` read
+// 8'hFB as sign and magnitude (Surelog #4919).
+TEST(ExprReduceTest, SizeCastKeepsOperandSignedness) {
+  Serializer s;
+  auto make_const = [&](std::string_view value, int size, int type,
+                        std::string_view decompile) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(value);
+    c->VpiSize(size);
+    c->VpiConstType(type);
+    c->VpiDecompile(decompile);
+    return c;
+  };
+  auto size_cast = [&](uint64_t width, any* operand) {
+    integer_typespec* its = s.MakeInteger_typespec();
+    its->VpiValue("UINT:" + std::to_string(width));
+    operation* cast = s.MakeOperation();
+    cast->VpiOpType(vpiCastOp);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->VpiParent(cast);
+    rt->Actual_typespec(its);
+    cast->Typespec(rt);
+    cast->Operands(s.MakeAnyVec());
+    cast->Operands()->push_back(operand);
+    operand->VpiParent(cast);
+    return cast;
+  };
+  auto sys_call = [&](std::string_view name, any* operand) {
+    sys_func_call* call = s.MakeSys_func_call();
+    call->VpiName(name);
+    call->Tf_call_args(s.MakeAnyVec());
+    call->Tf_call_args()->push_back(operand);
+    operand->VpiParent(call);
+    return call;
+  };
+  // `-5`, an unsized decimal: signed.
+  auto minus5 = [&]() {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(vpiMinusOp);
+    op->Operands(s.MakeAnyVec());
+    constant* five = make_const("UINT:5", 64, vpiUIntConst, "5");
+    op->Operands()->push_back(five);
+    five->VpiParent(op);
+    return op;
+  };
+  auto fold = [&](any* e) {
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(e, invalidValue, nullptr, nullptr, true);
+    const constant* k = any_cast<const constant*>(r);
+    if (invalidValue || k == nullptr) return std::string("<none>");
+    return std::string(k->VpiValue()) + "/" + std::to_string(k->VpiSize());
+  };
+  // `$signed(8'hFB)`, `$signed(8'd251)`: -5; `$signed(8'd5)`: 5.
+  EXPECT_EQ(
+      fold(sys_call("$signed", make_const("HEX:FB", 8, vpiHexConst, "8'hFB"))),
+      "INT:-5/8");
+  EXPECT_EQ(fold(sys_call("$signed",
+                          make_const("DEC:251", 8, vpiDecConst, "8'd251"))),
+            "INT:-5/8");
+  EXPECT_EQ(
+      fold(sys_call("$signed", make_const("DEC:5", 8, vpiDecConst, "8'd5"))),
+      "DEC:5/8");
+  // `8'(-5)` is signed: -5; so are `32'(8'(-5))` and `4'(-5)`.
+  EXPECT_EQ(fold(size_cast(8, minus5())), "INT:-5/8");
+  EXPECT_EQ(fold(size_cast(32, size_cast(8, minus5()))), "INT:-5/32");
+  EXPECT_EQ(fold(size_cast(4, minus5())), "INT:-5/4");
+  // `32'($signed(8'(-5)))`, `32'($signed(8'd251))`: -5.
+  EXPECT_EQ(fold(size_cast(32, sys_call("$signed", size_cast(8, minus5())))),
+            "INT:-5/32");
+  EXPECT_EQ(fold(size_cast(
+                32, sys_call("$signed",
+                             make_const("DEC:251", 8, vpiDecConst, "8'd251")))),
+            "INT:-5/32");
+  // An unsigned operand is zero-extended: `32'(8'hFB)`,
+  // `32'($unsigned(8'(-5)))`.
+  EXPECT_EQ(fold(size_cast(32, make_const("HEX:FB", 8, vpiHexConst, "8'hFB"))),
+            "UINT:251/32");
+  EXPECT_EQ(fold(size_cast(32, sys_call("$unsigned", size_cast(8, minus5())))),
+            "UINT:251/32");
+}
+
 // VHDL sll / srl (VHDL-2008 9.2.4) keep the length of the left operand: a
 // bit is shifted out, not grown into a new one, and a negative amount
 // shifts the other way.  The SystemVerilog fold grew `8'b10000011 << 1`
