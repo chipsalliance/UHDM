@@ -140,8 +140,9 @@ const constant* operandConst(const any* e, size_t i) {
 }  // namespace
 
 // `y = f ? '1 : v ? x : '0`: the '1 is not sized by the condition or by the
-// nested ?: (whose size is unknown, once folded to 0); it stays a fill.
-TEST(UhdmAdjuster, FillInNestedConditionStaysUnsized) {
+// nested ?: (whose size is unknown, once folded to 0, Surelog #4950).  It is
+// all ones at the 8 bits of y.
+TEST(UhdmAdjuster, FillInNestedConditionTakesTheTargetsWidth) {
   Model md;
   logic_net* f = md.net("f", 1);
   logic_net* v = md.net("v", 1);
@@ -154,27 +155,42 @@ TEST(UhdmAdjuster, FillInNestedConditionStaysUnsized) {
   md.adjust();
   const constant* one = operandConst(md.assigns[0]->Rhs(), 1);
   ASSERT_NE(one, nullptr);
-  EXPECT_EQ(one->VpiSize(), -1);
-  EXPECT_EQ(one->VpiDecompile(), "'1");
+  EXPECT_EQ(one->VpiSize(), 8);
+  EXPECT_EQ(one->VpiValue(), "UINT:255");
 }
 
 // `y = f ? '1 : n` with a 4-bit n and an 8-bit y: the '1 is all ones at the
-// width of y, so the 4 bits of n do not size it.  The same holds for an
-// operand of an arithmetic operator: `y = '1 + n`.
-TEST(UhdmAdjuster, FillInContextDeterminedOperandStaysUnsized) {
+// width of y, not of n.  The same holds through an arithmetic operator,
+// `y = ('1 << 2) + n`: the low 8 bits of the sum depend only on the low 8
+// bits of its operands.
+TEST(UhdmAdjuster, FillInContextDeterminedOperandTakesTheTargetsWidth) {
   Model md;
   logic_net* f = md.net("f", 1);
   logic_net* n = md.net("n", 4);
   logic_net* y = md.net("y", 8);
   md.assign(y, md.op(vpiConditionOp, {md.ref(f), md.fill('1'), md.ref(n)}));
-  md.assign(y, md.op(vpiAddOp, {md.fill('1'), md.ref(n)}));
+  operation* shl = md.op(vpiLShiftOp, {md.fill('1'), md.number(2, nullptr)});
+  md.assign(y, md.op(vpiAddOp, {shl, md.ref(n)}));
   md.adjust();
   const constant* arm = operandConst(md.assigns[0]->Rhs(), 1);
-  EXPECT_EQ(arm->VpiSize(), -1);
-  EXPECT_EQ(arm->VpiDecompile(), "'1");
-  const constant* add = operandConst(md.assigns[1]->Rhs(), 0);
-  EXPECT_EQ(add->VpiSize(), -1);
-  EXPECT_EQ(add->VpiDecompile(), "'1");
+  EXPECT_EQ(arm->VpiSize(), 8);
+  EXPECT_EQ(arm->VpiValue(), "UINT:255");
+  const constant* add = operandConst(shl, 0);
+  EXPECT_EQ(add->VpiSize(), 8);
+  EXPECT_EQ(add->VpiValue(), "UINT:255");
+}
+
+// `y = '1 >> n`: the high bits of the operand reach the target, so the '1 is
+// not given the target's width; it is left for the consumer to extend.
+TEST(UhdmAdjuster, FillUnderRightShiftStaysUnsized) {
+  Model md;
+  logic_net* n = md.net("n", 4);
+  logic_net* y = md.net("y", 8);
+  md.assign(y, md.op(vpiRShiftOp, {md.fill('1'), md.ref(n)}));
+  md.adjust();
+  const constant* one = operandConst(md.assigns[0]->Rhs(), 0);
+  EXPECT_EQ(one->VpiSize(), -1);
+  EXPECT_EQ(one->VpiDecompile(), "'1");
 }
 
 // `x == '1`: a comparison sizes its operands to each other, so the '1 is
