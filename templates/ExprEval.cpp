@@ -5334,6 +5334,19 @@ static bool exprRefsName(const any *e, std::string_view name, int depth = 0) {
           if (exprRefsName(x, name, depth + 1)) return true;
       return false;
     }
+    case UHDM_OBJECT_TYPE::uhdmhier_path: {
+      // op.imm: the path's root names the object; a later element can be
+      // an indexed select of one (a[i].f).
+      const hier_path *hp = (const hier_path *)e;
+      if (const VectorOfany *elems = hp->Path_elems()) {
+        if (!elems->empty() && exprRefsName(elems->front(), name, depth + 1))
+          return true;
+        for (size_t i = 1; i < elems->size(); i++)
+          if (const bit_select *b = any_cast<const bit_select *>(elems->at(i)))
+            if (exprRefsName(b->VpiIndex(), name, depth + 1)) return true;
+      }
+      return false;
+    }
     default:
       return false;
   }
