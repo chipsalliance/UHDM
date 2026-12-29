@@ -2394,6 +2394,69 @@ static bool isUnsignedLiteral(const any *e) {
   return true;
 }
 
+// A sized based literal with the `s` marker and no x/z digit (`12'shFFE`,
+// `1'sb1`): its value is the two's complement of its bits at its own width
+// (LRM 5.7.1).  A parameter's value keeps the literal's decompile over an
+// INT / UINT value (`.P(12'sd7)` is INT:7).
+static bool signedSizedLiteral(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr || c->VpiSize() <= 0 || c->VpiSize() >= 64) return false;
+  switch (c->VpiConstType()) {
+    case vpiBinaryConst:
+    case vpiHexConst:
+    case vpiOctConst:
+    case vpiDecConst:
+    case vpiIntConst:
+    case vpiUIntConst:
+      break;
+    default:
+      return false;
+  }
+  const std::string_view d = c->VpiDecompile();
+  const size_t q = d.find('\'');
+  if (q == std::string_view::npos || q == 0 || q + 1 >= d.size()) return false;
+  if (d[q + 1] != 's' && d[q + 1] != 'S') return false;
+  std::string_view v = c->VpiValue();
+  if (const size_t colon = v.find(':'); colon != std::string_view::npos)
+    v.remove_prefix(colon + 1);
+  return v.find_first_of("xXzZ?") == std::string_view::npos;
+}
+
+// Whether the folded operand `e` of an arithmetic or relational operation is
+// signed for LRM 11.8.1: a signed sized literal, a signed value Surelog
+// folded to INT, or an unsized decimal number (`0`, a 64-bit UINT written as
+// plain digits).  A sized literal without the `s` marker is unsigned.
+static bool foldedOperandSigned(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr) return false;
+  const std::string_view d = c->VpiDecompile();
+  if (d.find('\'') != std::string_view::npos) return signedSizedLiteral(c);
+  if (c->VpiConstType() == vpiIntConst) return true;
+  if (c->VpiConstType() != vpiUIntConst || c->VpiSize() != 64 || d.empty())
+    return false;
+  for (char ch : d)
+    if (!std::isdigit((unsigned char)ch)) return false;
+  return true;
+}
+
+// When both operands are signed, a signed sized literal's value is
+// sign-extended from its width: `12'shFFE < 0` compares -2 with 0, and
+// `12'sd7 + 1'sb1` adds -1 (LRM 5.7.1, 11.8.1).  With an unsigned operand
+// the expression is unsigned and the bits are read as they are.
+static void signExtendSignedLiterals(const any *e0, int64_t &v0, const any *e1,
+                                     int64_t &v1) {
+  if (!foldedOperandSigned(e0) || !foldedOperandSigned(e1)) return;
+  for (auto [e, v] : {std::pair<const any *, int64_t *>{e0, &v0},
+                      std::pair<const any *, int64_t *>{e1, &v1}}) {
+    if (!signedSizedLiteral(e)) continue;
+    const int32_t w = ((const constant *)e)->VpiSize();
+    const uint64_t mask = (uint64_t(1) << w) - 1;
+    uint64_t u = static_cast<uint64_t>(*v) & mask;
+    if (u >> (w - 1)) u |= ~mask;
+    *v = static_cast<int64_t>(u);
+  }
+}
+
 // Whether the integral type `ts` is signed.  False with `known` false when
 // `ts` does not say.  A logic / bit typespec is not authoritative when it
 // says unsigned: Surelog keeps `signed` on the declared object
@@ -2750,6 +2813,23 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
       const uint64_t mask = (uint64_t(1) << w) - 1;
       v0 = static_cast<int64_t>(static_cast<uint64_t>(sv0) & mask);
       v1 = static_cast<int64_t>(static_cast<uint64_t>(sv1) & mask);
+      invalidValueI = false;
+    }
+  }
+  // Both operands signed, one a signed sized literal: a signed comparison of
+  // their values (`12'shFFE < 0`, `12'shFFE == -2`).  get_uvalue does not
+  // read a negative INT, which left `-2` to the floating-point path.
+  if ((invalidValue == false) &&
+      (signedSizedLiteral(reduc0) || signedSizedLiteral(reduc1)) &&
+      foldedOperandSigned(reduc0) && foldedOperandSigned(reduc1)) {
+    bool iv0 = false;
+    bool iv1 = false;
+    int64_t sv0 = get_value(iv0, reduc0);
+    int64_t sv1 = get_value(iv1, reduc1);
+    if (!iv0 && !iv1) {
+      signExtendSignedLiterals(reduc0, sv0, reduc1, sv1);
+      v0 = sv0;
+      v1 = sv1;
       invalidValueI = false;
     }
   }
@@ -6014,6 +6094,11 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   }
                 }
               }
+              // `12'shFFE + 1'sb1`: all operands signed, one a signed sized
+              // literal, a signed sum.
+              if ((signedSizedLiteral(expr0) || signedSizedLiteral(expr1)) &&
+                  foldedOperandSigned(expr0) && foldedOperandSigned(expr1))
+                unsignedOperation = false;
               bool invalidValueI = false;
               bool invalidValueD = false;
               if (unsignedOperation) {
@@ -6045,6 +6130,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                 int64_t val1 = get_value(invalidValueI1, expr1);
                 invalidValueI = invalidValueI || invalidValueI1;
                 if ((invalidValue == false) && (invalidValueI == false)) {
+                  signExtendSignedLiterals(expr0, val0, expr1, val1);
                   int64_t val = val0 + val1;
                   constant *c = s.MakeConstant();
                   c->VpiValue("INT:" + std::to_string(val));
@@ -6271,6 +6357,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
+              if ((invalidValue == false) && (invalidValueI == false))
+                signExtendSignedLiterals(expr0, val0, expr1, val1);
               if ((invalidValue == false) && (invalidValueI == false) &&
                   sizedUnsignedFoldOverflows(
                       expr0, expr1, (long double)val0 - (long double)val1)) {
@@ -6322,6 +6410,8 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
                   invalidValueI;  // each operand's own validity
               int64_t val1 = get_value(invalidValueI1, expr1);
               invalidValueI = invalidValueI || invalidValueI1;
+              if ((invalidValue == false) && (invalidValueI == false))
+                signExtendSignedLiterals(expr0, val0, expr1, val1);
               if ((invalidValue == false) && (invalidValueI == false) &&
                   sizedUnsignedFoldOverflows(
                       expr0, expr1, (long double)val0 * (long double)val1)) {
