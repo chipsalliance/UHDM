@@ -1528,3 +1528,59 @@ TEST(ExprReduceTest, NegatedFillOneIsOne) {
   ASSERT_NE(c, nullptr);
   EXPECT_EQ(c->VpiValue(), "INT:1");
 }
+
+// A sized literal with the `s` marker is the two's complement of its bits at
+// its own width (IEEE 1800-2017 5.7.1): `12'shFFE` is -2 and `1'sb1` is -1.
+// An expression whose operands are all signed is signed (11.8.1), so
+// `12'shFFE < 0` is 1, `12'sd7 + 1'sb1` is 6 and `-3 + 1'sb1` is -4.  They
+// folded to 0, 8 and -2 (Surelog #4977).
+TEST(ExprReduceTest, SignedSizedLiteralFoldsAsTwosComplement) {
+  Serializer s;
+  auto lit = [&](std::string_view value, int size, int type,
+                 std::string_view decompile) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(value);
+    c->VpiSize(size);
+    c->VpiConstType(type);
+    c->VpiDecompile(decompile);
+    return c;
+  };
+  auto fold = [&](int type, any* a, any* b) -> int64_t {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    op->Operands(s.MakeAnyVec());
+    op->Operands()->push_back(a);
+    op->Operands()->push_back(b);
+    ExprEval eval;
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(op, invalidValue, nullptr, nullptr, true);
+    EXPECT_FALSE(invalidValue);
+    const constant* k = any_cast<const constant*>(r);
+    if (k == nullptr) return INT64_MIN;
+    bool invalid = false;
+    const int64_t v = eval.get_value(invalid, k);
+    EXPECT_FALSE(invalid);
+    return v;
+  };
+  // Surelog's forms: `0` and `3` are 64-bit UINTs, `-3` folds to INT.
+  auto zero = [&] { return lit("UINT:0", 64, vpiUIntConst, "0"); };
+  auto fffe = [&] { return lit("HEX:FFE", 12, vpiHexConst, "12'shFFE"); };
+  auto m1 = [&] { return lit("BIN:1", 1, vpiBinaryConst, "1'sb1"); };
+  EXPECT_EQ(fold(vpiLtOp, fffe(), zero()), 1);
+  EXPECT_EQ(fold(vpiGeOp, fffe(), zero()), 0);
+  EXPECT_EQ(fold(vpiEqOp, fffe(), lit("INT:-2", 64, vpiIntConst, "-2")), 1);
+  EXPECT_EQ(fold(vpiAddOp, lit("DEC:7", 12, vpiDecConst, "12'sd7"), m1()), 6);
+  EXPECT_EQ(fold(vpiAddOp, lit("INT:-3", 64, vpiIntConst, "-3"), m1()), -4);
+  EXPECT_EQ(fold(vpiSubOp, fffe(), m1()), -1);
+  EXPECT_EQ(fold(vpiMultOp, fffe(), lit("DEC:3", 12, vpiDecConst, "12'sd3")),
+            -6);
+  // A parameter's value: INT:7 that keeps its literal's decompile.
+  EXPECT_EQ(fold(vpiAddOp, lit("INT:7", 12, vpiIntConst, "12'sd7"), m1()), 6);
+  // One unsigned operand makes the expression unsigned: no sign extension.
+  EXPECT_EQ(fold(vpiLtOp, fffe(), lit("BIN:0", 12, vpiBinaryConst, "12'b0")),
+            0);
+  EXPECT_EQ(fold(vpiAddOp, lit("DEC:7", 12, vpiDecConst, "12'd7"), m1()), 8);
+  EXPECT_EQ(fold(vpiAddOp, lit("HEX:FFE", 12, vpiHexConst, "12'hFFE"),
+                 lit("BIN:1", 1, vpiBinaryConst, "1'b1")),
+            4095);
+}
