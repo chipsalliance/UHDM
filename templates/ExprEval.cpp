@@ -2394,13 +2394,15 @@ static bool isUnsignedLiteral(const any *e) {
   return true;
 }
 
-// A sized based literal with the `s` marker and no x/z digit (`12'shFFE`,
-// `1'sb1`): its value is the two's complement of its bits at its own width
-// (LRM 5.7.1).  A parameter's value keeps the literal's decompile over an
-// INT / UINT value (`.P(12'sd7)` is INT:7).
-static bool signedSizedLiteral(const any *e) {
+// The width at which a signed based literal with no x/z digit is the two's
+// complement of its bits (LRM 5.7.1), or 0 when `e` is not one.  A sized
+// literal (`12'shFFE`, `1'sb1`) is of its size; an unsized one
+// (`'shFFFFFFFF`, `'sd5`) is of 32 bits, when its digits fit in them.  A
+// parameter's value keeps the literal's decompile over an INT / UINT value
+// (`.P(12'sd7)` is INT:7).
+static int32_t signedLiteralWidth(const any *e) {
   const constant *c = any_cast<const constant *>(e);
-  if (c == nullptr || c->VpiSize() <= 0 || c->VpiSize() >= 64) return false;
+  if (c == nullptr) return 0;
   switch (c->VpiConstType()) {
     case vpiBinaryConst:
     case vpiHexConst:
@@ -2410,17 +2412,55 @@ static bool signedSizedLiteral(const any *e) {
     case vpiUIntConst:
       break;
     default:
-      return false;
+      return 0;
   }
   const std::string_view d = c->VpiDecompile();
   const size_t q = d.find('\'');
-  if (q == std::string_view::npos || q == 0 || q + 1 >= d.size()) return false;
-  if (d[q + 1] != 's' && d[q + 1] != 'S') return false;
+  if (q == std::string_view::npos || q + 1 >= d.size()) return 0;
+  if (d[q + 1] != 's' && d[q + 1] != 'S') return 0;
   std::string_view v = c->VpiValue();
-  if (const size_t colon = v.find(':'); colon != std::string_view::npos)
+  std::string_view kind;
+  if (const size_t colon = v.find(':'); colon != std::string_view::npos) {
+    kind = v.substr(0, colon);
     v.remove_prefix(colon + 1);
-  return v.find_first_of("xXzZ?") == std::string_view::npos;
+  }
+  if (v.find_first_of("xXzZ?") != std::string_view::npos) return 0;
+  if (q > 0) {
+    // Sized.
+    if (c->VpiSize() <= 0 || c->VpiSize() >= 64) return 0;
+    return c->VpiSize();
+  }
+  // Unsized: 32 bits, if the digits fit in them.
+  int base = 0;
+  if (kind == "BIN")
+    base = 2;
+  else if (kind == "OCT")
+    base = 8;
+  else if (kind == "HEX")
+    base = 16;
+  else if (kind == "DEC" || kind == "UINT")
+    base = 10;
+  if (base == 0 || v.empty()) return 0;
+  uint64_t value = 0;
+  for (char ch : v) {
+    if (ch == '_') continue;
+    int digit;
+    if (ch >= '0' && ch <= '9')
+      digit = ch - '0';
+    else if (ch >= 'a' && ch <= 'f')
+      digit = ch - 'a' + 10;
+    else if (ch >= 'A' && ch <= 'F')
+      digit = ch - 'A' + 10;
+    else
+      return 0;
+    if (digit >= base) return 0;
+    value = value * base + digit;
+    if (value > 0xFFFFFFFFull) return 0;
+  }
+  return 32;
 }
+
+static bool signedLiteral(const any *e) { return signedLiteralWidth(e) > 0; }
 
 // Whether the folded operand `e` of an arithmetic or relational operation is
 // signed for LRM 11.8.1: a signed sized literal, a signed value Surelog
@@ -2430,7 +2470,7 @@ static bool foldedOperandSigned(const any *e) {
   const constant *c = any_cast<const constant *>(e);
   if (c == nullptr) return false;
   const std::string_view d = c->VpiDecompile();
-  if (d.find('\'') != std::string_view::npos) return signedSizedLiteral(c);
+  if (d.find('\'') != std::string_view::npos) return signedLiteral(c);
   if (c->VpiConstType() == vpiIntConst) return true;
   if (c->VpiConstType() != vpiUIntConst || c->VpiSize() != 64 || d.empty())
     return false;
@@ -2448,8 +2488,8 @@ static void signExtendSignedLiterals(const any *e0, int64_t &v0, const any *e1,
   if (!foldedOperandSigned(e0) || !foldedOperandSigned(e1)) return;
   for (auto [e, v] : {std::pair<const any *, int64_t *>{e0, &v0},
                       std::pair<const any *, int64_t *>{e1, &v1}}) {
-    if (!signedSizedLiteral(e)) continue;
-    const int32_t w = ((const constant *)e)->VpiSize();
+    if (!signedLiteral(e)) continue;
+    const int32_t w = signedLiteralWidth(e);
     const uint64_t mask = (uint64_t(1) << w) - 1;
     uint64_t u = static_cast<uint64_t>(*v) & mask;
     if (u >> (w - 1)) u |= ~mask;
@@ -2820,7 +2860,7 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   // their values (`12'shFFE < 0`, `12'shFFE == -2`).  get_uvalue does not
   // read a negative INT, which left `-2` to the floating-point path.
   if ((invalidValue == false) &&
-      (signedSizedLiteral(reduc0) || signedSizedLiteral(reduc1)) &&
+      (signedLiteral(reduc0) || signedLiteral(reduc1)) &&
       foldedOperandSigned(reduc0) && foldedOperandSigned(reduc1)) {
     bool iv0 = false;
     bool iv1 = false;
@@ -6096,7 +6136,7 @@ expr *ExprEval::reduceExpr(const any *result, bool &invalidValue,
               }
               // `12'shFFE + 1'sb1`: all operands signed, one a signed sized
               // literal, a signed sum.
-              if ((signedSizedLiteral(expr0) || signedSizedLiteral(expr1)) &&
+              if ((signedLiteral(expr0) || signedLiteral(expr1)) &&
                   foldedOperandSigned(expr0) && foldedOperandSigned(expr1))
                 unsignedOperation = false;
               bool invalidValueI = false;
