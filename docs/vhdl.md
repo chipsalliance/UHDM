@@ -89,14 +89,14 @@ in the model.
 |---|---|
 | enumeration type, including character types such as `std_ulogic` | `enum_typespec`, one `enum_const` per literal (`'U'`, `'X'`, ...) |
 | integer type (`intTypeDecl`) | `int_typespec` with its range |
-| floating type | `real_typespec` with its range |
+| floating type, and a subtype of one (`real range 20.0 downto 0.0`) | `real_typespec` with its range as `ranges` (NEW: a SystemVerilog real has none) |
 | physical type (`physTypeDecl`) | NEW `physical_typespec`: range, and the units as `enum_const` (name, value in base units) |
 | array type, constrained or not (`arrayTypeDecl`) | `array_typespec` (`ranges`, `elem_typespec`); `vhpiIsUnconstrainedP`; NEW `index_typespecs` for one index type per dimension |
 | `string`, and a subtype of it (`string(1 to 5)`) | `string_typespec`; a constrained one has its index range as `ranges` (NEW for VHDL: a SystemVerilog string is dynamic and has none) |
 | discrete or array range (`l to r`, `l downto r`) | `range` (left, right); `vhpiIsUpP` true for `to`, false for `downto` -- left and right alone cannot order a null range such as `0 downto 7` |
 | `std_logic_vector(7 downto 0)` and other one-dimensional arrays of an enumeration | `array_typespec` over the element `enum_typespec` (the compiler may lower `std_ulogic` arrays to `logic_typespec`) |
 | record (`recordTypeDecl`) | `struct_typespec`, `vpiPacked` false, members `typespec_member` |
-| subtype (`subtypeDecl`) | a typespec of the base kind with its constraint, `typedef_alias` to the base; `resolution_func` (NEW on `enum_typespec`) |
+| subtype (`subtypeDecl`) | a typespec of the base kind with its constraint, `typedef_alias` to the base type (the type T'BASE names: the type declaration's own typespec, or `integer` / `real`); `resolution_func` (NEW on `enum_typespec`) |
 | access type (`accessTypeDecl`) | NEW `access_typespec`: `elem_typespec` is the designated subtype; an object of the type is a `chandle_var` |
 | file type (`fileTypeDecl`) | NEW `file_typespec`: `elem_typespec` is the type of the values; a file object is a `chandle_var` |
 | protected type (`protectedTypeDecl`) | `class_defn` (its variables and methods); a variable of the type is a `class_var`, a method call a `method_task_call` / `method_func_call` |

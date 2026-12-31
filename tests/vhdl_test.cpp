@@ -129,6 +129,8 @@ struct VhdlDesign {
   mode_view* view = nullptr;
   physical_typespec* distance = nullptr;
   string_typespec* str5 = nullptr;
+  real_typespec* real_ts = nullptr;
+  real_typespec* rs = nullptr;
   range* distance_range = nullptr;
   access_typespec* int_ptr = nullptr;
   file_typespec* int_file = nullptr;
@@ -234,10 +236,31 @@ VhdlDesign BuildVhdlDesign(Serializer* s) {
   srange->VhpiIsUpP(true);
   r.str5->Ranges(Push(s->MakeRangeVec(), srange));
 
+  // subtype rs is real range 20.0 downto 0.0;  a REAL subtype has its
+  // range, and names its base type as its typedef_alias.
+  r.real_ts = s->MakeReal_typespec();
+  r.real_ts->VpiName("real");
+  r.rs = s->MakeReal_typespec();
+  r.rs->VpiName("rs");
+  auto realConst = [s](std::string_view v) {
+    constant* c = s->MakeConstant();
+    c->VpiConstType(vpiRealConst);
+    c->VpiValue("REAL:" + std::string(v));
+    c->VpiDecompile(v);
+    return c;
+  };
+  range* rrange = s->MakeRange();
+  rrange->Left_expr(realConst("20.0"));
+  rrange->Right_expr(realConst("0.0"));
+  rrange->VhpiIsUpP(false);
+  r.rs->Ranges(Push(s->MakeRangeVec(), rrange));
+  r.rs->Typedef_alias(RefTs(s, r.real_ts));
+
   VectorOftypespec* typespecs = s->MakeTypespecVec();
   for (typespec* ts :
        std::vector<typespec*>{std_ulogic, std_logic, slv, natural, bus_rec,
-                              r.distance, r.int_ptr, r.int_file, r.str5}) {
+                              r.distance, r.int_ptr, r.int_file, r.str5,
+                              r.real_ts, r.rs}) {
     ts->VpiParent(m);
     typespecs->push_back(ts);
   }
@@ -535,6 +558,27 @@ TEST(Vhdl, VpiAccess) {
     vpi_release_handle(rg);
   }
   EXPECT_EQ(n_ranges, 1);
+
+  // A REAL subtype: real range 20.0 downto 0.0, a subtype of real.
+  n_ranges = 0;
+  it = vpi_iterate(vpiRange, H(&s, r.rs));
+  while (vpiHandle rg = vpi_scan(it)) {
+    ++n_ranges;
+    EXPECT_EQ(vpi_get(vhpiIsUpP, rg), 0);
+    vpiHandle left = vpi_handle(vpiLeftRange, rg);
+    ASSERT_NE(left, nullptr);
+    EXPECT_EQ(vpi_get(vpiConstType, left), vpiRealConst);
+    vpi_release_handle(left);
+    vpi_release_handle(rg);
+  }
+  EXPECT_EQ(n_ranges, 1);
+  vpiHandle alias = vpi_handle(vpiTypedefAlias, H(&s, r.rs));
+  ASSERT_NE(alias, nullptr);
+  vpiHandle base = vpi_handle(vpiActual, alias);
+  ASSERT_NE(base, nullptr);
+  EXPECT_STREQ(vpi_get_str(vpiName, base), "real");
+  vpi_release_handle(base);
+  vpi_release_handle(alias);
 
   vpiHandle ev = H(&s, r.event_attr);
   EXPECT_EQ(vpi_get(vpiType, ev), vhpiSimpAttrNameK);
