@@ -2462,6 +2462,112 @@ static int32_t signedLiteralWidth(const any *e) {
 
 static bool signedLiteral(const any *e) { return signedLiteralWidth(e) > 0; }
 
+// An unsized based literal without the `s` marker (`'hFFFFFFFF`, `'d5`)
+// whose digits fit in 32 bits: an unsigned value of 32 bits (LRM 5.7.1).
+// Not a fill literal (`'1`).
+static bool unsignedUnsizedLiteral(const any *e) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr) return false;
+  const std::string_view d = c->VpiDecompile();
+  if (d.size() < 3 || d[0] != '\'') return false;
+  switch (d[1]) {
+    case 'h':
+    case 'H':
+    case 'd':
+    case 'D':
+    case 'o':
+    case 'O':
+    case 'b':
+    case 'B':
+      break;
+    default:
+      return false;
+  }
+  std::string_view v = c->VpiValue();
+  std::string_view kind;
+  if (const size_t colon = v.find(':'); colon != std::string_view::npos) {
+    kind = v.substr(0, colon);
+    v.remove_prefix(colon + 1);
+  }
+  int base = 0;
+  if (kind == "BIN")
+    base = 2;
+  else if (kind == "OCT")
+    base = 8;
+  else if (kind == "HEX")
+    base = 16;
+  else if (kind == "DEC" || kind == "UINT")
+    base = 10;
+  if (base == 0 || v.empty()) return false;
+  uint64_t value = 0;
+  for (char ch : v) {
+    if (ch == '_') continue;
+    int digit;
+    if (ch >= '0' && ch <= '9')
+      digit = ch - '0';
+    else if (ch >= 'a' && ch <= 'f')
+      digit = ch - 'a' + 10;
+    else if (ch >= 'A' && ch <= 'F')
+      digit = ch - 'A' + 10;
+    else
+      return false;
+    if (digit >= base) return false;
+    value = value * base + digit;
+    if (value > 0xFFFFFFFFull) return false;
+  }
+  return true;
+}
+
+// The width of an operand of a comparison, for the unsigned comparison of
+// LRM 11.8.1: a sized literal's size; an unsized literal is of 32 bits,
+// and so is a number (INT, or plain digits as UINT) that fits in 32 bits,
+// unless its type is `longint`.  `size` is the operand's own VpiSize, read
+// before an unsized fill was resized; 0 when not known.
+static int32_t compareOperandWidth(const any *e, int32_t size,
+                                   const any *orig) {
+  const constant *c = any_cast<const constant *>(e);
+  if (c == nullptr) return size;
+  const std::string_view d = c->VpiDecompile();
+  const size_t q = d.find('\'');
+  if (q != std::string_view::npos) {
+    if (q > 0) return size;
+    if (unsignedUnsizedLiteral(c)) return 32;
+    return signedLiteralWidth(c);
+  }
+  if (const ref_typespec *rt = c->Typespec())
+    if (const typespec *ts = rt->Actual_typespec())
+      if (any_cast<const long_int_typespec *>(ts)) return 64;
+  if (size > 0 && size < 64) return size;
+  // A number folded from a parameter is of the parameter's type; from a
+  // literal (`5`, `-1`), of 32 bits.
+  const any *o = orig;
+  if (const operation *op = any_cast<const operation *>(o)) {
+    const int32_t t = op->VpiOpType();
+    if ((t == vpiMinusOp || t == vpiPlusOp) && op->Operands() &&
+        op->Operands()->size() == 1)
+      o = op->Operands()->at(0);
+  }
+  if (const ref_obj *r = any_cast<const ref_obj *>(o)) {
+    const parameter *p = any_cast<const parameter *>(r->Actual_group());
+    if (p == nullptr || p->Typespec() == nullptr) return size;
+    const typespec *pts = p->Typespec()->Actual_typespec();
+    if (any_cast<const integer_typespec *>(pts)) return 32;
+    if (const int_typespec *its = any_cast<const int_typespec *>(pts))
+      if (its->Ranges() == nullptr) return 32;
+    return size;
+  }
+  if (any_cast<const constant *>(o) == nullptr) return size;
+  if (c->VpiConstType() == vpiIntConst || c->VpiConstType() == vpiUIntConst) {
+    std::string_view v = c->VpiValue();
+    if (const size_t colon = v.find(':'); colon != std::string_view::npos)
+      v.remove_prefix(colon + 1);
+    int64_t n = 0;
+    if (NumUtils::parseInt64(v, &n) == nullptr) return size;
+    if (n >= INT32_MIN && n <= INT32_MAX) return 32;
+  }
+  return size;
+}
+
 // Whether the folded operand `e` of an arithmetic or relational operation is
 // signed for LRM 11.8.1: a signed sized literal, a signed value Surelog
 // folded to INT, or an unsized decimal number (`0`, a 64-bit UINT written as
@@ -2841,18 +2947,40 @@ expr *ExprEval::reduceCompOp(operation *op, bool &invalidValue, const any *inst,
   invalidValueI = invalidValueI || invalidValueI1;
   // An unsigned operand makes the comparison unsigned, at the width of the
   // wider operand (LRM 11.8.1): a negative value of a signed operand is its
-  // bit pattern there (`-4'sd1 == 4'b1111`).
-  if (const int32_t w = std::max(size0, size1);
-      (invalidValue == false) && size0 > 0 && size1 > 0 && w < 64 &&
-      (isUnsignedLiteral(reduc0) || isUnsignedLiteral(reduc1))) {
+  // bit pattern there (`-4'sd1 == 4'b1111`, `'hFFFFFFFF == -1`).  An
+  // unsized literal and a number are of 32 bits (5.7.1), though Surelog
+  // stores a number at 64.
+  const int32_t cw0 = compareOperandWidth(reduc0, size0, operands[0]);
+  const int32_t cw1 = compareOperandWidth(reduc1, size1, operands[1]);
+  if (const int32_t w = std::max(cw0, cw1);
+      (invalidValue == false) && cw0 > 0 && cw1 > 0 && w < 64 &&
+      (isUnsignedLiteral(reduc0) || isUnsignedLiteral(reduc1) ||
+       unsignedUnsizedLiteral(reduc0) || unsignedUnsizedLiteral(reduc1))) {
     bool iv0 = false;
     bool iv1 = false;
     const int64_t sv0 = get_value(iv0, reduc0);
     const int64_t sv1 = get_value(iv1, reduc1);
     if (!iv0 && !iv1) {
-      const uint64_t mask = (uint64_t(1) << w) - 1;
-      v0 = static_cast<int64_t>(static_cast<uint64_t>(sv0) & mask);
-      v1 = static_cast<int64_t>(static_cast<uint64_t>(sv1) & mask);
+      // A value of an integer type (a `shortint` parameter) is its own bits,
+      // zero-extended to `w` (11.8.2): -1 is 16'hFFFF, not 32'hFFFFFFFF.
+      // A folded expression (`-4'sd1`, whose operand was extended before
+      // the negation) is read at `w`.
+      auto ownWidth = [&](const expr *e, int32_t cw) {
+        const ref_typespec *rt = e->Typespec();
+        const typespec *ts = rt ? rt->Actual_typespec() : nullptr;
+        const bool atom = ts && (any_cast<const short_int_typespec *>(ts) ||
+                                 any_cast<const byte_typespec *>(ts) ||
+                                 any_cast<const int_typespec *>(ts) ||
+                                 any_cast<const integer_typespec *>(ts) ||
+                                 any_cast<const long_int_typespec *>(ts));
+        return atom ? cw : w;
+      };
+      const int32_t ow0 = ownWidth(reduc0, cw0);
+      const int32_t ow1 = ownWidth(reduc1, cw1);
+      v0 = static_cast<int64_t>(static_cast<uint64_t>(sv0) &
+                                ((uint64_t(1) << ow0) - 1));
+      v1 = static_cast<int64_t>(static_cast<uint64_t>(sv1) &
+                                ((uint64_t(1) << ow1) - 1));
       invalidValueI = false;
     }
   }
