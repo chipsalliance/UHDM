@@ -452,6 +452,17 @@ void UhdmAdjuster::updateParentWithReducedExpression(const any* object,
       eval.reduceExpr(object, invalidValue, currentInstance(), parent, true);
   if (invalidValue) return;
   if (tmp == nullptr) return;
+  // A concatenation or replication operand is self-determined: `{b, 1'b1 <<
+  // 8}` holds the shift at 1 bit, 0, not 256 (IEEE 1800-2017 11.6.1).  A
+  // replication's count is not such an operand.
+  if (const operation* pop = any_cast<const operation*>(parent)) {
+    const int32_t t = pop->VpiOpType();
+    if ((t == vpiConcatOp) ||
+        ((t == vpiMultiConcatOp) && (pop->Operands() != nullptr) &&
+         !pop->Operands()->empty() && (pop->Operands()->front() != object)))
+      tmp = eval.atSelfDeterminedWidth(*serializer_, object, tmp,
+                                       currentInstance(), parent, true);
+  }
   if (tmp->UhdmType() == UHDM_OBJECT_TYPE::uhdmconstant) {
     tmp->VpiFile(object->VpiFile());
     tmp->VpiLineNo(object->VpiLineNo());
