@@ -337,6 +337,12 @@ static expr *shiftAtLeftWidth(Serializer &s, ExprEval &eval, const any *orig,
   return c;
 }
 
+expr *ExprEval::atSelfDeterminedWidth(Serializer &s, const any *orig,
+                                      expr *reduced, const any *inst,
+                                      const any *pexpr, bool muteErrors) {
+  return shiftAtLeftWidth(s, *this, orig, reduced, inst, pexpr, muteErrors);
+}
+
 static constant *wideShift(Serializer &s, ExprEval &eval, int32_t opType,
                            const expr *e0, uint64_t amount) {
   const constant *c0 = any_cast<const constant *>(e0);

@@ -132,6 +132,15 @@ class ExprEval {
   expr* reduceExpr(const any* object, bool& invalidValue, const any* inst,
                    const any* pexpr, bool muteErrors = false);
 
+  /// `reduced`, the fold of `orig`, at `orig`'s self-determined width, for a
+  /// concatenation or replication operand (IEEE 1800-2017 11.6.1).  A left
+  /// shift folds with every bit kept (`1'b1 << 8` is 9 bits, 256), but its
+  /// self-determined width is its left operand's: 1 bit, 0.  Returns
+  /// `reduced` unchanged otherwise.
+  expr* atSelfDeterminedWidth(Serializer& s, const any* orig, expr* reduced,
+                              const any* inst, const any* pexpr,
+                              bool muteErrors = false);
+
   /* Reduce a constant function's condition / return expression.  Reduces
      with NO parent statement first (the cheap, historical lookup) and only
      retries with the statement when that produced no constant -- see

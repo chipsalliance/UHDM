@@ -222,3 +222,73 @@ TEST(UhdmAdjuster, FillAgainstUnsizedOperationIsNotZeroWide) {
   EXPECT_EQ(one->VpiSize(), -1);
   EXPECT_EQ(one->VpiDecompile(), "'1");
 }
+
+namespace {
+
+// A sized `w`-bit unsigned literal of value `v`.
+constant* sized(Model& md, int64_t v, int32_t w) {
+  constant* c = md.number(v, nullptr);
+  c->VpiSize(w);
+  return c;
+}
+
+}  // namespace
+
+// `y = {b, 1'b1 << 8}`: a concatenation operand is self-determined, and a
+// left shift's self-determined width is its left operand's (IEEE 1800-2017
+// 11.6.1).  The shift is 1 bit wide, 0, not the 9-bit 256 (Surelog #5025).
+// `{b, 2'b01 << 1}` keeps its value, 2'b10.
+TEST(UhdmAdjuster, ShiftInConcatenationIsAtItsLeftOperandsWidth) {
+  Model md;
+  logic_net* b = md.net("b", 1);
+  logic_net* y = md.net("y", 16);
+  operation* cut = md.op(
+      vpiConcatOp,
+      {md.ref(b), md.op(vpiLShiftOp, {sized(md, 1, 1), sized(md, 8, 32)})});
+  operation* fits = md.op(
+      vpiConcatOp,
+      {md.ref(b), md.op(vpiLShiftOp, {sized(md, 1, 2), sized(md, 1, 32)})});
+  md.assign(y, cut);
+  md.assign(y, fits);
+  md.adjust();
+  const constant* c = operandConst(cut, 1);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiSize(), 1);
+  EXPECT_EQ(c->VpiValue(), "UINT:0");
+  const constant* f = operandConst(fits, 1);
+  ASSERT_NE(f, nullptr);
+  EXPECT_EQ(f->VpiSize(), 2);
+  EXPECT_EQ(f->VpiValue(), "UINT:2");
+}
+
+// `y = {2{1'b1 << 8}}`: a replicated operand is self-determined too, 1'b0.
+TEST(UhdmAdjuster, ShiftInReplicationIsAtItsLeftOperandsWidth) {
+  Model md;
+  logic_net* y = md.net("y", 16);
+  operation* rep =
+      md.op(vpiMultiConcatOp,
+            {md.number(2, nullptr),
+             md.op(vpiLShiftOp, {sized(md, 1, 1), sized(md, 8, 32)})});
+  md.assign(y, rep);
+  md.adjust();
+  const constant* c = operandConst(rep, 1);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiSize(), 1);
+  EXPECT_EQ(c->VpiValue(), "UINT:0");
+}
+
+// `y = n + (1'b1 << 8)`: an operand of an addition is context-determined, at
+// the 16 bits of y, so the shift keeps its bits, 256.
+TEST(UhdmAdjuster, ShiftUnderContextDeterminedOperatorKeepsItsBits) {
+  Model md;
+  logic_net* n = md.net("n", 4);
+  logic_net* y = md.net("y", 16);
+  operation* add = md.op(
+      vpiAddOp,
+      {md.ref(n), md.op(vpiLShiftOp, {sized(md, 1, 1), sized(md, 8, 32)})});
+  md.assign(y, add);
+  md.adjust();
+  const constant* c = operandConst(add, 1);
+  ASSERT_NE(c, nullptr);
+  EXPECT_EQ(c->VpiValue(), "UINT:256");
+}
