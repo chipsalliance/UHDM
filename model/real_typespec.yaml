@@ -21,3 +21,13 @@
     vpi: vpiFunction
     type: function
     card: 1    
+
+  # VHDL: the range of a floating type or of a REAL subtype
+  # (`type r is range 0.0 to 1.0`, `subtype rs is real range 20.0
+  # downto 0.0`); none for an unconstrained REAL, and none in
+  # SystemVerilog.
+  - obj_ref: ranges
+    name: ranges
+    vpi: vpiRange
+    type: range
+    card: any
