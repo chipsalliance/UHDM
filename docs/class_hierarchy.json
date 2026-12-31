@@ -30539,6 +30539,14 @@
      "type": "const instance*",
      "vpi": "vpiInstance"
     },
+    "Ranges": {
+     "card": "any",
+     "defined_in": "real_typespec",
+     "kind": "relation",
+     "target": "range",
+     "type": "VectorOfrange*",
+     "vpi": "vpiRange"
+    },
     "Resolution_func": {
      "card": "1",
      "defined_in": "real_typespec",
@@ -44822,6 +44830,7 @@
     "packed_array_var",
     "parameter",
     "physical_typespec",
+    "real_typespec",
     "string_typespec",
     "unsupported_typespec"
    ],
@@ -44842,6 +44851,7 @@
     "packed_array_var",
     "parameter",
     "physical_typespec",
+    "real_typespec",
     "string_typespec",
     "unsupported_typespec"
    ]

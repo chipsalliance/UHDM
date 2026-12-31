@@ -414,7 +414,7 @@ Each member function, the highest classes that declare it (every descendant has 
 - `Property_decls()`: highest: scope
 - `Property_expr()`: highest: case_property_item
 - `Property_spec()`: highest: expect_stmt, property_decl
-- `Ranges()`: highest: array_net, array_typespec, array_var, bit_typespec, bit_var, instance_array, int_typespec, io_decl, logic_net, logic_typespec, logic_var, packed_array_net, packed_array_typespec, packed_array_var, parameter, physical_typespec, string_typespec, unsupported_typespec
+- `Ranges()`: highest: array_net, array_typespec, array_var, bit_typespec, bit_var, instance_array, int_typespec, io_decl, logic_net, logic_typespec, logic_var, packed_array_net, packed_array_typespec, packed_array_var, parameter, physical_typespec, real_typespec, string_typespec, unsupported_typespec
 - `Ref_modules()`: highest: module_inst
 - `Reg()`: highest: tchk
 - `Regs()`: highest: reg_array
@@ -6541,8 +6541,9 @@ A relation to a group returns `any*` (or `VectorOfany*`): its object is of one o
 - Ancestors: real_typespec -> typespec -> BaseClass
 - Direct subclasses: none
 - Descendants: 0
-- Members of real_typespec (14, inherited ones included):
+- Members of real_typespec (15, inherited ones included):
   - `Instance()`: `const instance*`, defined in typespec (to instance; one; VPI `vpiInstance`)
+  - `Ranges()`: `VectorOfrange*`, defined in real_typespec (to range; many; VPI `vpiRange`)
   - `Resolution_func()`: `const function*`, defined in real_typespec (to function; one; VPI `vpiFunction`)
   - `Typedef_alias()`: `const ref_typespec*`, defined in typespec (to ref_typespec; one; VPI `vpiTypedefAlias`)
   - `UhdmId()`: `uint32_t`, defined in BaseClass (unique id of the object in its Serializer)
