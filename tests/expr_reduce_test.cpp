@@ -365,6 +365,65 @@ TEST(ExprReduceTest, SizedOverflowIsNotFolded) {
   EXPECT_EQ(eval.get_value(invalidValue, wide), 4);
 }
 
+// The value of a SIGNED-typed integer (an untyped `parameter A = 5`,
+// substituted in a generate scope as UINT:5 of 32 bits typed by a signed
+// int_typespec) is no sized unsigned literal: `A - B` with B = 7 folds to
+// -2, and `A - B + 2` to 0 (IEEE 1800 6.20.2, 5.7.1).  The same values
+// typed `int unsigned` are still left as the operation.
+TEST(ExprReduceTest, SignedTypedValueIsNotASizedUnsignedLiteral) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, bool is_signed) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(vpiUIntConst);
+    c->VpiDecompile(v.substr(v.find(':') + 1));
+    int_typespec* ts = s.MakeInt_typespec();
+    ts->VpiSigned(is_signed);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->VpiParent(c);
+    rt->Actual_typespec(ts);
+    c->Typespec(rt);
+    return c;
+  };
+  auto make_op = [&](int type, std::vector<any*> ops) {
+    operation* op = s.MakeOperation();
+    op->VpiOpType(type);
+    VectorOfany* operands = s.MakeAnyVec();
+    for (any* o : ops) operands->push_back(o);
+    op->Operands(operands);
+    return op;
+  };
+  ExprEval eval;
+  bool invalidValue = false;
+  expr* d = eval.reduceExpr(make_op(vpiSubOp, {make_const("UINT:5", 32, true),
+                                               make_const("UINT:7", 32, true)}),
+                            invalidValue, nullptr, nullptr);
+  ASSERT_NE(d, nullptr);
+  EXPECT_FALSE(invalidValue);
+  ASSERT_EQ(d->UhdmType(), UHDM_OBJECT_TYPE::uhdmconstant);
+  EXPECT_EQ(eval.get_value(invalidValue, d), -2);
+  constant* two = s.MakeConstant();
+  two->VpiValue("UINT:2");
+  two->VpiSize(64);
+  two->VpiConstType(vpiUIntConst);
+  two->VpiDecompile("2");
+  expr* z = eval.reduceExpr(
+      make_op(vpiAddOp,
+              {make_op(vpiSubOp, {make_const("UINT:5", 32, true),
+                                  make_const("UINT:7", 32, true)}),
+               two}),
+      invalidValue, nullptr, nullptr);
+  ASSERT_NE(z, nullptr);
+  ASSERT_EQ(z->UhdmType(), UHDM_OBJECT_TYPE::uhdmconstant);
+  EXPECT_EQ(eval.get_value(invalidValue, z), 0);
+  expr* u = eval.reduceExpr(make_op(vpiSubOp, {make_const("UINT:5", 32, false),
+                                               make_const("UINT:7", 32, false)}),
+                            invalidValue, nullptr, nullptr);
+  ASSERT_NE(u, nullptr);
+  EXPECT_EQ(u->UhdmType(), UHDM_OBJECT_TYPE::uhdmoperation);
+}
+
 // A concatenation or replication operand is self-determined, and a left
 // shift's self-determined width is its left operand's: `{1'b1 << 8, 1'b0}`
 // is 2'b00 and `{2{1'b1 << 8}}` is 2'b00, not 512 / 256 + (256 << 9).
