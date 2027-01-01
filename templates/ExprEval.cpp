@@ -4215,12 +4215,14 @@ static constant *reducePackedElemSelect(
   // a value wider than the type is truncated to its low bits, a narrower
   // one zero-extended.  Without it, a 64-bit integer value of a
   // `logic [1:0][3:0]` was cut into two 32-bit elements.
+  uint64_t knownEw = 0;
   {
     bool iv3 = false;
     const uint64_t declEw =
         ev->size(unaliasPacked(ets, ev, inst, pexpr, muteError), iv3, inst,
                  pexpr, true, true);
     if (!iv3 && declEw > 0) {
+      knownEw = declEw;
       const uint64_t total = declEw * n;
       if (bits.size() > total) {
         bits = bits.substr(bits.size() - total);
@@ -4234,7 +4236,14 @@ static constant *reducePackedElemSelect(
   }
   if (n < 1 || bits.size() % n != 0) return nullptr;
   uint64_t ew = bits.size() / n;
-  if (ew < 2) return nullptr;
+  // A one-bit element is an element too when the declared element type says
+  // so: `ResetValues[k]` of `logic [1:0][Width-1:0] ResetValues` with Width
+  // 1 (OpenTitan / Caliptra prim_count).  The caller leaves a select of a
+  // multi-dimensional packed type unfolded when no element is made here, and
+  // the unfolded `ResetValues[1]`, substituted into the child's parameter,
+  // read as an expression loop (uhdm2rtlil#2590).  A value whose element
+  // width is not known keeps the plain bit select.
+  if (ew < 2 && !(ew == 1 && knownEw == 1)) return nullptr;
   if (selectIndex < lo || (uint64_t)(selectIndex - lo) >= n) return nullptr;
   uint64_t pos = (l < r) ? (uint64_t)(selectIndex - lo)
                          : (n - 1 - (uint64_t)(selectIndex - lo));
