@@ -5764,6 +5764,16 @@ static bool sizedUnsignedFoldOverflows(const expr *e0, const expr *e1,
         return false;
     }
     if (c->VpiSize() <= 0 || c->VpiSize() >= 64) return false;
+    // A value of a SIGNED type is no unsigned literal, whatever Surelog's
+    // UINT tag says: an integer parameter's value substituted in a
+    // generate scope (`parameter A = 5`, typed int) arrives as UINT:5 of 32
+    // bits, and `A - B` with B = 7 is -2 (LRM 6.20.2, 5.7.1).  Left as the
+    // operation, it was read as 32'hFFFFFFFE, so `x << (A - B + 2)` shifted
+    // by 2^32.
+    if (const ref_typespec *rt = c->Typespec()) {
+      bool known = false;
+      if (typespecSigned(rt->Actual_typespec(), known) && known) return false;
+    }
     if (std::string_view(c->VpiValue()).find_first_of("xXzZ") !=
         std::string_view::npos)
       return false;
