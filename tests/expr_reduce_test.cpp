@@ -684,6 +684,83 @@ TEST(ExprReduceTest, PackedElemSelectOnHexTable) {
   EXPECT_EQ(elem(0), 0xC);
 }
 
+// An element of a packed parameter whose elements are ONE bit wide is an
+// element too: `P[1]` of `logic [1:0][0:0] P = 2'b10` is 1'b1, and `A[0]` of
+// `logic [0:2][0:0] A = 3'b011` is 1'b0.  No element was made for a 1-bit
+// width, and the select of a multi-dimensional packed type was then left
+// unfolded: OpenTitan / Caliptra prim_count's `ResetValues[k]` with Width 1,
+// handed down to a flop's own ResetValue, read as an expression loop and the
+// flop reset to 0 (uhdm2rtlil#2590).
+TEST(ExprReduceTest, PackedElemSelectOfOneBitElements) {
+  Serializer s;
+  auto make_const = [&](const std::string& v, int size, int ctype) {
+    constant* c = s.MakeConstant();
+    c->VpiValue(v);
+    c->VpiSize(size);
+    c->VpiConstType(ctype);
+    return c;
+  };
+  auto make_range = [&](int l, int r) {
+    range* rg = s.MakeRange();
+    rg->Left_expr(make_const("UINT:" + std::to_string(l), 32, vpiUIntConst));
+    rg->Right_expr(make_const("UINT:" + std::to_string(r), 32, vpiUIntConst));
+    return rg;
+  };
+  auto make_type = [&](int l, int r) {
+    logic_typespec* ts = s.MakeLogic_typespec();
+    VectorOfrange* rgs = s.MakeRangeVec();
+    rgs->push_back(make_range(l, r));
+    rgs->push_back(make_range(0, 0));
+    ts->Ranges(rgs);
+    return ts;
+  };
+  // module top;
+  //   localparam logic [1:0][0:0] P = 2'b10;
+  //   localparam logic [0:2][0:0] A = 3'b011;
+  module_inst* top = s.MakeModule_inst();
+  top->VpiName("top");
+  logic_typespec* pts = make_type(1, 0);
+  logic_typespec* ats = make_type(0, 2);
+  VectorOfparam_assign* pas = s.MakeParam_assignVec();
+  auto add_param = [&](const char* name, logic_typespec* ts, constant* v) {
+    parameter* p = s.MakeParameter();
+    p->VpiName(name);
+    ref_typespec* rt = s.MakeRef_typespec();
+    rt->Actual_typespec(ts);
+    p->Typespec(rt);
+    param_assign* pa = s.MakeParam_assign();
+    pa->Lhs(p);
+    pa->Rhs(v);
+    pas->push_back(pa);
+  };
+  add_param("P", pts, make_const("BIN:10", 2, vpiBinaryConst));
+  add_param("A", ats, make_const("BIN:011", 3, vpiBinaryConst));
+  top->Param_assigns(pas);
+
+  auto elem = [&](const char* name, int idx) -> int64_t {
+    bit_select* sel = s.MakeBit_select();
+    sel->VpiName(name);
+    sel->VpiIndex(make_const("UINT:" + std::to_string(idx), 32, vpiUIntConst));
+    ExprEval eval;
+    eval.setGetTypespecFunctor(
+        [&](std::string_view n, const any*, const any*) -> any* {
+          if (n == "P") return (any*)pts;
+          if (n == "A") return (any*)ats;
+          return nullptr;
+        });
+    bool invalidValue = false;
+    expr* r = eval.reduceExpr(sel, invalidValue, top, nullptr);
+    if (r == nullptr || invalidValue || r->UhdmType() != uhdmconstant) return -999;
+    if (r->VpiSize() != 1) return -(1000 + r->VpiSize());
+    return eval.get_value(invalidValue, r);
+  };
+  EXPECT_EQ(elem("P", 1), 1);
+  EXPECT_EQ(elem("P", 0), 0);
+  EXPECT_EQ(elem("A", 0), 0);
+  EXPECT_EQ(elem("A", 1), 1);
+  EXPECT_EQ(elem("A", 2), 1);
+}
+
 // A replication count ABOVE the old 1000 clamp must fold to the FULL width,
 // and an absurd count must FAIL the reduction rather than be truncated to a
 // plausible-looking one.
